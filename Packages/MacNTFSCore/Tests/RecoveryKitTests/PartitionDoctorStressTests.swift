@@ -15,7 +15,7 @@ struct PartitionDoctorStressTests {
         partitionName: String = "TernData",
         numberOfEntries: UInt32 = 128
     ) throws -> (url: URL, entriesCRC: UInt32) {
-        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("stress_gpt_\(UUID().uuidString).img")
+        let fileURL = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("stress_gpt_\(UUID().uuidString).img")
         let totalBytes = Int(sectorCount * 512)
         var diskData = Data(repeating: 0, count: totalBytes)
 
@@ -262,6 +262,8 @@ struct PartitionDoctorStressTests {
         }
         let sStart: UInt64 = 2001; let sEnd: UInt64 = 2010
         for i in 0..<8 {
+            // Make room for the second partition so the two arrays are independently valid.
+            newEntriesData[40 + i] = UInt8(((sStart - 1) >> (i * 8)) & 0xFF)
             newEntriesData[128 + 32 + i] = UInt8((sStart >> (i * 8)) & 0xFF)
             newEntriesData[128 + 40 + i] = UInt8((sEnd >> (i * 8)) & 0xFF)
         }
@@ -299,6 +301,17 @@ struct PartitionDoctorStressTests {
         #expect(analysis.backupValid)
         #expect(analysis.primaryHeader != nil)
         #expect(analysis.backupHeader != nil)
+
+        #expect(!analysis.isSynchronized)
+        #expect(!analysis.isRepairable)
+        let before = try Data(contentsOf: url)
+        #expect(throws: PartitionDoctor.PartitionDoctorError.notRepairable) {
+            try PartitionDoctor.repairPrimaryFromBackup(fd: fd, diskSectorCount: 2048)
+        }
+        #expect(throws: PartitionDoctor.PartitionDoctorError.notRepairable) {
+            try PartitionDoctor.repairBackupFromPrimary(fd: fd, diskSectorCount: 2048)
+        }
+        #expect(try Data(contentsOf: url) == before)
 
         // Verification: Entries are desynchronized because entriesCRC differs
         let primaryCRC = analysis.primaryHeader?.entriesCRC
@@ -379,7 +392,7 @@ struct PartitionDoctorStressTests {
     // MARK: - Adversarial: Sector Corruptions & Geometry
     @Test("Adversarial: Invalid disk geometry (< 34 sectors)")
     func testInvalidDiskGeometry() throws {
-        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("adversarial_tiny_\(UUID().uuidString).img")
+        let fileURL = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("adversarial_tiny_\(UUID().uuidString).img")
         let smallData = Data(repeating: 0, count: 33 * 512)
         try smallData.write(to: fileURL)
         defer { try? FileManager.default.removeItem(at: fileURL) }
@@ -403,7 +416,7 @@ struct PartitionDoctorStressTests {
 
     @Test("Adversarial: Truncated disk image during repair")
     func testTruncatedDiskImage() throws {
-        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("adversarial_truncated_\(UUID().uuidString).img")
+        let fileURL = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("adversarial_truncated_\(UUID().uuidString).img")
         let truncatedData = Data(repeating: 0, count: 100)
         try truncatedData.write(to: fileURL)
         defer { try? FileManager.default.removeItem(at: fileURL) }
@@ -431,5 +444,26 @@ struct PartitionDoctorStressTests {
         #expect(!analysis.primaryValid)
         #expect(analysis.backupValid)
         #expect(analysis.isRepairable)
+    }
+
+    @Test(arguments: [129, 256])
+    func testVariableLengthArrayPreservesPaddingAndPayload(count: Int) throws {
+        let (url, _) = try createTestGPTDisk(numberOfEntries: UInt32(count))
+        defer { try? FileManager.default.removeItem(at: url) }
+        let byteCount = count * 128
+        let sectors = (byteCount + 511) / 512
+        let offset = (2047 - sectors) * 512
+        var original = try Data(contentsOf: url)
+        original[offset - 1] = 0x77
+        if byteCount % 512 != 0 { original[offset + byteCount] = 0x31 }
+        var damaged = original
+        damaged.resetBytes(in: offset..<(offset + byteCount))
+        damaged.resetBytes(in: (2047 * 512)..<damaged.count)
+        try damaged.write(to: url)
+        let review = try PartitionDoctor.analyze(fileURL: url)
+        try #require(review.isRepairable)
+        let result = try PartitionDoctor.repair(fileURL: url, expected: review)
+        #expect(result.isSynchronized)
+        #expect(try Data(contentsOf: url) == original)
     }
 }

@@ -2,7 +2,7 @@ import Foundation
 import RecoveryKit
 import Testing
 
-private func makeSamplePrimaryGPT(diskSectors: UInt64 = 204_800) -> (headerData: Data, header: PartitionDoctor.GPTHeader) {
+private func makeSamplePrimaryGPT(diskSectors: UInt64 = 204_800, entriesCRC: UInt32 = 0xCAFE_BABE) -> (headerData: Data, header: PartitionDoctor.GPTHeader) {
     let diskGUID = UUID(uuidString: "12345678-ABCD-EF01-2345-6789ABCDEF01")!
     var header = Data(repeating: 0, count: 512)
     header.replaceSubrange(0..<8, with: Array("EFI PART".utf8))
@@ -37,7 +37,7 @@ private func makeSamplePrimaryGPT(diskSectors: UInt64 = 204_800) -> (headerData:
     putU64(2, at: 72)           // Entries LBA
     putU32(128, at: 80)         // Number of entries
     putU32(128, at: 84)         // Entry size
-    putU32(0xCAFE_BABE, at: 88) // Entries CRC
+    putU32(entriesCRC, at: 88) // Entries CRC
 
     // Compute CRC32
     let crc = PartitionDoctor.calculateCRC32(header.prefix(92))
@@ -98,13 +98,14 @@ private func makeSamplePrimaryGPT(diskSectors: UInt64 = 204_800) -> (headerData:
 }
 
 @Test func testAnalyzeDetectsCorruptionAndRepairability() {
-    let (primaryData, _) = makeSamplePrimaryGPT(diskSectors: 204_800)
+    let entries = Data(repeating: 0, count: 128 * 128)
+    let (primaryData, _) = makeSamplePrimaryGPT(entriesCRC: PartitionDoctor.calculateCRC32(entries))
     let corruptBackup = Data(repeating: 0x00, count: 512)
 
     let analysis = PartitionDoctor.analyze(
         primarySector: primaryData,
         backupSector: corruptBackup,
-        entriesData: Data(repeating: 0, count: 128 * 128),
+        entriesData: entries,
         diskSectorCount: 204_800
     )
 
@@ -198,8 +199,8 @@ private func makeSamplePrimaryGPT(diskSectors: UInt64 = 204_800) -> (headerData:
 
 // MARK: - In-Place Repair Synthetic Disk Image Fixture Tests
 
-private func createSyntheticGPTDiskImage(sectorCount: UInt64 = 2048) throws -> (url: URL, entriesCRC: UInt32) {
-    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("test_gpt_fixture_\(UUID().uuidString).img")
+func createSyntheticGPTDiskImage(sectorCount: UInt64 = 2048) throws -> (url: URL, entriesCRC: UInt32) {
+    let fileURL = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("test_gpt_fixture_\(UUID().uuidString).img")
     let totalBytes = Int(sectorCount * 512)
     var diskData = Data(repeating: 0, count: totalBytes)
 
