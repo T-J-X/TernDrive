@@ -28,8 +28,19 @@ let package = Package(
         .target(name: "RecoveryKit", dependencies: ["DiskDomain"], exclude: [
             "RecoveryCoordinator.swift", "RecoveryFileSystem.swift", "RecoveryProvider.swift",
         ]),
+        // Destination policy and mount admission only. No filesystem or transfer jobs.
+        .target(name: "TransferKit", dependencies: ["DiskDomain"], exclude: [
+            "BackupCoordinator.swift", "BackupTypes.swift", "BackupWorker.swift",
+            "StorageAnalysisService.swift", "StorageAnalysisTypes.swift", "StorageAnalysisWorker.swift",
+            "TransferCoordinator.swift", "TransferExistingNTFSQualification.swift", "TransferFileSystem.swift",
+            "TransferNTFSQualification.swift", "TransferWorker.swift",
+        ]),
         .target(name: "OperationContracts", dependencies: ["DiskDomain", "DriveHealth", "BitLockerAccess", "BootMediaKit"],
                 exclude: ["PlanFingerprint.swift"]),
+        .testTarget(name: "TransferKitTests", dependencies: ["TransferKit", "DiskDomain"], exclude: [
+            "BackupTests.swift", "ExistingNTFSCaptureTests.swift", "HardLinkPublicationTests.swift",
+            "StorageAnalysisTests.swift", "TransferTests.swift",
+        ]),
         .testTarget(name: "OperationContractsTests", dependencies: ["OperationContracts", "DiskDomain"]),
         .testTarget(name: "DiskDomainTests", dependencies: ["DiskDomain"]),
         .testTarget(name: "DiskDiscoveryTests", dependencies: ["DiskDiscovery", "DiskDomain"], exclude: [

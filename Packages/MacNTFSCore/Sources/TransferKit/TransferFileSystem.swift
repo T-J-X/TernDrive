@@ -78,6 +78,7 @@ enum TransferFS {
     }
 
     static func entry(_ parent: Int32, _ name: String) throws -> stat? {
+        guard TransferPath.isComponent(name) else { throw TransferFailure.invalidName }
         var value = stat()
         if fstatat(parent, name, &value, AT_SYMLINK_NOFOLLOW) == 0 { return value }
         if errno == ENOENT { return nil }
@@ -86,14 +87,12 @@ enum TransferFS {
 
     /// Every path component is opened relative to a directory handle with no-follow semantics.
     static func directory(_ url: URL) throws -> Int32 {
-        guard url.isFileURL, url.path.hasPrefix("/") else { throw TransferFailure.invalidPath }
-        let components = url.path.split(separator: "/")
-        guard !components.contains("..") else { throw TransferFailure.invalidPath }
+        let components = try TransferPath.directoryComponents(url)
         var descriptor = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard descriptor >= 0 else { throw failure("open root") }
         do {
-            for component in components where component != "." {
-                let next = openat(descriptor, String(component), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            for component in components {
+                let next = openat(descriptor, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
                 guard next >= 0 else { throw failure("open directory") }
                 close(descriptor)
                 descriptor = next

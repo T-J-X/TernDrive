@@ -278,15 +278,15 @@ final class StorageAnalysisWorker {
                 throw StorageAnalysisFailure.sourceChanged
             }
         }
-        let rootComponents = file.rootURL.pathComponents
-        let fileComponents = file.url.pathComponents
+        let rootComponents = try TransferPath.directoryComponents(file.rootURL)
+        let fileComponents = try TransferPath.directoryComponents(file.url)
         guard fileComponents.count > rootComponents.count,
-              fileComponents.starts(with: rootComponents) else { throw TransferFailure.invalidPath }
+              fileComponents.starts(with: rootComponents, by: { $0.utf8.elementsEqual($1.utf8) }),
+              let leaf = fileComponents.last else { throw TransferFailure.invalidPath }
         var parent = dup(root)
         guard parent >= 0 else { throw TransferFS.failure("duplicate analysis directory") }
         defer { close(parent) }
         for component in fileComponents.dropFirst(rootComponents.count).dropLast() {
-            guard component != ".", component != "..", !component.contains("/") else { throw TransferFailure.invalidPath }
             let next = openat(parent, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
             guard next >= 0 else { throw TransferFS.failure("open analysis ancestor") }
             close(parent)
@@ -297,7 +297,7 @@ final class StorageAnalysisWorker {
         }
         guard FilesystemIdentity(try TransferFS.filesystem(parent)) == file.filesystem,
               try TransferFS.isAncestor(root, of: parent) else { throw StorageAnalysisFailure.crossedFilesystem }
-        let descriptor = openat(parent, file.url.lastPathComponent, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
+        let descriptor = openat(parent, leaf, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
         guard descriptor >= 0 else { throw TransferFS.failure("open analysis file") }
         do {
             guard StorageFingerprint(try TransferFS.info(descriptor)) == file.fingerprint,

@@ -61,7 +61,7 @@ final class TransferWorker {
                 let sourceParent = try TransferFS.directory(source.deletingLastPathComponent())
                 defer { close(sourceParent) }
                 let name = source.lastPathComponent
-                guard !name.isEmpty, name != ".", name != ".." else { throw TransferFailure.invalidPath }
+                guard TransferPath.isComponent(name) else { throw TransferFailure.invalidPath }
                 // Conservatively reject either nesting direction, including a single source in the destination tree.
                 guard try !TransferFS.isAncestor(root, of: sourceParent) else { throw TransferFailure.nestedSourceAndDestination }
                 if let info = try TransferFS.entry(sourceParent, name), FileIdentity(info).kind == S_IFDIR {
@@ -108,8 +108,11 @@ final class TransferWorker {
         var current = dup(root)
         guard current >= 0 else { throw TransferFS.failure("dup destination") }
         defer { close(current) }
-        for component in relativeParent.split(separator: "/") {
-            let next = openat(current, String(component), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard let parts = relativeParent.isEmpty ? [] : TransferPath.relativeComponents(relativeParent) else {
+            throw TransferFailure.identityChanged
+        }
+        for component in parts {
+            let next = openat(current, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
             guard next >= 0 else { throw TransferFailure.identityChanged }
             close(current)
             current = next
@@ -197,7 +200,7 @@ final class TransferWorker {
         defer { close(source) }
         let before = try TransferFS.info(source)
         guard TransferFS.sameContentObservation(initial, before), FileIdentity(before).kind == S_IFREG,
-              before.st_nlink == 1 else { throw TransferFailure.sourceChanged }
+              before.st_nlink == 1, before.st_size >= 0 else { throw TransferFailure.sourceChanged }
         let originalPath = joined(relativeParent, destinationName)
         if TransferFS.isFinderAlias(source) {
             try record(path: originalPath, outcome: .skipped, warnings: ["Finder aliases are not followed or copied."])

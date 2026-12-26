@@ -255,9 +255,7 @@ final class BackupWorker {
     }
 
     private func childDirectory(_ parent: Int32, name: String, create: Bool) throws -> Int32 {
-        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0") else {
-            throw BackupFailure.invalidManifest
-        }
+        guard TransferPath.isComponent(name) else { throw BackupFailure.invalidManifest }
         if create, mkdirat(parent, name, 0o700) != 0, errno != EEXIST { throw TransferFS.failure("create backup directory") }
         let child = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard child >= 0 else { throw TransferFS.failure("open backup directory") }
@@ -274,9 +272,7 @@ final class BackupWorker {
         var current = dup(backupRoot)
         guard current >= 0 else { throw TransferFS.failure("duplicate backup root") }
         do {
-            for component in relative.split(separator: "/", omittingEmptySubsequences: false) {
-                let name = String(component)
-                try plan.destination.policy.validate(name: name, relativePath: relative, byteCount: nil)
+            for name in try plan.destination.policy.validatedComponents(of: relative) {
                 let next = try childDirectory(current, name: name, create: create)
                 close(current)
                 current = next
@@ -336,13 +332,14 @@ final class BackupWorker {
     private func file(_ parent: Int32, name: String, observation: stat, sourceURL: URL, key: String) throws {
         try validateDestination()
         try validateSources()
-        try plan.destination.policy.validate(name: name, relativePath: key, byteCount: UInt64(observation.st_size))
+        guard let byteCount = UInt64(exactly: observation.st_size) else { throw TransferFailure.sourceChanged }
+        let (relative, parentPath) = try plan.destination.policy.backupPath(
+            runID: plan.runID, key: key, leaf: name, byteCount: byteCount)
         emit("Checking source checksum", path: key, force: true)
         let digest = try hash(parent: parent, name: name, expected: observation)
-        if let previous = latest[key], previous.sha256 == digest {
-            let components = previous.destination.split(separator: "/")
+        if let previous = latest[key], previous.sha256 == digest,
+           let components = TransferPath.relativeComponents(previous.destination), let previousName = components.last {
             let relativeParent = components.dropLast().joined(separator: "/")
-            let previousName = String(components.last ?? "")
             do {
                 let oldParent = try directory(relativeParent, create: false)
                 defer { close(oldParent) }
@@ -363,8 +360,6 @@ final class BackupWorker {
             }
         }
         try validateSources()
-        let relative = plan.runID.uuidString + "/" + key
-        let parentPath = relative.split(separator: "/").dropLast().joined(separator: "/")
         let target = try directory(parentPath, create: true)
         defer { close(target) }
         let targetURL = backupURL.appendingPathComponent(parentPath)
@@ -395,7 +390,7 @@ final class BackupWorker {
               let sourceNow = try TransferFS.entry(parent, name),
               TransferFS.sameContentObservation(observation, sourceNow) else { throw TransferFailure.sourceChanged }
         let entry = BackupEntry(key: key, destination: relative, destinationNode: BackupNode(final),
-                                sha256: digest, bytes: UInt64(observation.st_size))
+                                sha256: digest, bytes: byteCount)
         try append(.init(schema: 2, header: nil, entry: entry))
         latest[key] = entry
         copied += 1
@@ -491,7 +486,7 @@ final class BackupWorker {
                 result = value
             } else if let value = record.entry {
                 guard result != nil, value.key.utf8.count <= 1_023, value.destination.utf8.count <= 1_023,
-                      !value.destination.hasPrefix("/"), !value.destination.split(separator: "/").contains(".."),
+                      TransferPath.relativeComponents(value.destination) != nil,
                       value.sha256.count == 64,
                       latest.count < maximumItems || latest[value.key] != nil else { throw BackupFailure.invalidManifest }
                 latest[value.key] = value

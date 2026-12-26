@@ -107,8 +107,7 @@ public actor TransferCoordinator {
                     if let ntfsQualification {
                         guard identity.type == "macfuse", mount.ownerUserID == getuid(),
                               observedMount.f_owner == getuid(), filesystem.f_owner == getuid(),
-                              mount.mountPath.hasPrefix("/Volumes/TernDrive/"),
-                              mount.mountPath.split(separator: "/").count == 3 else {
+                              TransferPath.isTernDriveMount(mount.mountPath) else {
                             throw TransferFailure.unqualifiedFilesystem(identity.type)
                         }
                         try ntfsQualification.validate()

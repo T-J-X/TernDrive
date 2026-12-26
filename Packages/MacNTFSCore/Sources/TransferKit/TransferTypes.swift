@@ -22,6 +22,36 @@ public enum TransferConflictPolicy: String, Codable, Sendable {
     case ask, skip, keepBoth
 }
 
+/// POSIX separators are ASCII scalars. A following combining mark can hide a separator
+/// from Character-based splitting, leaving multiple components in one no-follow lookup.
+enum TransferPath {
+    static func isComponent(_ name: String) -> Bool {
+        !name.isEmpty && name != "." && name != ".." && !name.utf8.contains(0) && !name.unicodeScalars.contains("/")
+    }
+
+    static func relativeComponents(_ path: String) -> [String]? {
+        let parts = path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        return !parts.isEmpty && parts.allSatisfy(isComponent) ? parts : nil
+    }
+
+    static func directoryComponents(_ url: URL) throws -> [String] {
+        let path = url.path.unicodeScalars
+        guard url.isFileURL, (url.host ?? "").isEmpty, url.user == nil, url.password == nil,
+              url.port == nil, url.query == nil, url.fragment == nil, path.first == "/",
+              !url.absoluteString.lowercased().contains("%00"),
+              !url.absoluteString.lowercased().contains("%2f") else { throw TransferFailure.invalidPath }
+        let parts = path.split(separator: "/").map(String.init).filter { $0 != "." }
+        guard parts.first?.lowercased() != "dev", parts.allSatisfy(isComponent) else { throw TransferFailure.invalidPath }
+        return parts
+    }
+
+    static func isTernDriveMount(_ path: String) -> Bool {
+        let prefix = "/Volumes/TernDrive/"
+        guard path.hasPrefix(prefix) else { return false }
+        return isComponent(String(path.dropFirst(prefix.count)))
+    }
+}
+
 /// Conservative name rules; FAT32/exFAT always apply Windows portability and their size limits.
 public struct TransferDestinationPolicy: Sendable, Equatable {
     public let windowsCompatibleNames: Bool
@@ -41,25 +71,41 @@ public struct TransferDestinationPolicy: Sendable, Equatable {
     public static let fat32 = Self(windowsCompatibleNames: true, maximumFileBytes: 4_294_967_295)
 
     public func validate(name: String, relativePath: String, byteCount: UInt64?) throws {
-        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"),
-              !name.contains("\0"), name.utf8.count <= 255,
-              relativePath.utf8.count <= maximumRelativePathBytes else {
-            throw TransferFailure.invalidName
-        }
+        _ = try validatedComponents(of: relativePath, leaf: name, byteCount: byteCount)
+    }
+
+    private static let forbidden = CharacterSet(charactersIn: "<>:\"\\|?*").union(.controlCharacters)
+    private static let reserved = Set(["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
+        + (1...9).flatMap { ["COM\($0)", "LPT\($0)"] }
+        + ["COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³"])
+
+    /// Validate the entire path before creating its first child. Preserve the exact leaf bytes
+    /// even when two spellings would compare equal for conflict detection.
+    func validatedComponents(of path: String, leaf: String? = nil, byteCount: UInt64? = nil) throws -> [String] {
+        guard path.utf8.count <= maximumRelativePathBytes,
+              let parts = TransferPath.relativeComponents(path),
+              parts.allSatisfy({ $0.utf8.count <= 255 }) else { throw TransferFailure.invalidName }
+        if let leaf, parts.last?.utf8.elementsEqual(leaf.utf8) != true { throw TransferFailure.invalidName }
         if let limit = maximumFileBytes, let byteCount, byteCount > limit {
             throw TransferFailure.fileTooLarge(limit: limit)
         }
         if windowsCompatibleNames {
-            let forbidden = CharacterSet(charactersIn: "<>:\"\\|?*").union(.controlCharacters)
-            let stem = name.split(separator: ".", omittingEmptySubsequences: false)[0].uppercased()
-            let reserved = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
-                + (1...9).flatMap { ["COM\($0)", "LPT\($0)"] }
-                + ["COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³"]
-            guard name.rangeOfCharacter(from: forbidden) == nil, !name.hasSuffix("."),
-                  !name.hasSuffix(" "), !reserved.contains(stem), name.utf16.count <= 255 else {
-                throw TransferFailure.invalidName
+            for name in parts {
+                let stem = String(name.unicodeScalars.prefix { $0 != "." }).uppercased()
+                guard name.rangeOfCharacter(from: Self.forbidden) == nil, name.unicodeScalars.last != ".",
+                      name.unicodeScalars.last != " ", !Self.reserved.contains(stem), name.utf16.count <= 255 else {
+                    throw TransferFailure.invalidName
+                }
             }
         }
+        return parts
+    }
+
+    /// Include the run ID in the size limit for paths read back from the backup manifest.
+    func backupPath(runID: UUID, key: String, leaf: String, byteCount: UInt64) throws -> (relative: String, parent: String) {
+        let path = runID.uuidString + "/" + key
+        let parts = try validatedComponents(of: path, leaf: leaf, byteCount: byteCount)
+        return (path, parts.dropLast().joined(separator: "/"))
     }
 
     func collisionKey(_ name: String) -> String {
@@ -68,6 +114,7 @@ public struct TransferDestinationPolicy: Sendable, Equatable {
     }
 }
 
+#if !os(Linux) // Captured identities depend on the Darwin filesystem backend.
 /// A captured directory identity; creation is only possible through the coordinator's checked capture.
 public struct TransferDestination: Sendable {
     public let directory: URL
@@ -110,6 +157,7 @@ public struct TransferPlan: Sendable {
         self.verifyBytes = verifyBytes
     }
 }
+#endif
 
 public enum TransferFailure: Error, Codable, Sendable, Equatable {
     case cancelled, identityChanged, readOnlyDestination, unqualifiedFilesystem(String)
