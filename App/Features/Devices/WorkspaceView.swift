@@ -465,11 +465,11 @@ private struct HelperDiagnosticsSheet: View {
     @State private var helperState: HelperSetupState = .unknown
     private let helperSetup = HelperSetup()
 
-    private let setupCommand = "sudo /bin/launchctl bootstrap system /Library/LaunchDaemons/personal.macntfs.helper.plist"
+    private let setupCommand = "./Install-TernDrive.command --dry-run"
     private let scriptCommand = "./Install-TernDrive.command"
 
     private var isConnected: Bool {
-        session.isFixture ? true : session.existingMounts.isConnected
+        !session.isFixture && (session.existingMounts.isConnected || session.operations.isAuthenticated)
     }
 
     var body: some View {
@@ -532,21 +532,21 @@ private struct HelperDiagnosticsSheet: View {
                                     .foregroundStyle(helperState == .enabled ? Color(red: 0.13, green: 0.77, blue: 0.36) : Color.primary)
                             }
                             HStack {
-                                Text("Helper Binary:")
+                                Text("Bundled helper")
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(.secondary)
                                 Spacer()
-                                Text("/Library/PrivilegedHelperTools/personal.macntfs.helper")
+                                Text("Contents/Library/HelperTools/MacNTFSHelper")
                                     .font(.caption2.monospaced())
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                             }
                             HStack {
-                                Text("LaunchDaemon Plist:")
+                                Text("Bundled service")
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(.secondary)
                                 Spacer()
-                                Text("/Library/LaunchDaemons/personal.macntfs.helper.plist")
+                                Text("Contents/Library/LaunchDaemons/personal.macntfs.helper.plist")
                                     .font(.caption2.monospaced())
                                     .lineLimit(1)
                                     .truncationMode(.middle)
@@ -555,9 +555,9 @@ private struct HelperDiagnosticsSheet: View {
                     }
 
                     // 1-Click Setup Command Card
-                    BentoCard(title: "LaunchDaemon Bootstrap", subtitle: "Register and activate the system daemon", systemImage: "terminal.fill") {
+                    BentoCard(title: "Preview Local Setup", subtitle: "No build, installation, or administrator prompt", systemImage: "terminal.fill") {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("If the helper was unregistered or needs to be reconnected, run this command in Terminal:")
+                            Text("Run this in the project folder to review the setup plan. For an installed app, register the helper in Providers.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
 
@@ -585,7 +585,7 @@ private struct HelperDiagnosticsSheet: View {
                                     HStack(spacing: 4) {
                                         Image(systemName: copiedSetupCommand ? "checkmark.circle.fill" : "doc.on.doc")
                                             .foregroundStyle(copiedSetupCommand ? Color.green : Color.primary)
-                                        Text(copiedSetupCommand ? "Copied!" : "Copy Setup Command")
+                                        Text(copiedSetupCommand ? "Copied!" : "Copy Preview Command")
                                             .font(.caption.weight(.medium))
                                     }
                                 }
@@ -608,9 +608,9 @@ private struct HelperDiagnosticsSheet: View {
                     }
 
                     // 1-Click Terminal Setup Script Card
-                    BentoCard(title: "Complete Local Setup", subtitle: "Build, stage, and configure with 1 click", systemImage: "wrench.and.screwdriver.fill") {
+                    BentoCard(title: "Complete Local Setup", subtitle: "Review the signed installer before authorizing changes", systemImage: "wrench.and.screwdriver.fill") {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("You can also run the double-clickable setup script in the project directory:")
+                            Text("With personal signing configured, double-click Install-TernDrive.command in the project folder or run it in Terminal.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
 
@@ -698,7 +698,7 @@ private struct HelperDiagnosticsSheet: View {
     }
 
     private func refreshState() {
-        helperState = helperSetup.state
+        helperState = session.isFixture ? .unknown : helperSetup.state
     }
 
     private func copyToClipboard(_ text: String) {

@@ -4,6 +4,7 @@ import argparse
 from dataclasses import asdict
 from pathlib import Path
 import os
+import plistlib
 import re
 import shutil
 import subprocess
@@ -125,6 +126,94 @@ def assemble(app, release_dir, version, build, evidence, include_image):
     print(f"Prepared personal candidate in {release_dir}. For protected setup use {wrapper}.")
 
 
+def verified_setup(app, evidence, release_dir, version, build):
+    """Check the built app, helper, wrapper and package again, including on an installer retry."""
+    candidate = release_dir / f"build-{build}"
+    output = candidate / "installer"
+    wrapper = output / installer.APP_NAME
+    for directory in (release_dir, candidate, output, wrapper):
+        installer.require(not directory.is_symlink() and directory.is_dir(),
+                          f"Expected a real protected setup directory: {directory}")
+    files = check_release(app, evidence, version, build)
+    package = candidate / f"TernDrive-{version}-build-{build}.pkg"
+    receipt = candidate / f"package-build-{build}.json"
+    proof = installer.read_json(output / "installer-evidence.json")
+    binding = installer.candidate_binding(app, installer.sha256(package))
+    installer.validate_receipt(installer.read_json(receipt), binding)
+    installer.require((binding.version, binding.build) == (version, build)
+                      and proof.get("status") == "signed-personal-candidate"
+                      and proof.get("certificateSHA1") == installer.CERTIFICATE
+                      and proof.get("signatureVerified") is True and proof.get("binding") == asdict(binding)
+                      and proof.get("packageReceiptSHA256") == installer.sha256(receipt)
+                      and proof.get("candidateApplicationFiles") == files
+                      and proof.get("installerFiles") == installer.tree_inventory(wrapper),
+                      "This installer does not match the reviewed Release app, helper, package and receipt.")
+    info = plistlib.loads((wrapper / "Contents/Info.plist").read_bytes())
+    installer.require(isinstance(info, dict) and info.get("CFBundleIdentifier") == installer.BUNDLE_ID
+                      and info.get("CFBundleExecutable") == "InstallTernDrive"
+                      and info.get("CFBundleShortVersionString") == version
+                      and info.get("CFBundleVersion") == build,
+                      "The installer identity, version or build differs from the project.")
+    installer.validate_package(wrapper / "Contents/Resources/TernDrive.pkg", binding.packageSHA256)
+    installer.verify_candidate_signatures(app)
+    installer.verify_signature(wrapper, installer.BUNDLE_ID, deep=True)
+    return wrapper
+
+
+def setup(options, default_output):
+    """The Finder launcher delegates approval and replacement to the signed installer."""
+    installer.require(options.cert == installer.CERTIFICATE, "Only the configured personal signing identity is supported.")
+    installer.require(not (options.ad_hoc and options.skip_build), "Discovery-only builds cannot use --skip-build.")
+    derived = options.derived_data or ROOT / ".local" / (
+        "DerivedData-Discovery" if options.ad_hoc else "DerivedData-Release"
+    )
+    app = derived / "Build/Products/Release/TernDrive.app"
+    if options.skip_build:
+        installer.require(not app.is_symlink() and app.is_dir(), f"Release app not found at {app}")
+        helper = app / installer.HELPER_EXECUTABLE
+        installer.require(not helper.is_symlink() and helper.is_file(), f"Embedded helper executable not found at {helper}")
+    if options.dry_run:
+        if options.ad_hoc:
+            print(f"[Dry-Run] Would build an ad-hoc discovery-only app at {app}. No protected setup.")
+        else:
+            print(f"[Dry-Run] Would use the existing Release app at {app}" if options.skip_build else
+                  f"[Dry-Run] Would build a personally signed Release app at {app} or verify a retained candidate.")
+            print(f"[Dry-Run] Would verify the app and its embedded helper at {app / installer.HELPER_EXECUTABLE}.")
+            print("[Dry-Run] Would verify and open Install TernDrive.app for explicit review and authorization.")
+        print("[Dry-Run] Plan only. Signing, installer readiness and installation have not been verified.")
+        return
+
+    installer.require(sys.platform == "darwin", "Local setup requires macOS and Xcode. Use --dry-run for the plan.")
+    installer.require(os.getuid() == os.geteuid() != 0, "Run setup as the ordinary signed-in user without sudo.")
+    version, build = project_version()
+    if options.ad_hoc:
+        evidence = ROOT / f".local/discovery/build-identity-build-{build}.json"
+        fresh(evidence)
+        run(sys.executable, "-IB", ROOT / "LocalSetup/build.py", "--ad-hoc", "--configuration", "Release",
+            "--derived-data-path", derived, "--evidence-path", evidence)
+        print(f"Discovery-only app built at {app}. Protected installation and helper registration remain disabled.")
+        return
+
+    evidence = ROOT / f".local/build-identity-build-{build}.json"
+    release_dir = default_output / f"v{version}"
+    candidate = release_dir / f"build-{build}"
+    installer.require(not candidate.is_symlink() and not release_dir.is_symlink(),
+                      "A candidate directory must not be a symbolic link.")
+    if not candidate.exists():
+        for suffix in (".pkg", ".dmg", ".sha256"):
+            fresh(release_dir / f"TernDrive-{version}{suffix}")
+        if not options.skip_build:
+            fresh(evidence)
+            installer.require((ROOT / ".local/helper-signing/LocalSigning.xcconfig").is_file(),
+                              "Prepare the personal signing configuration for protected setup.")
+            run(sys.executable, "-IB", ROOT / "LocalSetup/build.py", "--configuration", "Release",
+                "--derived-data-path", derived, "--evidence-path", evidence)
+        assemble(app, release_dir, version, build, evidence, include_image=False)
+    wrapper = verified_setup(app, evidence, release_dir, version, build)
+    run("/usr/bin/open", "-n", wrapper)
+    print("Requested the signed installer. Review the candidate and installation result in its window.")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
@@ -137,7 +226,16 @@ def main(argv=None):
     release = modes.add_parser("release", prog="package-release.sh", allow_abbrev=False)
     release.add_argument("--derived-data", type=Path, default=default_derived)
     release.add_argument("--ad-hoc", action="store_true", help="Refused for protected releases")
+    owner = modes.add_parser("setup", prog="Install-TernDrive.command", allow_abbrev=False,
+                             description="Open the personally signed native installer as the signed-in user.")
+    owner.add_argument("--dry-run", action="store_true", help="Print a plan without signing, building or installing")
+    owner.add_argument("--derived-data", type=Path, help="Release DerivedData directory")
+    owner.add_argument("--skip-build", action="store_true", help="Require an existing Release build with matching evidence")
+    owner.add_argument("--cert", default=installer.CERTIFICATE, help="Assert the configured personal certificate fingerprint")
+    owner.add_argument("--ad-hoc", action="store_true", help="Build a discovery-only app without protected installation")
     options = parser.parse_args(argv)
+    if options.mode == "setup":
+        return setup(options, default_output)
     if getattr(options, "ad_hoc", False):
         parser.error("Protected releases require personal signing. Use LocalSetup/build.py --ad-hoc for discovery only.")
     installer.require(os.getuid() == os.geteuid() != 0, "Build as the ordinary signed-in user.")
@@ -165,5 +263,5 @@ def main(argv=None):
 if __name__ == "__main__":
     try:
         main()
-    except (installer.PackagingError, OSError, ValueError, subprocess.CalledProcessError) as error:
+    except (installer.PackagingError, OSError, ValueError, plistlib.InvalidFileException, subprocess.CalledProcessError) as error:
         sys.exit(f"Packaging blocked: {error}")

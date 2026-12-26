@@ -117,10 +117,22 @@ class PackageTests(unittest.TestCase):
             wrapper = target / installer.APP_NAME
             content = b"mismatch" if self.change == "wrong payload" else package.read_bytes()
             self.write(wrapper / "Contents/Resources/TernDrive.pkg", content)
+            self.write(wrapper / "Contents/Info.plist", plistlib.dumps({
+                "CFBundleIdentifier": installer.BUNDLE_ID, "CFBundleExecutable": "InstallTernDrive",
+                "CFBundleShortVersionString": binding.version, "CFBundleVersion": binding.build,
+            }))
             self.write(target / "installer-evidence.json", {
+                "status": "signed-personal-candidate", "certificateSHA1": installer.CERTIFICATE,
+                "candidateApplicationFiles": installer.tree_inventory(option("--app")),
                 "signatureVerified": self.change != "unsigned", "binding": asdict(binding),
                 "packageReceiptSHA256": installer.sha256(option("--package-receipt")),
                 "installerFiles": installer.tree_inventory(wrapper)})
+        elif tool == "/usr/bin/codesign":
+            self.assertEqual(args[1:3], ["--verify", "--strict"])
+            self.assertTrue(any(item.startswith("-R=identifier") and installer.CERTIFICATE in item for item in args))
+            return subprocess.CompletedProcess(args, 0, stdout="")
+        elif tool == "/usr/bin/open":
+            self.assertEqual(args, ("/usr/bin/open", "-n", self.candidate / "installer" / installer.APP_NAME))
         elif tool == "/usr/bin/ditto":
             shutil.copytree(args[1], args[2])
         elif tool == "hdiutil create":
@@ -139,6 +151,55 @@ class PackageTests(unittest.TestCase):
     def full_release(self):
         self.write(".local/helper-signing/LocalSigning.xcconfig", b"// fixture only")
         release.main(["release", "--derived-data", str(self.derived)])
+
+    def launch(self, *flags):
+        with mock.patch.object(sys, "platform", "darwin"):
+            release.main(["setup", "--derived-data", str(self.derived), *flags])
+
+    def test_double_click_builds_and_rechecks_every_signature_before_open(self):
+        self.write(".local/helper-signing/LocalSigning.xcconfig", b"// simulated personal setup")
+        self.launch()
+        commands = [call.args[0] for call in self.command.call_args_list]
+        self.assertEqual([args[0] for args in commands], [sys.executable] * 3 + ["/usr/bin/codesign"] * 3 + ["/usr/bin/open"])
+        self.assertEqual([args[-1] for args in commands[3:6]], [
+            str(self.app), str(self.app / installer.HELPER_EXECUTABLE),
+            str(self.candidate / "installer" / installer.APP_NAME)])
+        self.assertFalse((self.output / (self.stem + ".dmg")).exists())
+        self.command.reset_mock()
+        self.launch()
+        self.assertEqual([c.args[0][0] for c in self.command.call_args_list],
+                         ["/usr/bin/codesign"] * 3 + ["/usr/bin/open"])
+
+    def test_relaunch_refuses_changed_wrapper_or_package(self):
+        self.make_candidate()
+        self.package()
+        self.command.reset_mock()
+        for path in [self.candidate / "installer" / installer.APP_NAME / "Contents/Resources/TernDrive.pkg",
+                     self.candidate / (self.stem + "-build-42.pkg"),
+                     self.app / installer.HELPER_EXECUTABLE]:
+            original = path.read_bytes()
+            path.write_bytes(b"changed")
+            with self.assertRaises(installer.PackagingError):
+                self.launch("--skip-build")
+            path.write_bytes(original)
+        self.command.assert_not_called()
+
+    def test_signature_failure_cannot_open_installer(self):
+        self.make_candidate()
+        self.package()
+        self.command.reset_mock()
+        self.fail_at = "/usr/bin/codesign"
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.launch("--skip-build")
+        self.assertEqual(self.command.call_count, 1)
+
+    def test_setup_refuses_root_and_missing_personal_configuration(self):
+        with mock.patch.object(os, "geteuid", return_value=0):
+            with self.assertRaisesRegex(installer.PackagingError, "ordinary signed-in user"):
+                self.launch()
+        with self.assertRaisesRegex(installer.PackagingError, "personal signing"):
+            self.launch()
+        self.command.assert_not_called()
 
     def test_complete_release_calls_protected_flow_and_binds_both_checksums(self):
         self.full_release()
