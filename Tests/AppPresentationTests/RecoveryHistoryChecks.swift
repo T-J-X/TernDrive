@@ -432,7 +432,13 @@ actor RecoveryLoadBarrier {
         production.setImagePickerPresented(false)
         try require(!production.isChoosingImage, "picker dismissal state")
         production.requestImagePicker(); production.setDirectoryPickerPresented(true)
-        try require(production.isChoosingImage && production.isChoosingDirectory, "pending presentations before closing")
+        try require(production.isChoosingImage && !production.isChoosingDirectory && !production.canChooseOutput,
+                    "an image picker excludes the destination picker")
+        production.setImagePickerPresented(false)
+        production.setDirectoryPickerPresented(true)
+        production.requestImagePicker()
+        try require(production.isChoosingDirectory && !production.isChoosingImage && !production.canChooseImage,
+                    "a destination picker excludes the image picker")
         production.beginClosing()
         production.requestImagePicker(); production.setImagePickerPresented(true); production.setDirectoryPickerPresented(true)
         try require(!production.canChooseImage && !production.canChooseOutput && !production.isChoosingImage &&

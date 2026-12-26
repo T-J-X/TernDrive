@@ -77,6 +77,26 @@ struct PartitionReviewChecks {
         #expect(try Data(contentsOf: image) == mutated)
     }
 
+    @Test func scannerRefusalIsExplainedAndClearsAfterAValidReselection() async throws {
+        let model = PartitionReviewModel(isFixture: false)
+        let image = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString + ".img")
+        defer { try? FileManager.default.removeItem(at: image) }
+        #expect(model.scanUnavailableReason == nil)
+        try Data(repeating: 0, count: 511).write(to: image, options: .withoutOverwriting)
+        model.analyze(image)
+        #expect(model.scanUnavailableReason == nil)
+        await model.waitForCompletion()
+        #expect(model.selectedSource == nil)
+        #expect(model.scanUnavailableReason?.contains("512 bytes") == true)
+        #expect(model.scanUnavailableReason?.contains("1 TiB") == true)
+        try Data(repeating: 0, count: 512).write(to: image)
+        model.analyze(image)
+        await model.waitForCompletion()
+        #expect(model.selectedSource?.image == image)
+        #expect(model.scanUnavailableReason == nil)
+    }
+
     @Test func unsupportedGPTDoesNotPreventAReadOnlyFlatImageScan() async throws {
         let model = PartitionReviewModel(isFixture: false)
         let path = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()

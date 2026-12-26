@@ -26,6 +26,11 @@ final class PartitionReviewModel {
     init(isFixture: Bool) { accepting = !isFixture }
     var isBusy: Bool { isAnalyzing || isRepairing }
 
+    var scanUnavailableReason: String? {
+        guard accepting, !isBusy, image != nil, selectedSource == nil else { return nil }
+        return "This image is unavailable for scanning. Choose a readable, single-link flat file between 512 bytes and 1 TiB, then check it again."
+    }
+
     var confirmation: Confirmation? {
         guard accepting, !isBusy, let image, let analysis, analysis.isRepairable,
               let reviewID else { return nil }

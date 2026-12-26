@@ -397,7 +397,9 @@ private struct PartitionDoctorCard: View {
                             .accessibilityIdentifier("recovery.partition-repair")
                         }
                     } else if !result.isSynchronized || result.mbrStatus != .validProtective {
-                        Text("These records do not establish a safe repair. You can still scan the image for files.")
+                        Text(review.selectedSource == nil
+                             ? "These records do not establish a safe repair."
+                             : "These records do not establish a safe repair. You can still scan the image for files.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -405,6 +407,12 @@ private struct PartitionDoctorCard: View {
                     Text("Choose a flat disk image to inspect its partition table. Only image files are supported.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                }
+                if let reason = review.scanUnavailableReason {
+                    Label(reason, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("recovery.scan-unavailable")
                 }
                 if let message = review.message {
                     Label(message, systemImage: review.hasError ? "exclamationmark.triangle" : "checkmark.circle")
