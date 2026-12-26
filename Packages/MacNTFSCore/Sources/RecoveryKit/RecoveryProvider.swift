@@ -3,7 +3,8 @@ import Darwin
 import Foundation
 import Security
 
-/// Set only after exact-worker image qualification and final personal signing.
+/// Historical, signed PhotoRec executable only. Its pin says nothing about
+/// the native scanner linked into a later app build. Retain for legacy checks.
 public enum RecoveryProviderIdentity {
     public static let qualifiedSHA256: String? = "51db4d97b81016524c816eaf25c889659d9b5fe1dcc11a533f72f95cc4ac5bdc"
 }
@@ -12,7 +13,7 @@ struct RecoveryProvider: Sendable {
     let path: String
     let sha256: String?
     let protected: Bool
-    static let production = RecoveryProvider(path: RecoveryLimits.providerPath, sha256: RecoveryProviderIdentity.qualifiedSHA256, protected: true)
+    static let legacyPhotoRec = RecoveryProvider(path: RecoveryLimits.providerPath, sha256: RecoveryProviderIdentity.qualifiedSHA256, protected: true)
 
     func validate() throws {
         guard let sha256, sha256.count == 64 else { throw RecoveryFailure.providerUnavailable }
@@ -66,6 +67,7 @@ struct RecoveryProvider: Sendable {
     }
 }
 
+/// Parses the historical worker's evidence format, independently of native receipts.
 struct RecoveryWorkerReport: Equatable {
     let complete: Bool
     let candidates: Int

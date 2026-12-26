@@ -1,4 +1,3 @@
-import CryptoKit
 import Darwin
 import DiskDomain
 import Foundation
@@ -7,9 +6,10 @@ import TransferKit
 @testable import RecoveryKit
 
 @Suite("Recovery image and evidence admission") struct RecoveryAdmissionTests {
-    @Test func unqualifiedProviderDoesNotBecomeReadyFromSourcePresence() async {
+    @Test func builtInScannerRequiresAnOrdinaryUser() async {
         let coordinator = RecoveryCoordinator(mountRegistry: TransferMountRegistry())
-        if RecoveryProviderIdentity.qualifiedSHA256 == nil { #expect(await !coordinator.providerAvailable()) }
+        let available = await coordinator.providerAvailable()
+        #expect(available == (getuid() != 0 && getuid() == geteuid()))
     }
     @Test func sourceDescriptorIsReadOnlyAndDetectsConcurrentChanges() throws {
         let root = try fixtureDirectory(); defer { try? FileManager.default.removeItem(at: root) }
@@ -58,7 +58,7 @@ import TransferKit
                                       issue: nil, directoryDevice: 1, directoryInode: 2, requiresDiscoveryRegistry: true)
         await #expect(throws: RecoveryFailure.destinationChanged) { try await coordinator.validatedDirectory(for: receipt) }
     }
-    @Test func workerEvidenceRejectsMalformedOrOverflowedResult() {
+    @Test func legacyPhotoRecEvidenceRejectsMalformedOrOverflowedResult() {
         #expect(RecoveryWorkerReport.parse("TERNDRIVE_RECOVERY_RESULT_V1 completed=1 candidates=2 source_write_attempts=0 reads=4096") == .init(complete: true, candidates: 2, writeAttempts: 0, reads: 4096))
         #expect(RecoveryWorkerReport.parse("TERNDRIVE_RECOVERY_RESULT_V1 completed=1 candidates=-2 source_write_attempts=0 reads=4096") == nil)
         #expect(RecoveryWorkerReport.parse("TERNDRIVE_RECOVERY_RESULT_V1 completed=2 candidates=2 source_write_attempts=0 reads=4096") == nil)
@@ -78,9 +78,7 @@ import TransferKit
         let output = root.appending(path: "output"), moved = root.appending(path: "moved"), source = root.appending(path: "source.img")
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)
         try Data(repeating: 0, count: 4096).write(to: source)
-        let path = "/usr/bin/true"
-        let hash = SHA256.hash(data: try Data(contentsOf: URL(fileURLWithPath: path))).map { String(format: "%02x", $0) }.joined()
-        let coordinator = RecoveryCoordinator(mountRegistry: TransferMountRegistry(), provider: .init(path: path, sha256: hash, protected: false))
+        let coordinator = RecoveryCoordinator(mountRegistry: TransferMountRegistry())
         let capture = try await coordinator.captureOutputFolder(output)
         try FileManager.default.moveItem(at: output, to: moved)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: false)

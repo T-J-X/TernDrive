@@ -7,6 +7,7 @@ public struct RecoveryRequest: Sendable {
     public let sourceImage: URL
     public let destinationDirectory: URL
     public let destinationMount: MountIdentity
+    /// Nil requests every supported signature. An explicit empty selection is refused.
     public let allowedKinds: Set<ParallelFileCarver.CarvedFileKind>?
     let outputCaptureID: UUID?
     public init(id: UUID = UUID(), sourceImage: URL, destinationDirectory: URL, destinationMount: MountIdentity, allowedKinds: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
@@ -59,6 +60,9 @@ public struct RecoveryReceipt: Sendable {
     let directoryDevice: UInt64
     let directoryInode: UInt64
     let requiresDiscoveryRegistry: Bool
+    /// Session-only observation of the exact verified candidate files. Neither
+    /// their paths nor these file identities are exported in a saved receipt.
+    var candidateStamps: [String: RecoveryFileStamp]? = nil
 }
 
 /// Admission errors leave the source untouched and do not start a filesystem repair operation.
@@ -74,5 +78,51 @@ public enum RecoveryLimits {
     public static let maximumImageBytes: UInt64 = 1_099_511_627_776
     public static let maximumCandidateFiles = 100_000
     public static let maximumFileBytes: UInt64 = 4_294_967_295
+    /// Legacy PhotoRec qualification only. Never an input to the in-process scanner.
     public static let providerPath = "/Library/Application Support/TernDrive/Providers/photorec-local1/bin/terndrive-photorec"
+}
+
+/// A descriptor-only scan uses the carver linked into the app. The historical
+/// PhotoRec executable and its signing evidence are a separate qualification.
+struct NativeRecoveryScan: Sendable {
+    static func permitsUser(real: UInt32, effective: UInt32) -> Bool {
+        real != 0 && real == effective
+    }
+
+    let jobID: UUID
+    let allowedKinds: Set<ParallelFileCarver.CarvedFileKind>
+
+    init(_ request: RecoveryRequest) throws {
+        jobID = request.id
+        allowedKinds = request.allowedKinds ?? Set(ParallelFileCarver.CarvedFileKind.allCases)
+        guard !allowedKinds.isEmpty else { throw RecoveryFailure.workerRefused }
+    }
+
+    func run(descriptor: Int32, imageBytes: UInt64, cancellation: @escaping @Sendable () -> Bool,
+             progress: @escaping @Sendable (RecoveryProgress) -> Void,
+             onCandidate: @escaping @Sendable (ParallelFileCarver.CarvedCandidate) throws -> Void) async throws {
+        _ = try await ParallelFileCarver.carveStream(
+            fromDescriptor: descriptor, totalBytes: imageBytes, allowedKinds: allowedKinds,
+            jobID: jobID, cancellation: cancellation, progress: progress, bufferResults: false,
+            onCandidate: { candidate in
+                guard allowedKinds.contains(candidate.kind), candidate.offsetInSource < imageBytes,
+                      candidate.byteCount <= imageBytes - candidate.offsetInSource
+                else { throw RecoveryFailure.workerRefused }
+                try onCandidate(candidate)
+            }
+        )
+    }
+
+    func receiptData(_ receipt: RecoveryReceipt) throws -> Data {
+        guard receipt.jobID == jobID else { throw RecoveryFailure.workerRefused }
+        let object: [String: Any] = [
+            "schema": 2, "engine": "ParallelFileCarver", "execution": "in-process",
+            "allowedKinds": allowedKinds.map(\.rawValue).sorted(),
+            "jobID": jobID.uuidString, "scanCompleted": receipt.scanCompleted,
+            "candidateFiles": receipt.candidateFiles, "candidateBytes": receipt.candidateBytes,
+            "cancelled": receipt.cancelled, "sourceObservationUnchanged": receipt.sourceObservationUnchanged,
+            "issue": receipt.issue ?? ""
+        ]
+        return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+    }
 }
