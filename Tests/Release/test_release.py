@@ -156,6 +156,42 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("does not verify signatures", result.stdout)
 
+    def test_preflight_matches_app_parser_namespace_and_flat_fields(self):
+        self.metadata()
+        command = ("python3", "-IB", "scripts/release_preflight.py")
+        feed = self.feed.read_text()
+        canonical = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+        notes = ("<sparkle:releaseNotesLink>https://github.com/fixture/TernDrive/releases/tag/v1.2.3"
+                 "</sparkle:releaseNotesLink>")
+        # The historic channel has an extra root namespace. The app allows it.
+        valid = feed.replace("<rss ", '<rss xmlns:dc="http://purl.org/dc/elements/1.1/" ')
+        self.feed.write_text(valid.replace("</item>", notes + "</item>"))
+        result = self.invoke(*command)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for label, changed in (
+            ("renamed prefix", feed.replace("xmlns:sparkle=", "xmlns:s=").replace("sparkle:", "s:")),
+            ("alias prefix", feed.replace("<rss ", f'<rss xmlns:s="{canonical}" ')
+             .replace("sparkle:version", "s:version")),
+            ("nested namespace", feed.replace("<item>", f'<item xmlns:sparkle="{canonical}">')),
+            ("unexpected field", feed.replace("<item>", "<item><other/>")),
+            ("nested markup", feed.replace("TernDrive</title>", "<b>TernDrive</b></title>")),
+            ("enclosure attribute", feed.replace("<enclosure ", '<enclosure extra="a" ')),
+            ("channel attribute", feed.replace("<channel>", '<channel extra="a">')),
+            ("container text", feed.replace("<item>", "<item>unexpected")),
+            ("tail text", feed.replace("</link>", "</link>unexpected")),
+            ("enclosure text", feed.replace(" />", ">unexpected</enclosure>")),
+            ("duplicate notes", feed.replace("</item>", notes * 2 + "</item>")),
+            ("wrong tag", feed.replace("</item>", notes.replace("v1.2.3", "v1.2.4") + "</item>")),
+            ("unrelated host", feed.replace("</item>", notes.replace("github.com", "example.invalid") + "</item>")),
+        ):
+            with self.subTest(label=label):
+                self.assertNotEqual(changed, feed)
+                self.feed.write_text(changed)
+                result = self.invoke(*command)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("Blocked", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_preflight_rejects_metadata_drift_and_digest_as_signature(self):
         self.metadata()
         for path, before, after, expected in (

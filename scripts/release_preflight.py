@@ -5,6 +5,7 @@ import argparse
 import base64
 import binascii
 from hashlib import sha256
+from io import StringIO
 from pathlib import Path
 import plistlib
 import re
@@ -75,6 +76,48 @@ def release_base(feed_url):
     return f"https://github.com/{owner[1]}/TernDrive/releases"
 
 
+def parse_feed(raw):
+    """Match the qualified names and flat RSS fields accepted by the app's SparkleAppcastParser."""
+    if not 0 < len(raw) <= 512 * 1024 or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw or b"\x00" in raw:
+        raise ValueError("Invalid or oversized appcast XML")
+    # ElementTree normally erases prefixes. The app requires the literal sparkle prefix on rss.
+    events = ET.iterparse(StringIO(raw.decode("utf-8")), events=("start-ns", "start"))
+    started = False
+    sparkle = False
+    for event, value in events:
+        if event == "start":
+            started = True
+        else:
+            prefix, uri = value
+            if started or not prefix or (prefix == "sparkle") != (uri == SPARKLE[1:-1]):
+                raise ValueError("Unexpected appcast namespace or namespace rebinding")
+            sparkle |= prefix == "sparkle"
+    if not sparkle:
+        raise ValueError("Appcast needs xmlns:sparkle on rss")
+
+    feed = events.root
+    allowed_children = {
+        "rss": {"channel"},
+        "channel": {"item", "title", "link", "description", "language"},
+        "item": {"title", "pubDate", "description", "enclosure", SPARKLE + "version",
+                 SPARKLE + "shortVersionString", SPARKLE + "minimumSystemVersion", SPARKLE + "releaseNotesLink"},
+    }
+    enclosure_fields = {"url", "length", "type", SPARKLE + "version", SPARKLE + "shortVersionString",
+                        SPARKLE + "edSignature"}
+    for element in feed.iter():
+        children = allowed_children.get(element.tag, set())
+        if any(child.tag not in children or (child.tail or "").strip() for child in element):
+            raise ValueError("Appcast has an unexpected element or text")
+        if (children or element.tag == "enclosure") and (element.text or "").strip():
+            raise ValueError("Appcast has unexpected text in a container")
+        if element.tag == "item" and len({field.tag for field in element}) != len(element):
+            raise ValueError("Duplicate appcast item field")
+        attributes = enclosure_fields if element.tag == "enclosure" else set()
+        if element is not feed and set(element.attrib) - attributes:
+            raise ValueError("Unexpected appcast attribute")
+    return feed
+
+
 def check(root, signing_inputs=False, metadata_dir=None, artifacts=None):
     errors = []
     metadata_dir = metadata_dir or root
@@ -131,10 +174,7 @@ def check(root, signing_inputs=False, metadata_dir=None, artifacts=None):
     if not re.fullmatch(r"[0-9a-f]{64}", cask_hash):
         errors.append("Cask needs the DMG SHA-256")
 
-    raw = (metadata_dir / "appcast.xml").read_bytes()
-    if (not 0 < len(raw) <= 512 * 1024 or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw or b"\x00" in raw):
-        raise ValueError("Invalid or oversized appcast XML")
-    feed = ET.fromstring(raw.decode("utf-8"))
+    feed = parse_feed((metadata_dir / "appcast.xml").read_bytes())
     if (feed.tag != "rss" or feed.get("version") != "2.0" or len(feed.findall("channel")) != 1
             or len(feed.findall("./channel/link")) != 1 or feed.findtext("./channel/link") != feed_url):
         errors.append("SUFeedURL, appcast channel and Cask livecheck need the same HTTPS URL and RSS 2.0 schema")
@@ -143,6 +183,9 @@ def check(root, signing_inputs=False, metadata_dir=None, artifacts=None):
         raise ValueError("Generated appcast needs exactly one item and enclosure")
     item = items[0]
     enclosure = item.find("enclosure")
+    notes = item.findtext(SPARKLE + "releaseNotesLink")
+    if notes is not None and notes.strip() != f"{base}/tag/v{version}":
+        errors.append("Appcast release notes must use the configured version tag URL")
     if any(len(item.findall(field)) != 1 for field in (
             "title", SPARKLE + "version", SPARKLE + "shortVersionString", SPARKLE + "minimumSystemVersion")):
         errors.append("Appcast items must have unique title, version, build and minimum system version fields")
