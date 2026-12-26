@@ -34,7 +34,7 @@ struct TernDriveApp: App {
                         Button("Copy Command") { session.updater.copyHomebrewCommand() }
                         Button("OK", role: .cancel) {}
                     } else {
-                        Button("Download Update") { session.updater.openReleaseOrDownload() }
+                        Button("View Releases") { session.updater.openReleaseOrDownload() }
                         Button("Later", role: .cancel) {}
                     }
                 } message: {
@@ -42,7 +42,7 @@ struct TernDriveApp: App {
                         if session.updater.isHomebrewManaged {
                             Text("Version \(update.shortVersionString) (Build \(update.version)) is available.\n\nTernDrive is installed via Homebrew. Run `brew upgrade --cask terndrive` in Terminal to upgrade.")
                         } else {
-                            Text("Version \(update.shortVersionString) (Build \(update.version)) is available for download.")
+                            Text("The update feed lists version \(update.shortVersionString) (build \(update.version)). Review it on the releases page.")
                         }
                     } else {
                         Text(session.updater.statusMessage ?? "A new version of TernDrive is available.")

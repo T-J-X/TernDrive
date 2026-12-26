@@ -326,7 +326,7 @@ private struct WorkspaceDetail: View {
                     historicalKey: session.activity.focusedKey)
             case .providers:
                 ProviderSettingsView(isFixture: session.isFixture, operations: session.operations, existingMounts: session.existingMounts,
-                    nativeOperationUnavailableReason: session.nativeOperationUnavailableReason)
+                    nativeOperationUnavailableReason: session.nativeOperationUnavailableReason, updater: session.updater)
             case .device, .volume:
                 if let device = session.selectedDevice {
                     let existingTarget = session.selectedVolume.flatMap { session.existingMountTarget(for: $0.id) }

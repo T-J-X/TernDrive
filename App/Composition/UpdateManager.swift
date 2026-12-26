@@ -1,11 +1,51 @@
 import Foundation
 import Observation
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+#if canImport(AppKit)
 import AppKit
+#endif
+
+/// TernDrive publishes one to three numeric components and an integer build.
+/// Normalize trailing zeros but never drop a malformed component.
+private struct ReleaseVersion: Comparable, Hashable, Sendable {
+    private let components: [Int]
+
+    init?(_ version: String, build: String = "0") {
+        func decimal(_ field: Substring) -> Int? {
+            guard (1...10).contains(field.utf8.count), field.utf8.allSatisfy({ (48...57).contains($0) }) else {
+                return nil
+            }
+            return Int(field)
+        }
+        let fields = version.split(separator: ".", maxSplits: 3, omittingEmptySubsequences: false)
+        guard (1...3).contains(fields.count), let number = decimal(build[...]) else { return nil }
+        var parts = [0, 0, 0, number]
+        for (index, field) in fields.enumerated() {
+            guard let value = decimal(field) else { return nil }
+            parts[index] = value
+        }
+        components = parts
+    }
+
+    init(system: OperatingSystemVersion) {
+        components = [system.majorVersion, system.minorVersion, system.patchVersion, 0]
+    }
+
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        lhs.components.lexicographicallyPrecedes(rhs.components)
+    }
+}
 
 public struct AppcastItem: Sendable, Equatable {
     public let title: String
     public let version: String
     public let shortVersionString: String
+    /// Descriptive metadata only. The app never opens an enclosure or a feed-provided link.
     public let releaseNotesURL: URL?
     public let downloadURL: URL?
     public let publicationDate: Date?
@@ -30,134 +70,256 @@ public struct AppcastItem: Sendable, Equatable {
     }
 
     public static func isNewer(
-        remoteShort: String,
-        remoteBuild: String,
-        currentShort: String,
-        currentBuild: String
+        remoteShort: String, remoteBuild: String, currentShort: String, currentBuild: String
     ) -> Bool {
-        let remoteComponents = remoteShort.split(separator: ".").compactMap { Int($0) }
-        let currentComponents = currentShort.split(separator: ".").compactMap { Int($0) }
+        guard let remote = ReleaseVersion(remoteShort, build: remoteBuild),
+              let current = ReleaseVersion(currentShort, build: currentBuild) else { return false }
+        return remote > current
+    }
 
-        let count = max(remoteComponents.count, currentComponents.count)
-        for i in 0..<count {
-            let remote = i < remoteComponents.count ? remoteComponents[i] : 0
-            let current = i < currentComponents.count ? currentComponents[i] : 0
-            if remote > current { return true }
-            if remote < current { return false }
+    static func latestCompatible(
+        in items: [Self], currentShort: String, currentBuild: String, system: OperatingSystemVersion
+    ) throws -> Self? {
+        guard !items.isEmpty, var best = ReleaseVersion(currentShort, build: currentBuild) else {
+            throw UpdateError.invalidVersion
         }
-
-        // If short versions are identical, compare integer build numbers if possible.
-        if let rBuild = Int(remoteBuild), let cBuild = Int(currentBuild) {
-            return rBuild > cBuild
+        let os = ReleaseVersion(system: system)
+        var seen = Set<ReleaseVersion>()
+        var latest: Self?
+        for item in items {
+            guard let version = ReleaseVersion(item.shortVersionString, build: item.version),
+                  let minimum = item.minimumSystemVersion.flatMap({ ReleaseVersion($0) }),
+                  seen.insert(version).inserted else { throw UpdateError.invalidVersion }
+            if version > best, minimum <= os {
+                best = version
+                latest = item
+            }
         }
-        return remoteBuild.compare(currentBuild, options: .numeric) == .orderedDescending
+        return latest
     }
 }
 
-final class SparkleAppcastParser: NSObject, XMLParserDelegate, @unchecked Sendable {
-    private var currentElement = ""
-    private var currentTitle = ""
-    private var currentReleaseNotes = ""
-    private var currentPubDate = ""
-    private var currentEnclosureURL = ""
-    private var currentEnclosureVersion = ""
-    private var currentEnclosureShortVersion = ""
-    private var currentMinSysVersion = ""
+private enum UpdateError: Error {
+    case invalidVersion, invalidFeed, invalidResponse, invalidConfiguration
+}
 
-    private(set) var items: [AppcastItem] = []
-    private var insideItem = false
+/// Only the installed configuration can select a repository. The update check is advisory.
+/// It never downloads, verifies or installs an artifact.
+struct UpdateSource: Sendable {
+    static let maximumBytes = 512 * 1024
+    let feed: URL
+    let releases: URL
 
-    func parse(data: Data) -> [AppcastItem] {
-        items.removeAll()
+    init?(_ url: URL?) {
+        guard let url, url.pathComponents.count == 5 else { return nil }
+        let owner = url.pathComponents[1]
+        guard !owner.isEmpty,
+              owner.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }),
+              url.absoluteString == "https://raw.githubusercontent.com/\(owner)/TernDrive/main/appcast.xml",
+              let page = URL(string: "https://github.com/\(owner)/TernDrive/releases") else { return nil }
+        feed = url
+        releases = page
+    }
+
+    func accepts(_ response: URLResponse) -> Bool {
+        guard let http = response as? HTTPURLResponse else { return false }
+        return http.url == feed && http.statusCode == 200 && http.expectedContentLength <= Self.maximumBytes
+    }
+}
+
+/// The publisher emits an RSS 2 channel with a single Sparkle namespace and flat items.
+/// Each parse owns its delegate. No partial results escape a failed parse.
+final class SparkleAppcastParser: NSObject, XMLParserDelegate {
+    private let source: UpdateSource
+    private var stack = [String]()
+    private var text = ""
+    private var channelSeen = false
+    private var linkSeen = false
+    private var fields = [String: String]()
+    private var enclosure = [String: String]()
+    private var items = [AppcastItem]()
+    private var invalid = false
+
+    private init(source: UpdateSource) {
+        self.source = source
+    }
+
+    static func parse(data: Data, source: UpdateSource) throws -> [AppcastItem] {
+        guard !data.isEmpty, data.count <= UpdateSource.maximumBytes,
+              let xml = String(data: data, encoding: .utf8), !xml.utf8.contains(0),
+              !xml.contains("<!DOCTYPE"), !xml.contains("<!ENTITY") else { throw UpdateError.invalidFeed }
+        let delegate = SparkleAppcastParser(source: source)
         let parser = XMLParser(data: data)
-        parser.delegate = self
-        parser.parse()
-        return items
+        parser.shouldProcessNamespaces = false
+        parser.shouldResolveExternalEntities = false
+        parser.externalEntityResolvingPolicy = .never
+        parser.delegate = delegate
+        guard parser.parse(), parser.parserError == nil, !delegate.invalid, delegate.linkSeen,
+              delegate.stack.isEmpty, !delegate.items.isEmpty else { throw UpdateError.invalidFeed }
+        return delegate.items
+    }
+
+    private func reject(_ parser: XMLParser) {
+        invalid = true
+        parser.abortParsing()
     }
 
     func parser(
-        _ parser: XMLParser,
-        didStartElement elementName: String,
-        namespaceURI: String?,
-        qualifiedName qName: String?,
-        attributes attributeDict: [String : String] = [:]
+        _ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
+        attributes: [String: String]
     ) {
-        currentElement = elementName
-        if elementName == "item" {
-            insideItem = true
-            currentTitle = ""
-            currentReleaseNotes = ""
-            currentPubDate = ""
-            currentEnclosureURL = ""
-            currentEnclosureVersion = ""
-            currentEnclosureShortVersion = ""
-            currentMinSysVersion = ""
-        } else if insideItem && elementName == "enclosure" {
-            currentEnclosureURL = attributeDict["url"] ?? ""
-            if let attrVer = attributeDict["sparkle:version"], !attrVer.isEmpty {
-                currentEnclosureVersion = attrVer
+        // Match qualified names only after checking the prefix and refusing namespace rebinding.
+        switch stack.last {
+        case nil:
+            guard name == "rss", attributes["version"] == "2.0", attributes["xmlns"] == nil,
+                  attributes["xmlns:sparkle"] == "http://www.andymatuschak.org/xml-namespaces/sparkle"
+            else { return reject(parser) }
+        case "rss":
+            guard name == "channel", attributes.isEmpty, !channelSeen else { return reject(parser) }
+            channelSeen = true
+        case "channel":
+            guard ["item", "title", "link", "description", "language"].contains(name),
+                  attributes.isEmpty else { return reject(parser) }
+            if name == "item" {
+                fields.removeAll()
+                enclosure.removeAll()
             }
-            if let attrShort = attributeDict["sparkle:shortVersionString"], !attrShort.isEmpty {
-                currentEnclosureShortVersion = attrShort
+        case "item":
+            guard !fields.keys.contains(name) else { return reject(parser) }
+            if name == "enclosure" {
+                let allowed = ["url", "length", "type", "sparkle:version", "sparkle:shortVersionString", "sparkle:edSignature"]
+                guard attributes.keys.allSatisfy(allowed.contains) else { return reject(parser) }
+                enclosure = attributes
+            } else {
+                guard ["title", "pubDate", "description", "sparkle:version", "sparkle:shortVersionString",
+                       "sparkle:minimumSystemVersion", "sparkle:releaseNotesLink"].contains(name),
+                      attributes.isEmpty else { return reject(parser) }
             }
+        default:
+            return reject(parser)
         }
+        stack.append(name)
+        text = ""
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        guard insideItem else { return }
-        switch currentElement {
-        case "title":
-            currentTitle += string
-        case "sparkle:releaseNotesLink":
-            currentReleaseNotes += string
-        case "pubDate":
-            currentPubDate += string
-        case "sparkle:version":
-            if currentEnclosureVersion.isEmpty {
-                currentEnclosureVersion += string
-            }
-        case "sparkle:shortVersionString":
-            if currentEnclosureShortVersion.isEmpty {
-                currentEnclosureShortVersion += string
-            }
-        case "sparkle:minimumSystemVersion":
-            currentMinSysVersion += string
+        switch stack.last {
+        case nil, "rss", "channel", "item":
+            guard string.allSatisfy(\.isWhitespace) else { return reject(parser) }
         default:
-            break
+            text += string
         }
     }
 
-    private func parseDate(_ string: String) -> Date? {
-        if let date = try? Date(string, strategy: .iso8601) {
-            return date
+    func parser(_ parser: XMLParser, foundCDATA bytes: Data) {
+        guard let value = String(data: bytes, encoding: .utf8) else { return reject(parser) }
+        self.parser(parser, foundCharacters: value)
+    }
+
+    func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+        guard stack.popLast() == name else { return reject(parser) }
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if stack.last == "item" {
+            guard name != "enclosure" || value.isEmpty else { return reject(parser) }
+            fields[name] = value
+        } else if name == "item" {
+            guard let item = makeItem() else { return reject(parser) }
+            items.append(item)
+        } else if name == "link" {
+            guard !linkSeen, value == source.feed.absoluteString else { return reject(parser) }
+            linkSeen = true
         }
+        text = ""
+    }
+
+    private func makeItem() -> AppcastItem? {
+        func consistent(_ key: String) -> String? {
+            if let field = fields[key], let attribute = enclosure[key], field != attribute { return nil }
+            return fields[key] ?? enclosure[key]
+        }
+        guard let title = fields["title"], !title.isEmpty,
+              let build = consistent("sparkle:version"), let version = consistent("sparkle:shortVersionString"),
+              ReleaseVersion(version, build: build) != nil,
+              let minimum = fields["sparkle:minimumSystemVersion"], ReleaseVersion(minimum) != nil,
+              let asset = enclosure["url"], let length = enclosure["length"],
+              length.utf8.allSatisfy({ (48...57).contains($0) }), UInt64(length) ?? 0 > 0,
+              enclosure["type"] == "application/octet-stream" else { return nil }
+
+        let base = source.releases.absoluteString
+        let stem = "\(base)/download/v\(version)/TernDrive-\(version)"
+        let notes = fields["sparkle:releaseNotesLink"]
+        guard notes == nil || notes == "\(base)/tag/v\(version)",
+              ["\(stem).dmg", "\(stem).pkg", "\(stem)-build-\(build).pkg"].contains(asset) else { return nil }
+
+        return AppcastItem(
+            title: title, version: build, shortVersionString: version,
+            releaseNotesURL: notes.flatMap(URL.init(string:)), downloadURL: URL(string: asset),
+            publicationDate: fields["pubDate"].flatMap(Self.parseDate), minimumSystemVersion: minimum
+        )
+    }
+
+    private static func parseDate(_ value: String) -> Date? {
+        if let date = try? Date(value, strategy: .iso8601) { return date }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"
-        return formatter.date(from: string)
+        return formatter.date(from: value)
+    }
+}
+
+struct UpdateCheck: Sendable {
+    let source: UpdateSource?
+    let currentShort: String
+    let currentBuild: String
+    let system: OperatingSystemVersion
+    typealias Loader = @Sendable (UpdateSource) async throws -> Data
+    let load: Loader
+
+    @concurrent
+    func latest() async throws -> AppcastItem? {
+        guard let source, ReleaseVersion(currentShort, build: currentBuild) != nil else {
+            throw UpdateError.invalidConfiguration
+        }
+        try Task.checkCancellation()
+        let data = try await load(source)
+        let items = try SparkleAppcastParser.parse(data: data, source: source)
+        return try AppcastItem.latestCompatible(
+            in: items, currentShort: currentShort, currentBuild: currentBuild, system: system
+        )
     }
 
-    func parser(
-        _ parser: XMLParser,
-        didEndElement elementName: String,
-        namespaceURI: String?,
-        qualifiedName qName: String?
-    ) {
-        if elementName == "item" {
-            insideItem = false
-            let pubDateStr = currentPubDate.trimmingCharacters(in: .whitespacesAndNewlines)
-            let date = parseDate(pubDateStr)
-            let item = AppcastItem(
-                title: currentTitle.trimmingCharacters(in: .whitespacesAndNewlines),
-                version: currentEnclosureVersion.trimmingCharacters(in: .whitespacesAndNewlines),
-                shortVersionString: currentEnclosureShortVersion.trimmingCharacters(in: .whitespacesAndNewlines),
-                releaseNotesURL: URL(string: currentReleaseNotes.trimmingCharacters(in: .whitespacesAndNewlines)),
-                downloadURL: URL(string: currentEnclosureURL.trimmingCharacters(in: .whitespacesAndNewlines)),
-                publicationDate: date,
-                minimumSystemVersion: currentMinSysVersion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : currentMinSysVersion.trimmingCharacters(in: .whitespacesAndNewlines)
-            )
-            items.append(item)
+    static func readBounded<Bytes: AsyncSequence>(_ bytes: Bytes) async throws -> Data where Bytes.Element == UInt8 {
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < UpdateSource.maximumBytes else { throw UpdateError.invalidResponse }
+            data.append(byte)
         }
+        return data
+    }
+
+    #if canImport(AppKit)
+    static func loadFeed(_ source: UpdateSource) async throws -> Data {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCredentialStorage = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCache = nil
+        configuration.timeoutIntervalForResource = 30
+        let session = URLSession(configuration: configuration, delegate: RefuseRedirects(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let request = URLRequest(url: source.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        let (bytes, response) = try await session.bytes(for: request)
+        guard source.accepts(response) else { throw UpdateError.invalidResponse }
+        return try await readBounded(bytes)
+    }
+    #endif
+}
+
+private final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }
 
@@ -168,111 +330,101 @@ public final class UpdateManager: Equatable {
     public private(set) var availableUpdate: AppcastItem?
     public private(set) var statusMessage: String?
     public private(set) var lastCheckedDate: Date?
-    public private(set) var isHomebrewManaged: Bool = false
+    public private(set) var isHomebrewManaged = false
     public var showUpdateAlert = false
 
-    private let feedURL: URL
-    private let isFixture: Bool
+    private let check: UpdateCheck?
+    @ObservationIgnored private var installationCheck: Task<Void, Never>?
 
     public nonisolated static func == (lhs: UpdateManager, rhs: UpdateManager) -> Bool { lhs === rhs }
 
-    public init(
-        feedURL: URL? = nil,
-        isFixture: Bool = false
-    ) {
-        self.isFixture = isFixture
-        if let feedURL {
-            self.feedURL = feedURL
-        } else if let plistFeed = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String,
-                  let parsed = URL(string: plistFeed) {
-            self.feedURL = parsed
-        } else {
-            self.feedURL = URL(string: "https://raw.githubusercontent.com/terry/TernDrive/main/appcast.xml")!
-        }
-        self.isHomebrewManaged = Self.detectHomebrew()
+    init(check: UpdateCheck?) {
+        self.check = check
     }
 
-    public static func detectHomebrew() -> Bool {
-        let fm = FileManager.default
-        if fm.fileExists(atPath: "/opt/homebrew/Caskroom/terndrive") ||
-           fm.fileExists(atPath: "/usr/local/Caskroom/terndrive") {
-            return true
+    #if canImport(AppKit)
+    public convenience init(feedURL: URL? = nil, isFixture: Bool = false) {
+        self.init(feedURL: feedURL, isFixture: isFixture, load: UpdateCheck.loadFeed)
+    }
+    #endif
+
+    convenience init(feedURL: URL?, isFixture: Bool, load: @escaping UpdateCheck.Loader) {
+        if isFixture {
+            self.init(check: nil)
+            return
         }
+        let info = Bundle.main.infoDictionary
+        let url = feedURL ?? (info?["SUFeedURL"] as? String).flatMap(URL.init(string:))
+        self.init(check: UpdateCheck(
+            source: UpdateSource(url),
+            currentShort: info?["CFBundleShortVersionString"] as? String ?? "",
+            currentBuild: info?["CFBundleVersion"] as? String ?? "",
+            system: ProcessInfo.processInfo.operatingSystemVersion,
+            load: load
+        ))
+        installationCheck = Task { isHomebrewManaged = await Self.detectHomebrew() }
+    }
+
+    @concurrent
+    public static func detectHomebrew() async -> Bool {
         let bundle = Bundle.main.bundlePath
-        if bundle.contains("/Caskroom/terndrive") {
-            return true
-        }
-        return false
+        if bundle.contains("/Caskroom/terndrive/") { return true }
+        let fm = FileManager.default
+        return bundle == "/Applications/TernDrive.app" &&
+            (fm.fileExists(atPath: "/opt/homebrew/Caskroom/terndrive") ||
+             fm.fileExists(atPath: "/usr/local/Caskroom/terndrive"))
     }
 
-    public func checkForUpdates(userInitiated: Bool = true) {
-        guard !isCheckingForUpdates else { return }
+    @discardableResult
+    public func checkForUpdates(userInitiated: Bool = true) -> Task<Void, Never>? {
+        guard !isCheckingForUpdates else { return nil }
+        availableUpdate = nil
+        showUpdateAlert = false
+        guard let check else {
+            statusMessage = "Update checks are disabled in fixture mode."
+            return nil
+        }
         isCheckingForUpdates = true
         statusMessage = "Checking for updates…"
 
-        Task {
-            if isFixture {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                self.isCheckingForUpdates = false
-                self.statusMessage = "TernDrive is up to date."
-                self.lastCheckedDate = Date()
-                return
-            }
-
-            let currentShort = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
-            let currentBuild = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "8"
-
+        return Task {
+            defer { isCheckingForUpdates = false }
             do {
-                var request = URLRequest(url: self.feedURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
-                request.setValue("TernDrive/\(currentShort) (Macintosh; Apple Silicon)", forHTTPHeaderField: "User-Agent")
-
-                let (data, response) = try await URLSession.shared.data(for: request)
-                if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-                    throw NSError(domain: "TernDriveUpdateError", code: http.statusCode, userInfo: [
-                        NSLocalizedDescriptionKey: "Server returned status code \(http.statusCode)"
-                    ])
-                }
-
-                let parser = SparkleAppcastParser()
-                let items = parser.parse(data: data)
-
-                if let latest = items.first(where: {
-                    AppcastItem.isNewer(
-                        remoteShort: $0.shortVersionString,
-                        remoteBuild: $0.version,
-                        currentShort: currentShort,
-                        currentBuild: currentBuild
-                    )
-                }) {
-                    self.availableUpdate = latest
-                    self.statusMessage = "Version \(latest.shortVersionString) (Build \(latest.version)) is available."
-                    if userInitiated {
-                        self.showUpdateAlert = true
-                    }
+                let latest = try await check.latest()
+                await installationCheck?.value
+                try Task.checkCancellation()
+                availableUpdate = latest
+                if let latest {
+                    statusMessage = "The feed lists version \(latest.shortVersionString) (Build \(latest.version))."
+                    showUpdateAlert = userInitiated
                 } else {
-                    self.availableUpdate = nil
-                    self.statusMessage = "TernDrive is up to date."
+                    statusMessage = "No newer compatible release is listed."
                 }
-                self.lastCheckedDate = Date()
+                lastCheckedDate = Date()
+            } catch UpdateError.invalidConfiguration {
+                statusMessage = "The update check failed. This app has no valid update configuration."
+            } catch UpdateError.invalidFeed, UpdateError.invalidVersion {
+                statusMessage = "The update check failed. The release feed is invalid."
             } catch {
-                self.statusMessage = "Update check failed: \(error.localizedDescription)"
+                statusMessage = "The update check failed. Try again later."
             }
-            self.isCheckingForUpdates = false
         }
     }
 
+    var releasePage: URL? {
+        guard availableUpdate != nil, !isCheckingForUpdates else { return nil }
+        return check?.source?.releases
+    }
+
+    #if canImport(AppKit)
     public func copyHomebrewCommand() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString("brew upgrade --cask terndrive", forType: .string)
     }
 
     public func openReleaseOrDownload() {
-        if let download = availableUpdate?.downloadURL {
-            NSWorkspace.shared.open(download)
-        } else if let release = availableUpdate?.releaseNotesURL {
-            NSWorkspace.shared.open(release)
-        } else {
-            NSWorkspace.shared.open(URL(string: "https://github.com/terry/TernDrive/releases")!)
-        }
+        guard let releasePage else { return }
+        NSWorkspace.shared.open(releasePage)
     }
+    #endif
 }

@@ -120,7 +120,7 @@ struct ProviderSettingsView: View {
                 }
             }
             Section("Updates") {
-                LabeledContent("Update Stream", value: "Sparkle & Homebrew Cask")
+                LabeledContent("Update checks", value: "Release announcements only")
                 if let updater {
                     LabeledContent("Installation Mode", value: updater.isHomebrewManaged ? "Managed by Homebrew Cask" : "Direct Installation")
                     HStack {
