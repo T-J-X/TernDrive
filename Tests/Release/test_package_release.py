@@ -1,0 +1,293 @@
+"""Offline release fixtures. No compiler, signer, image tool, package script or installer runs."""
+
+import contextlib
+from dataclasses import asdict
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, ROOT / path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+release = load("protected_release", "scripts/pkg/protected_release.py")
+app_build = load("local_app_build", "LocalSetup/build.py")
+installer = release.installer
+
+
+class PackageTests(unittest.TestCase):
+    def setUp(self):
+        context = contextlib.ExitStack()
+        self.addCleanup(context.close)
+        self.root = Path(context.enter_context(tempfile.TemporaryDirectory(prefix="package fixtures ")))
+        for module in (release, app_build):
+            context.enter_context(mock.patch.object(module, "ROOT", self.root))
+        for name in ("getuid", "geteuid"):
+            context.enter_context(mock.patch.object(os, name, return_value=501))
+        context.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        self.command = context.enter_context(mock.patch.object(subprocess, "run", side_effect=self.simulate))
+        self.derived = self.root / "Xcode output"
+        self.app = self.derived / "Build/Products/Release/TernDrive.app"
+        self.output = self.root / ".local/releases/v1.2.3"
+        self.candidate = self.output / "build-42"
+        self.evidence = self.root / ".local/build-identity-build-42.json"
+        self.stem = "TernDrive-1.2.3"
+        self.write("Configuration/Base.xcconfig", b"MARKETING_VERSION = 1.2.3\nCURRENT_PROJECT_VERSION = 42\n")
+        self.fail_at = self.change = None
+
+    def write(self, path, data):
+        path = self.root / path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data if isinstance(data, bytes) else json.dumps(data).encode())
+        return path
+
+    def make_app(self, app):
+        info = {"CFBundleIdentifier": "personal.macntfs.app", "CFBundleExecutable": "TernDrive",
+                "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "42",
+                "MacNTFSHelperRequirement": 'identifier "personal.macntfs.helper" and certificate leaf = H"'
+                                           + installer.CERTIFICATE + '"'}
+        self.write(app / "Contents/Info.plist", plistlib.dumps(info))
+        self.write(app / "Contents/Resources/AppIcon.icns", b"icns\x00\x00\x00\x08")
+        self.write(app / installer.APP_EXECUTABLE, b"application")
+        self.write(app / installer.HELPER_EXECUTABLE, b"helper")
+
+    def make_candidate(self):
+        self.make_app(self.app)
+        self.write(self.evidence, {"version": "1.2.3", "build": "42", "buildPath": str(self.app.resolve()),
+                                   "configuration": "Release; dedicated personal certificate",
+                                   "appExecutableSHA256": installer.sha256(self.app / installer.APP_EXECUTABLE),
+                                   "helperSHA256": installer.sha256(self.app / installer.HELPER_EXECUTABLE)})
+
+    def simulate(self, args, *, check, **kwargs):
+        self.assertIs(check, True)
+        if args[0] == sys.executable:
+            self.assertEqual(args[1], "-IB")
+            tool = str(Path(args[2]).relative_to(self.root))
+        else:
+            tool = args[0] if args[0] != "/usr/bin/hdiutil" else "hdiutil " + args[1]
+        if self.fail_at == tool:
+            raise subprocess.CalledProcessError(3, args)
+
+        def option(flag):
+            return args[args.index(flag) + 1]
+
+        if tool == "LocalSetup/build.py":
+            self.assertEqual(option("--configuration"), "Release")
+            self.assertEqual(option("--derived-data-path"), self.derived)
+            self.assertEqual(option("--evidence-path"), self.evidence)
+            self.make_candidate()
+        elif tool == "LocalSetup/prepare_protected_install.py":
+            self.assertEqual(option("--app"), self.app)
+            self.assertEqual(option("--output-dir"), self.candidate)
+            self.assertEqual(option("--ntfs-revision"), "local8")
+            for flag in ("--with-ntfs", "--with-existing-mounts", "--with-boot-media"):
+                self.assertIn(flag, args)
+            package = self.write(self.candidate / (self.stem + "-build-42.pkg"), b"opaque package")
+            receipt = {"version": "1.2.3", "build": "42", "sha256": installer.sha256(package),
+                       "destination": installer.DESTINATION, "certificate_sha1": installer.CERTIFICATE,
+                       "ntfs_manifest_sha256": "a" * 64, "existing_mount_manifest_sha256": "b" * 64,
+                       "boot_media_manifest_sha256": "c" * 64}
+            if self.change == "missing provider":
+                del receipt["boot_media_manifest_sha256"]
+            self.write(self.candidate / "package-build-42.json", receipt)
+        elif tool == "LocalSetup/Installer/build.py":
+            self.assertIn("--sign", args)
+            self.assertEqual(option("--package-receipt"), self.candidate / "package-build-42.json")
+            self.assertEqual(option("--icon"), self.app / "Contents/Resources/AppIcon.icns")
+            binding = installer.candidate_binding(option("--app"), option("--package-sha256"))
+            package = option("--package")
+            installer.validate_package(package, binding.packageSHA256)
+            target = option("--output")
+            wrapper = target / installer.APP_NAME
+            content = b"mismatch" if self.change == "wrong payload" else package.read_bytes()
+            self.write(wrapper / "Contents/Resources/TernDrive.pkg", content)
+            self.write(target / "installer-evidence.json", {
+                "signatureVerified": self.change != "unsigned", "binding": asdict(binding),
+                "packageReceiptSHA256": installer.sha256(option("--package-receipt")),
+                "installerFiles": installer.tree_inventory(wrapper)})
+        elif tool == "/usr/bin/ditto":
+            shutil.copytree(args[1], args[2])
+        elif tool == "hdiutil create":
+            folder = option("-srcfolder")
+            self.assertTrue((folder / installer.APP_NAME / "Contents/Resources/TernDrive.pkg").is_file())
+            self.assertTrue((folder / self.app.name / installer.HELPER_EXECUTABLE).is_file())
+            self.write(args[-1], b"opaque image")
+        elif tool == "hdiutil verify":
+            self.assertEqual(args[-1].read_bytes(), b"opaque image")
+        else:
+            self.fail(f"Unexpected external command: {tool}")
+
+    def package(self):
+        release.main(["package", str(self.app)])
+
+    def full_release(self):
+        self.write(".local/helper-signing/LocalSigning.xcconfig", b"// fixture only")
+        release.main(["release", "--derived-data", str(self.derived)])
+
+    def test_complete_release_calls_protected_flow_and_binds_both_checksums(self):
+        self.full_release()
+        pkg = self.output / (self.stem + ".pkg")
+        image = self.output / (self.stem + ".dmg")
+        self.assertEqual(pkg.read_bytes(), b"opaque package")
+        self.assertEqual((self.output / (self.stem + ".sha256")).read_text(),
+                         "".join(f"{installer.sha256(p)}  {p.name}\n" for p in (image, pkg)))
+        self.assertTrue((self.candidate / "installer/Install TernDrive.app").is_dir())
+        self.assertEqual(self.command.call_count, 7)
+
+    def test_standalone_reuses_signed_release_and_never_replaces_existing_output(self):
+        self.make_candidate()
+        self.package()
+        self.assertEqual(self.command.call_count, 2)
+        self.assertFalse((self.output / (self.stem + ".dmg")).exists())
+        with self.assertRaisesRegex(installer.PackagingError, "Preserve"):
+            self.package()
+        self.assertEqual(self.command.call_count, 2)
+
+    def test_old_release_and_dangling_output_links_are_preserved(self):
+        self.make_candidate()
+        previous = self.write(self.output / (self.stem + ".pkg"), b"keep")
+        with self.assertRaisesRegex(installer.PackagingError, "Preserve"):
+            self.package()
+        self.assertEqual(previous.read_bytes(), b"keep")
+        previous.rename(previous.with_suffix(".previous"))
+        previous.symlink_to(self.root / "absent")
+        with self.assertRaisesRegex(installer.PackagingError, "Preserve"):
+            self.package()
+        self.assertTrue(previous.is_symlink())
+        self.command.assert_not_called()
+
+    def test_debug_stale_ad_hoc_and_mislocated_helpers_are_refused_before_packaging(self):
+        self.make_candidate()
+        with self.assertRaisesRegex(installer.PackagingError, "Release app"):
+            release.main(["package", str(self.derived / "Build/Products/Debug/TernDrive.app")])
+        record = installer.read_json(self.evidence)
+        for key, value in (("configuration", "Debug; dedicated personal certificate"),
+                           ("configuration", "Release; local ad-hoc code signing; privileged execution unavailable"),
+                           ("build", "41"), ("appExecutableSHA256", "d" * 64), ("helperSHA256", "e" * 64)):
+            with self.subTest(key=key, value=value):
+                self.write(self.evidence, {**record, key: value})
+                with self.assertRaisesRegex(installer.PackagingError, "identity evidence"):
+                    self.package()
+        self.write(self.evidence, record)
+        helper = self.app / installer.HELPER_EXECUTABLE
+        wrong = self.app / "Contents/Library/LaunchServices/personal.macntfs.helper"
+        wrong.parent.mkdir()
+        helper.rename(wrong)
+        with self.assertRaisesRegex(installer.PackagingError, "identity evidence"):
+            self.package()
+        helper.symlink_to(wrong)
+        with self.assertRaises(installer.PackagingError):
+            self.package()
+        self.command.assert_not_called()
+
+    def test_absent_signing_configuration_fails_before_build(self):
+        with self.assertRaisesRegex(installer.PackagingError, "personal signing"):
+            release.main(["release"])
+        self.command.assert_not_called()
+
+    def test_existing_release_refused_before_rebuilding_or_writing_evidence(self):
+        previous = self.write(self.output / (self.stem + ".dmg"), b"previous image")
+        with self.assertRaisesRegex(installer.PackagingError, "Preserve"):
+            self.full_release()
+        self.assertEqual(previous.read_bytes(), b"previous image")
+        self.assertFalse(self.evidence.exists())
+        self.command.assert_not_called()
+
+    def test_invalid_app_icon_refused_before_staging_a_package(self):
+        self.make_candidate()
+        self.write(self.app / "Contents/Resources/AppIcon.icns", b"not an icon")
+        with self.assertRaisesRegex(installer.PackagingError, "icon"):
+            self.package()
+        self.command.assert_not_called()
+
+    def test_manifest_required_before_invoking_native_builder(self):
+        self.change = "missing provider"
+        with self.assertRaises(installer.PackagingError):
+            self.full_release()
+        self.assertEqual(self.command.call_count, 2)
+        self.assertFalse((self.output / (self.stem + ".pkg")).exists())
+
+    def test_unsigned_wrapper_stops_release(self):
+        self.change = "unsigned"
+        with self.assertRaisesRegex(installer.PackagingError, "Signed native installer"):
+            self.full_release()
+        self.assertEqual(self.command.call_count, 3)
+
+    def test_embedded_package_must_match_standalone_package(self):
+        self.change = "wrong payload"
+        with self.assertRaisesRegex(installer.PackagingError, "SHA-256"):
+            self.full_release()
+        self.assertEqual(self.command.call_count, 3)
+
+    def test_failed_native_verification_cannot_fall_back_to_bare_package(self):
+        self.fail_at = "LocalSetup/Installer/build.py"
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.full_release()
+        self.assertFalse((self.output / (self.stem + ".pkg")).exists())
+
+    def test_image_verification_failure_keeps_candidate_without_publishing_outputs(self):
+        self.fail_at = "hdiutil verify"
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.full_release()
+        self.assertTrue((self.candidate / "package-build-42.json").exists())
+        self.assertEqual(list(self.output.glob("TernDrive-*")), [])
+
+    def test_ordinary_builder_defaults_to_debug_and_uses_selected_release_path(self):
+        for configuration in ("Debug", "Release"):
+            with self.subTest(configuration=configuration):
+                app = self.derived / "Build/Products" / configuration / "TernDrive.app"
+                self.make_app(app)
+                evidence = self.root / ".local" / configuration / "identity.json"
+                argv = ["build.py", "--ad-hoc", "--derived-data-path", str(self.derived),
+                        "--evidence-path", str(evidence)]
+                if configuration == "Release":
+                    argv.extend(["--configuration", "Release"])
+                with mock.patch.object(sys, "argv", argv), mock.patch.object(app_build, "run") as run:
+                    app_build.main()
+                commands = [call.args[0] for call in run.call_args_list]
+                self.assertEqual(commands[0][commands[0].index("-configuration") + 1], configuration)
+                self.assertEqual(commands[1][-1], str(app.resolve()))
+                self.assertEqual(commands[2][-1], str(app.resolve() / installer.HELPER_EXECUTABLE))
+                record = installer.read_json(evidence)
+                self.assertTrue(record["configuration"].startswith(configuration + "; local ad-hoc"))
+                self.assertEqual(record["buildPath"], str(app.resolve()))
+        self.command.assert_not_called()
+
+
+class PackagingEntryPoints(unittest.TestCase):
+    def test_shell_entrypoints_help_and_bad_options_need_no_signing_or_build_tools(self):
+        with tempfile.TemporaryDirectory(prefix="packaging CLI ") as directory:
+            base = Path(directory)
+            for relative in ("scripts/build-pkg.sh", "scripts/package-release.sh",
+                             "scripts/pkg/protected_release.py", "LocalSetup/Installer/build.py"):
+                (base / relative).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(ROOT / relative, base / relative)
+            (base / "python3").symlink_to(sys.executable)
+            (base / "dirname").symlink_to(shutil.which("dirname"))
+            for script, arg, code in (("build-pkg.sh", "--help", 0), ("package-release.sh", "--help", 0),
+                                      ("package-release.sh", "--ad-hoc", 2), ("package-release.sh", "--unknown", 2),
+                                      ("package-release.sh", "--derived-data", 2)):
+                with self.subTest(script=script, arg=arg):
+                    result = subprocess.run([shutil.which("bash"), "scripts/" + script, arg], cwd=base,
+                                            env={"PATH": directory, "HOME": directory}, capture_output=True,
+                                            text=True, timeout=10, stdin=subprocess.DEVNULL)
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    if arg == "--ad-hoc":
+                        self.assertIn("personal signing", result.stderr)
+            self.assertFalse((base / ".local").exists())

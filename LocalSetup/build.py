@@ -27,6 +27,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install", action="store_true", help="Install in ~/Applications after a successful build")
     parser.add_argument("--ad-hoc", action="store_true", help="Ignore the prepared local identity; privileged operation stays unavailable")
+    parser.add_argument("--configuration", choices=("Debug", "Release"), default="Debug",
+                        help="Xcode configuration for the app and its embedded helper (default: Debug)")
     parser.add_argument("--derived-data-path", type=Path, default=ROOT / ".build" / "xcode",
                         help="Use a separate build directory to preserve earlier signed candidates")
     parser.add_argument("--evidence-path", type=Path, default=ROOT / ".local" / "build-identity.json",
@@ -38,7 +40,7 @@ def main():
     signing = ROOT / ".local" / "helper-signing" / "LocalSigning.xcconfig"
     signed = signing.is_file() and not options.ad_hoc
     arguments = ["/usr/bin/xcodebuild", "-project", "MacNTFS.xcodeproj", "-scheme", "Mac NTFS",
-                 "-configuration", "Debug", "-derivedDataPath", str(output)]
+                 "-configuration", options.configuration, "-derivedDataPath", str(output)]
     if signed:
         arguments += ["-xcconfig", str(signing)]
         identity = json.loads((signing.parent / "identity.json").read_text())
@@ -52,7 +54,7 @@ def main():
             run(["/usr/bin/security", "list-keychains", "-d", "user", "-s", *original])
     else:
         run(arguments + ["build"])
-    application = output / "Build" / "Products" / "Debug" / "TernDrive.app"
+    application = output / "Build" / "Products" / options.configuration / "TernDrive.app"
     executable = application / "Contents" / "MacOS" / "TernDrive"
     helper = application / "Contents" / "Library" / "HelperTools" / "MacNTFSHelper"
     run(["/usr/bin/codesign", "--verify", "--strict", "--deep", str(application)])
@@ -64,7 +66,8 @@ def main():
     result = {
         "version": str(info["CFBundleShortVersionString"]),
         "build": str(info["CFBundleVersion"]),
-        "configuration": "Debug; dedicated personal certificate" if signed else "Debug; local ad-hoc code signing; privileged execution unavailable",
+        "configuration": options.configuration + ("; dedicated personal certificate" if signed
+                                                  else "; local ad-hoc code signing; privileged execution unavailable"),
         "appExecutableSHA256": hashlib.sha256(executable.read_bytes()).hexdigest(),
         "helperSHA256": hashlib.sha256(helper.read_bytes()).hexdigest(),
         "buildPath": str(application),
