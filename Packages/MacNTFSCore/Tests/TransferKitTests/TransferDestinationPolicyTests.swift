@@ -27,10 +27,11 @@ struct TransferDestinationPolicyTests {
             let invalid = try #require(URL(string: raw))
             #expect(throws: TransferFailure.invalidPath) { try TransferPath.directoryComponents(invalid) }
         }
-        #expect(TransferPath.isTernDriveMount("/Volumes/TernDrive/fixture"))
+        #expect(TransferDestinationPolicy.isManagedNTFSMountPath("/Volumes/TernDrive/fixture"))
         for path in ["/Volumes/TernDrive/fixture/\u{301}child", "/Volumes/TernDrive/..", "/Volumes/TernDrive/",
-                     "/Volumes/TernDrive//fixture", "/Volumes/Other/fixture"] {
-            #expect(!TransferPath.isTernDriveMount(path))
+                     "/Volumes/TernDrive//fixture", "/Volumes/Other/fixture", "/Volumes/TernDrive/foo\n",
+                     "/Volumes/TernDrive/" + String(repeating: "x", count: 256)] {
+            #expect(!TransferDestinationPolicy.isManagedNTFSMountPath(path))
         }
     }
 

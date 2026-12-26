@@ -341,8 +341,8 @@ actor ReadOnlyProbe: CatalogProbe {
     /// component-by-component with retained descriptors, no symlinks, and no ACL write grants.
     /// Root/system software is trusted here, as at the protected provider-installation boundary.
     private func protectedImageBacking(_ path: String) -> String? {
-        guard path.hasPrefix("/System/Library/AssetsV2/"), path.utf8.count <= 4096 else { return nil }
-        let components = path.split(separator: "/", omittingEmptySubsequences: false).dropFirst()
+        guard path.hasPrefix("/System/Library/AssetsV2/"), path.utf8.count <= 4096, !path.utf8.contains(0) else { return nil }
+        let components = path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).dropFirst().map(String.init)
         guard !components.isEmpty, components.count <= 64,
               components.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return nil }
         var descriptor = open("/", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)

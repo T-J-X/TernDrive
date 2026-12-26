@@ -145,21 +145,21 @@ public enum LabelPolicy {
         if label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.insert(.empty) }
         if label == "." || label == ".." { issues.insert(.reservedName) }
         if label.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) { issues.insert(.controlCharacter) }
-        if label.contains("/") || label.contains("\\") { issues.insert(.pathSeparator) }
+        if label.utf8.contains(47) || label.utf8.contains(92) { issues.insert(.pathSeparator) }
         switch filesystem {
         case .fat12, .fat16, .fat32:
             if label.utf8.count > 11 { issues.insert(.tooLong) }
             if !label.unicodeScalars.allSatisfy(\.isASCII) { issues.insert(.unsupportedEncoding) }
-            if label.contains(where: { "\"*+,./:;<=>?[\\]|".contains($0) }) { issues.insert(.forbiddenCharacter) }
+            if label.unicodeScalars.contains(where: { "\"*+,./:;<=>?[\\]|".unicodeScalars.contains($0) }) { issues.insert(.forbiddenCharacter) }
         case .exfat:
             if label.utf16.count > 11 { issues.insert(.tooLong) }
-            if label.contains(where: { "\"*/:<>?\\|".contains($0) }) { issues.insert(.forbiddenCharacter) }
+            if label.unicodeScalars.contains(where: { "\"*/:<>?\\|".unicodeScalars.contains($0) }) { issues.insert(.forbiddenCharacter) }
         case .ntfs:
             if label.utf16.count > 32 { issues.insert(.tooLong) }
-            if label.contains(where: { "\"*/:<>?\\|".contains($0) }) { issues.insert(.forbiddenCharacter) }
+            if label.unicodeScalars.contains(where: { "\"*/:<>?\\|".unicodeScalars.contains($0) }) { issues.insert(.forbiddenCharacter) }
         case .hfsPlusJournaled, .hfsPlusCaseSensitive:
             if label.utf16.count > 255 { issues.insert(.tooLong) }
-            if label.contains(":") { issues.insert(.forbiddenCharacter) }
+            if label.unicodeScalars.contains(":") { issues.insert(.forbiddenCharacter) }
         default:
             if label.utf8.count > 255 { issues.insert(.tooLong) }
         }

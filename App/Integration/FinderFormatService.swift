@@ -87,7 +87,7 @@ private enum FinderVolumeInspection {
         var descriptor = open("/", flags)
         guard descriptor >= 0 else { throw FinderVolumeSelectionFailure.unavailable }
         defer { close(descriptor) }
-        for component in path.split(separator: "/") {
+        for component in path.unicodeScalars.split(separator: "/") {
             let next = openat(descriptor, String(component), flags)
             guard next >= 0 else { throw FinderVolumeSelectionFailure.redirectedPath }
             close(descriptor)

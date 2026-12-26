@@ -96,7 +96,7 @@ enum MountObservationSyntax {
     static func validAbsolutePath(_ path: String) -> Bool {
         guard path.hasPrefix("/"), path.utf8.count < 1024,
               !path.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return false }
-        let components = path.split(separator: "/", omittingEmptySubsequences: false)
+        let components = path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         return components.count >= 2 && components.count <= 64 && components.first == "" &&
             components.dropFirst().allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." && $0.utf8.count <= 255 }
     }

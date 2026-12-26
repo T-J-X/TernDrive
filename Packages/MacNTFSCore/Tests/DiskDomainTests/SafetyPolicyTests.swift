@@ -332,6 +332,15 @@ struct GeometryAndLabelTests {
     @Test func `Labels are bounded using the selected filesystem encoding`() {
         #expect(LabelPolicy.validate(String(repeating: "😀", count: 6), for: .exfat).contains(.tooLong))
         #expect(LabelPolicy.validate("Mac/Volume", for: .apfs).contains(.pathSeparator))
+        for kind in [FilesystemKind.ntfs, .exfat, .apfs, .hfsPlusJournaled] {
+            for label in ["A/\u{301}B", "A\\\u{301}B"] {
+                #expect(LabelPolicy.validate(label, for: kind).contains(.pathSeparator))
+            }
+        }
+        for kind in [FilesystemKind.ntfs, .exfat, .hfsPlusJournaled] {
+            #expect(LabelPolicy.validate("A:\u{301}B", for: kind).contains(.forbiddenCharacter))
+            #expect(LabelPolicy.validate("A\u{301}B", for: kind).isEmpty)
+        }
         #expect(LabelPolicy.validate("HELLO\u{0}WORLD", for: .fat32).contains(.controlCharacter))
         #expect(LabelPolicy.validate("é", for: .fat32).contains(.unsupportedEncoding))
         #expect(LabelPolicy.validate("ARCHIVE", for: .fat32).isEmpty)

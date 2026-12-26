@@ -44,12 +44,6 @@ enum TransferPath {
         guard parts.first?.lowercased() != "dev", parts.allSatisfy(isComponent) else { throw TransferFailure.invalidPath }
         return parts
     }
-
-    static func isTernDriveMount(_ path: String) -> Bool {
-        let prefix = "/Volumes/TernDrive/"
-        guard path.hasPrefix(prefix) else { return false }
-        return isComponent(String(path.dropFirst(prefix.count)))
-    }
 }
 
 /// Conservative name rules; FAT32/exFAT always apply Windows portability and their size limits.
@@ -69,6 +63,15 @@ public struct TransferDestinationPolicy: Sendable, Equatable {
 
     public static let native = Self()
     public static let fat32 = Self(windowsCompatibleNames: true, maximumFileBytes: 4_294_967_295)
+
+    /// Only the immediate child assigned by the helper can be offered in Finder or for copy.
+    public static func isManagedNTFSMountPath(_ path: String) -> Bool {
+        let prefix = "/Volumes/TernDrive/"
+        guard path.hasPrefix(prefix) else { return false }
+        let leaf = String(path.dropFirst(prefix.count))
+        return leaf.utf8.count <= 255 && TransferPath.isComponent(leaf) &&
+            !leaf.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+    }
 
     public func validate(name: String, relativePath: String, byteCount: UInt64?) throws {
         _ = try validatedComponents(of: relativePath, leaf: name, byteCount: byteCount)

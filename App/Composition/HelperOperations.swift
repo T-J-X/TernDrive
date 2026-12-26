@@ -711,7 +711,8 @@ final class HelperOperations: Equatable {
     }
 
     func canOpenFinder(_ receipt: SavedHelperOperation) -> Bool {
-        !isFixture && canEject(receipt) && receipt.status?.phase == .mountedWritable && receipt.status?.mount?.ownerUserID == getuid()
+        !isFixture && !recoveryUncertain && canEject(receipt) && receipt.status?.phase == .mountedWritable &&
+            receipt.status?.mount?.ownerUserID == getuid()
     }
 
     func canCopy(_ receipt: SavedHelperOperation) -> Bool {
@@ -818,7 +819,7 @@ final class HelperOperations: Equatable {
               fresh.phase == .mountedWritable, let mount = fresh.mount,
               mount.disk.helperEpoch == receipt.plan.helperEpoch,
               mount.accessMode == .readWrite, mount.ownerUserID == getuid(),
-              mount.mountPath.hasPrefix("/Volumes/TernDrive/"), mount.mountPath.split(separator: "/").count == 3,
+              TransferDestinationPolicy.isManagedNTFSMountPath(mount.mountPath),
               await HelperMountObservation.isCurrentFreshNTFS(mount, physicalDisk: receipt.plan.draft.target),
               !Task.isCancelled, !shuttingDown,
               client.sessionID == sessionID, handshake?.sessionID == sessionID,
@@ -914,19 +915,13 @@ final class HelperOperations: Equatable {
     }
 
     func openInFinder(_ id: UUID) {
-        guard !isFixture, !isBusy, let receipt = receipts.first(where: { $0.id == id }), canOpenFinder(receipt),
-              let prior = receipt.status else { return }
+        guard !isFixture, !isBusy, let receipt = receipts.first(where: { $0.id == id }), canOpenFinder(receipt) else { return }
         run {
-            guard case .status(let fresh) = try await self.client.request(.status(operationID: prior.operationID, afterSequence: prior.latestSequence)) else {
-                throw HelperFailure.incompatibleProtocol
+            let destination = try await self.checkedCopyDestination(for: receipt)
+            guard destination.mount == receipt.status?.mount else { throw HelperFailure.targetChanged }
+            guard NSWorkspace.shared.open(URL(fileURLWithPath: destination.mount.mountPath, isDirectory: true)) else {
+                throw FinderVolumeSelectionFailure.unavailable
             }
-            try await self.accept(fresh, for: id)
-            guard fresh.phase == .mountedWritable, let mount = fresh.mount,
-                  mount.ownerUserID == getuid(), mount.accessMode == .readWrite,
-                  mount.mountPath.hasPrefix("/Volumes/TernDrive/"),
-                  self.handshake?.helperEpoch == receipt.plan.helperEpoch else { throw HelperFailure.targetChanged }
-            guard await HelperMountObservation.isCurrent(mount) else { throw HelperFailure.targetChanged }
-            NSWorkspace.shared.open(URL(fileURLWithPath: mount.mountPath, isDirectory: true))
         }
     }
 

@@ -200,6 +200,9 @@ func eachWritableQualificationCheckIsMandatory(check: NTFSQualificationCheck) {
     }
     #expect(manifest(path: "bin/ntfs-3g", dependencies: ["/usr/lib/libSystem.B.dylib"]).isStructurallyValid)
     #expect(!manifest(path: "../bin/ntfs-3g", dependencies: []).isStructurallyValid)
+    #expect(!manifest(path: "/\u{301}bin/ntfs-3g", dependencies: []).isStructurallyValid)
+    #expect(!manifest(path: "bin/../\u{301}ntfs-3g", dependencies: []).isStructurallyValid)
+    #expect(!manifest(path: "bin/ntfs-3g", dependencies: ["/usr/lib/../\u{301}lib.dylib"]).isStructurallyValid)
     #expect(!manifest(path: "bin/ntfs-3g", dependencies: ["/opt/homebrew/lib/libfuse.dylib"]).isStructurallyValid)
     #expect(!manifest(path: "bin/ntfs-3g", dependencies: ["lib/unpinned.dylib"]).isStructurallyValid)
     #expect(!manifest(path: "bin/ntfs-3g", dependencies: ["/usr/lib/../../tmp/library.dylib"]).isStructurallyValid)

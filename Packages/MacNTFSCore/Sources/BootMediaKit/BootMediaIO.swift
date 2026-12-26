@@ -67,7 +67,7 @@ struct BootFileSeal: Equatable, Sendable {
 
 enum BootIO {
     static func unlinkRegular(directory:Int32,name:String,expected:BootFileSeal) throws {
-        guard !name.contains("/"),name != ".",name != ".." else {throw BootMediaError.fileIO}
+        guard !name.isEmpty,!name.utf8.contains(0),!name.utf8.contains(47),name != ".",name != ".." else {throw BootMediaError.fileIO}
         var value=stat()
         guard fstatat(directory,name,&value,AT_SYMLINK_NOFOLLOW)==0,value.st_mode&S_IFMT==S_IFREG,
               value.st_uid==getuid(),value.st_nlink==1,BootFileSeal(value)==expected else {throw BootMediaError.sourceChanged}

@@ -93,7 +93,7 @@ public struct NTFSBuildManifest: Codable, Equatable, Sendable {
     private static func isSystemLibrary(_ path: String) -> Bool {
         let prefixes = ["/usr/lib/", "/System/Library/Frameworks/"]
         return prefixes.contains(where: path.hasPrefix) &&
-            !path.split(separator: "/", omittingEmptySubsequences: false).contains("..") &&
+            !path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).contains { String($0) == ".." } &&
             !path.contains("\0")
     }
 }
@@ -104,9 +104,9 @@ extension String {
     }
 
     fileprivate var isRelativeArtifactPath: Bool {
-        !isEmpty && utf8.count <= 512 && !hasPrefix("/") &&
+        !isEmpty && utf8.count <= 512 && utf8.first != 47 &&
         !unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }) &&
-        split(separator: "/", omittingEmptySubsequences: false).allSatisfy {
+        unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).map(String.init).allSatisfy {
             !$0.isEmpty && $0 != "." && $0 != ".."
         }
     }

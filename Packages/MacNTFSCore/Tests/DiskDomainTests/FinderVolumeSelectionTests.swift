@@ -28,7 +28,8 @@ struct FinderVolumeSelectionTests {
 
     @Test(arguments: ["file:///", "file:///Volumes/", "file:///tmp/Media", "file:///Volumes/Media/../Other",
                       "file:///Volumes/Media/./Other", "file:///Volumes//Media", "file:///Volumes/Media%00Other",
-                      "file:///Volumes/Media%2fOther"])
+                      "file:///Volumes/Media%2fOther", "file:///Volumes/Media/../%CC%81Other",
+                      "file:///Volumes/Media/./%CC%81Other", "file:///Volumes/Media//%CC%81Other"])
     func `Noncanonical paths do not become different selections`(value: String) {
         #expect(throws: FinderVolumeSelectionFailure.invalidPath) {
             try FinderVolumeSelectionPolicy.candidatePath(from: [URL(string: value)!])
