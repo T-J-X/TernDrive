@@ -12,19 +12,19 @@ cask "terndrive" do
     strategy :sparkle
   end
 
-  depends_on macos: ">= :tahoe"
+  depends_on arch: :arm64
+  depends_on macos: :golden_gate
 
   app "TernDrive.app"
 
-  uninstall launchctl: "personal.macntfs.helper",
-            delete:    [
-              "/Library/Application Support/TernDrive",
-              "/Library/LaunchDaemons/personal.macntfs.helper.plist",
-              "/Library/PrivilegedHelperTools/personal.macntfs.helper",
-            ]
+  # The protected helper belongs to the signed installer and its maintenance flow.
+  # A Cask upgrade or removal must never unregister it or erase protected state.
+  caveats <<~EOS
+    This Cask installs the app for discovery. Use the signed Install TernDrive
+    app for protected helper setup. Do not replace an existing protected alias.
+  EOS
 
   zap trash: [
-    "~/Library/Application Support/TernDrive",
     "~/Library/Caches/personal.macntfs.app",
     "~/Library/HTTPStorages/personal.macntfs.app",
     "~/Library/Preferences/personal.macntfs.app.plist",

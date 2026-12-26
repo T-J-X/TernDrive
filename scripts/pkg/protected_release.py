@@ -226,6 +226,8 @@ def main(argv=None):
     release = modes.add_parser("release", prog="package-release.sh", allow_abbrev=False)
     release.add_argument("--derived-data", type=Path, default=default_derived)
     release.add_argument("--ad-hoc", action="store_true", help="Refused for protected releases")
+    release.add_argument("--reviewed-dmg-sha256", metavar="SHA256",
+                         help="Recheck an existing signed candidate against an independently retained image digest")
     owner = modes.add_parser("setup", prog="Install-TernDrive.command", allow_abbrev=False,
                              description="Open the personally signed native installer as the signed-in user.")
     owner.add_argument("--dry-run", action="store_true", help="Print a plan without signing, building or installing")
@@ -244,10 +246,23 @@ def main(argv=None):
     release_dir = (default_output if include_image else options.output) / f"v{version}"
     # Refuse occupied destinations before Xcode or keychain work. Creation remains exclusive.
     installer.require(not release_dir.is_symlink(), "Release directory must not be a symbolic link.")
+    evidence = ROOT / f".local/build-identity-build-{build}.json"
+    if include_image and options.reviewed_dmg_sha256 is not None:
+        # A failed signing run leaves its exact build intact. Never silently re-sign a file
+        # selected just by its name, or infer approval from a neighbouring editable manifest.
+        expected = installer.digest_value(options.reviewed_dmg_sha256)
+        image = release_dir / f"TernDrive-{version}.dmg"
+        installer.require(installer.sha256(image) == expected, "Image differs from the reviewed digest.")
+        app = options.derived_data.resolve() / "Build/Products/Release/TernDrive.app"
+        wrapper = verified_setup(app, evidence, release_dir, version, build)
+        installer.validate_package(release_dir / f"TernDrive-{version}.pkg",
+                                   installer.sha256(wrapper / "Contents/Resources/TernDrive.pkg"))
+        run("/usr/bin/hdiutil", "verify", image)
+        installer.require(installer.sha256(image) == expected, "Image changed during verification.")
+        return
     fresh(release_dir / f"build-{build}")
     for suffix in (".pkg", ".dmg", ".sha256"):
         fresh(release_dir / f"TernDrive-{version}{suffix}")
-    evidence = ROOT / f".local/build-identity-build-{build}.json"
     if include_image:
         fresh(evidence)
         installer.require((ROOT / ".local/helper-signing/LocalSigning.xcconfig").is_file(),

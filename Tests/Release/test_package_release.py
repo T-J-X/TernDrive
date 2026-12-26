@@ -211,6 +211,23 @@ class PackageTests(unittest.TestCase):
         self.assertTrue((self.candidate / "installer/Install TernDrive.app").is_dir())
         self.assertEqual(self.command.call_count, 7)
 
+    def test_reviewed_image_retry_revalidates_without_rebuilding_or_launching(self):
+        self.full_release()
+        image = self.output / (self.stem + ".dmg")
+        package = self.output / (self.stem + ".pkg")
+        args = ["release", "--derived-data", str(self.derived), "--reviewed-dmg-sha256", installer.sha256(image)]
+        self.command.reset_mock()
+        with self.assertRaisesRegex(installer.PackagingError, "reviewed digest"):
+            release.main(args[:-1] + ["a" * 64])
+        self.command.assert_not_called()
+        release.main(args)
+        self.assertEqual([call.args[0][0] for call in self.command.call_args_list],
+                         ["/usr/bin/codesign"] * 3 + ["/usr/bin/hdiutil"])
+        package.write_bytes(b"unreviewed package")
+        with self.assertRaises(installer.PackagingError):
+            release.main(args)
+        self.assertEqual(package.read_bytes(), b"unreviewed package")
+
     def test_standalone_reuses_signed_release_and_never_replaces_existing_output(self):
         self.make_candidate()
         self.package()
