@@ -131,3 +131,31 @@ public enum InstallerShell {
 
     public static func shellQuote(_ value: String) -> String { "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'" }
 }
+
+/// The OS boundary used by the installer flow; fixture services never launch system actions.
+public protocol InstallerServicing: Sendable {
+    func stage(_ binding: InstallerPayloadBinding) async throws -> StagedInstallerPackage
+    func installedApplication() async throws -> InstalledApplication?
+    func quitApplication(expected: InstalledApplication?) async throws
+    func unregister(expected: InstalledApplication, stage: StagedInstallerPackage) async throws -> Bool
+    func install(stage: StagedInstallerPackage, binding: InstallerPayloadBinding) async throws
+    func verifyInstalled(_ binding: InstallerPayloadBinding) async throws
+    func registerAndCheck(stage: StagedInstallerPackage) async throws -> InstalledHelperReadiness
+    func restoreRegistration(expected: InstalledApplication, stage: StagedInstallerPackage) async throws
+    func launchApplication() async throws
+}
+
+/// Legacy reports require a new ID/time and the exact report-path marker in this invocation's private output.
+public enum SetupReportValidation {
+    public static func decode(_ data: Data, mode: String, started: Date, finished: Date, seenIDs: Set<UUID>, output: Data, reportPath: String) throws -> HelperSetupReport {
+        let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
+        let marker = "TernDrive helper diagnostic: " + reportPath
+        let markers = String(decoding: output, as: UTF8.self).split(whereSeparator: \.isNewline).filter { $0 == marker }
+        guard let report = try? decoder.decode(HelperSetupReport.self, from: data),
+              report.mode == mode, !seenIDs.contains(report.invocationID), markers.count == 1,
+              report.observedAt >= started.addingTimeInterval(-1), report.observedAt <= finished.addingTimeInterval(1) else {
+            throw InstallerFailure.staleReport
+        }
+        return report
+    }
+}
