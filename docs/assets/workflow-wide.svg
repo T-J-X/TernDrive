@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 320" role="img" aria-labelledby="title desc">
+<title id="title">TernDrive workflow diagram</title>
+<desc id="desc">Discover: Read current device and mount identity.; Inspect: Review capabilities and protection.; Review: Bind the chosen operation to its target.; Verify: Confirm outcome; retain a receipt.. Qualified device + identity checks + explicit review before operations.</desc>
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#09232c"/><stop offset="1" stop-color="#070e15"/></linearGradient>
+<linearGradient id="card" x2="1" y2="1"><stop stop-color="#102b34"/><stop offset="1" stop-color="#070e15"/></linearGradient>
+</defs>
+<rect x="1" y="1" width="1078" height="318" rx="23" fill="url(#bg)" stroke="#70d8da" stroke-opacity=".32"/>
+<g font-family="Inter, Arial, sans-serif">
+<text x="26" y="36" font-size="13" font-weight="bold" fill="#70d8da">TERNDRIVE / DEVICE WORKFLOW</text>
+<text x="26" y="70" font-size="25" font-weight="bold" fill="#f5f2e8">Review before action</text>
+<rect x="26" y="98" width="240" height="150" rx="15" fill="url(#card)" stroke="#70d8da" stroke-opacity=".34"/>
+<circle cx="57" cy="127" r="15" fill="#70d8da" fill-opacity=".16"/>
+<text x="47" y="132" font-size="12" font-weight="bold" fill="#70d8da">01</text>
+<text x="43" y="168" font-size="24" font-weight="bold" fill="#f7f3e9">Discover</text>
+<text x="43" y="203" font-size="17" font-weight="normal" fill="#acc4c7">Read current device</text>
+<text x="43" y="226" font-size="17" font-weight="normal" fill="#acc4c7">and mount identity.</text>
+<path d="M270 173 h12 m-5 -5 l5 5 -5 5" stroke="#70d8da" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="288" y="98" width="240" height="150" rx="15" fill="url(#card)" stroke="#70d8da" stroke-opacity=".34"/>
+<circle cx="319" cy="127" r="15" fill="#70d8da" fill-opacity=".16"/>
+<text x="309" y="132" font-size="12" font-weight="bold" fill="#70d8da">02</text>
+<text x="305" y="168" font-size="24" font-weight="bold" fill="#f7f3e9">Inspect</text>
+<text x="305" y="203" font-size="17" font-weight="normal" fill="#acc4c7">Review capabilities</text>
+<text x="305" y="226" font-size="17" font-weight="normal" fill="#acc4c7">and protection.</text>
+<path d="M532 173 h12 m-5 -5 l5 5 -5 5" stroke="#70d8da" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="550" y="98" width="240" height="150" rx="15" fill="url(#card)" stroke="#70d8da" stroke-opacity=".34"/>
+<circle cx="581" cy="127" r="15" fill="#70d8da" fill-opacity=".16"/>
+<text x="571" y="132" font-size="12" font-weight="bold" fill="#70d8da">03</text>
+<text x="567" y="168" font-size="24" font-weight="bold" fill="#f7f3e9">Review</text>
+<text x="567" y="203" font-size="17" font-weight="normal" fill="#acc4c7">Bind the chosen</text>
+<text x="567" y="226" font-size="17" font-weight="normal" fill="#acc4c7">operation to its target.</text>
+<path d="M794 173 h12 m-5 -5 l5 5 -5 5" stroke="#70d8da" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="812" y="98" width="240" height="150" rx="15" fill="url(#card)" stroke="#70d8da" stroke-opacity=".34"/>
+<circle cx="843" cy="127" r="15" fill="#70d8da" fill-opacity=".16"/>
+<text x="833" y="132" font-size="12" font-weight="bold" fill="#70d8da">04</text>
+<text x="829" y="168" font-size="24" font-weight="bold" fill="#f7f3e9">Verify</text>
+<text x="829" y="203" font-size="17" font-weight="normal" fill="#acc4c7">Confirm outcome;</text>
+<text x="829" y="226" font-size="17" font-weight="normal" fill="#acc4c7">retain a receipt.</text>
+<text x="26" y="285" font-size="15" font-weight="normal" fill="#acc4c7">Qualified device + identity checks + explicit review before operations.</text>
+</g>
+</svg>
