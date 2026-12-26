@@ -42,7 +42,9 @@ public actor RecoveryCoordinator {
                         let mount = MountIdentity(mountID: token, generation: 1, disk: disk, filesystemID: RecoveryFS.filesystemID(fs),
                                                   mountPath: RecoveryFS.mountPath(fs), accessMode: .readWrite, ownerUserID: getuid())
                         _ = try RecoveryFS.validateDestination(descriptor, mount: mount)
-                        return (RecoveryOutputFolder(id: token, directory: url, mount: mount), descriptor)
+                        let info = try RecoveryFS.info(descriptor)
+                        return (RecoveryOutputFolder(id: token, directory: url, mount: mount,
+                            observation: RecoveryDirectoryIdentity(info)), descriptor)
                     } catch { close(descriptor); throw error }
                 })
             }
@@ -138,7 +140,7 @@ private struct RecoveryWorker: Sendable {
         }
         guard !cancellation.requested else { throw RecoveryFailure.cancelled }
         let scan = try NativeRecoveryScan(request)
-        let (source, sourceStamp) = try RecoveryFS.openSource(request.sourceImage)
+        let (source, sourceStamp) = try request.openSource()
         defer { close(source) }
         let sourceFS = try RecoveryFS.filesystem(source)
         guard registryCurrent else { throw RecoveryFailure.destinationChanged }

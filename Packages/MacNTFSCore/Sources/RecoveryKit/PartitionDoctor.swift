@@ -586,7 +586,8 @@ public enum PartitionDoctor {
         _ url: URL, _ body: (Int32, String, ImageIdentity) throws -> T
     ) throws -> T {
         let path = url.path
-        let parts = path.split(separator: "/")
+        // POSIX separates components at each ASCII slash, even before combining marks.
+        let parts = path.utf8.split(separator: 47).map { String(decoding: $0, as: UTF8.self) }
         guard url.isFileURL, (url.host ?? "").isEmpty, url.user == nil, url.password == nil,
               url.port == nil, url.query == nil, url.fragment == nil,
               path.hasPrefix("/"), !path.utf8.contains(0), !url.absoluteString.lowercased().contains("%00"),

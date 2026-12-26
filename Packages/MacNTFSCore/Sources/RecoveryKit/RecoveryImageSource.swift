@@ -64,7 +64,7 @@ enum RecoveryFS {
         guard url.isFileURL, (url.host ?? "").isEmpty, url.user == nil, url.password == nil,
               url.port == nil, url.query == nil, url.fragment == nil, url.path.hasPrefix("/"),
               !url.path.utf8.contains(0), !url.absoluteString.lowercased().contains("%00") else { return false }
-        let components = url.path.split(separator: "/")
+        let components = url.path.utf8.split(separator: 47).map { String(decoding: $0, as: UTF8.self) }
         return components.first?.lowercased() != "dev" && !components.contains(".") && !components.contains("..")
     }
 
@@ -74,8 +74,8 @@ enum RecoveryFS {
         var fd = open("/", flags)
         guard fd >= 0 else { throw RecoveryFailure.io(errno) }
         do {
-            for part in url.path.split(separator: "/") {
-                let next = openat(fd, String(part), flags)
+            for part in url.path.utf8.split(separator: 47) {
+                let next = openat(fd, String(decoding: part, as: UTF8.self), flags)
                 guard next >= 0 else { throw RecoveryFailure.invalidPath }
                 close(fd)
                 fd = next
@@ -110,7 +110,7 @@ enum RecoveryFS {
 
     static func openSource(_ url: URL) throws -> (descriptor: Int32, stamp: RecoveryFileStamp) {
         guard localPath(url), !url.hasDirectoryPath, !url.lastPathComponent.isEmpty,
-              !url.lastPathComponent.contains("/") else { throw RecoveryFailure.sourceUnsupported }
+              !url.lastPathComponent.utf8.contains(47) else { throw RecoveryFailure.sourceUnsupported }
         let parent = try directory(url.deletingLastPathComponent())
         defer { close(parent) }
         let stamp = try namedStamp(parent: parent, name: url.lastPathComponent)
@@ -130,5 +130,49 @@ enum RecoveryFS {
             guard sourceMatches(url, descriptor: fd, stamp: stamp) else { throw RecoveryFailure.sourceChanged }
             return (fd, stamp)
         } catch { close(fd); throw error }
+    }
+}
+
+/// Session-only read-only observation. Reopening a URL never silently substitutes
+/// a different image, including a replacement with the same name and byte count.
+public struct RecoveryImageSelection: Sendable, Equatable {
+    public let image: URL
+    let stamp: RecoveryFileStamp
+
+    public static func capture(_ image: URL) throws -> Self {
+        let (descriptor, stamp) = try RecoveryFS.openSource(image)
+        defer { close(descriptor) }
+        return Self(image: image, stamp: stamp)
+    }
+}
+
+extension RecoveryRequest {
+    func openSource() throws -> (descriptor: Int32, stamp: RecoveryFileStamp) {
+        let opened = try RecoveryFS.openSource(sourceImage)
+        if let selectedSource, selectedSource.stamp != opened.stamp {
+            close(opened.descriptor)
+            throw RecoveryFailure.sourceChanged
+        }
+        return opened
+    }
+}
+
+/// Closing a picker must not pin a mounted volume. Compare the directory's
+/// stable metadata on re-open, excluding contents and modification time.
+struct RecoveryDirectoryIdentity: Equatable, Sendable {
+    let device: dev_t
+    let inode: ino_t
+    #if os(macOS)
+    let createdSeconds: Int
+    let createdNanoseconds: Int
+    #endif
+
+    init(_ info: stat) {
+        device = info.st_dev
+        inode = info.st_ino
+        #if os(macOS)
+        createdSeconds = info.st_birthtimespec.tv_sec
+        createdNanoseconds = info.st_birthtimespec.tv_nsec
+        #endif
     }
 }

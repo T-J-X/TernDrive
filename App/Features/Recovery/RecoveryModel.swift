@@ -25,13 +25,21 @@ final class RecoveryModel: Equatable {
     private(set) var isCapturingOutput = false
     let partitionReview: PartitionReviewModel
     let gallery: RecoveryGalleryModel
-    var blocksDiskOperations: Bool { isRunning || partitionReview.isBusy || gallery.isBusy }
+    var blocksDiskOperations: Bool { isRunning || isCapturingOutput || partitionReview.isBusy || gallery.isBusy }
     private var canReadResults: Bool {
         acceptingJobs && !isFixture && !isRunning && !partitionReview.isBusy && !diskOperationBlocksCopy &&
-            !existingMountBlocksCopy() && !otherTransferBlocksRecovery() && receipt != nil
+            !existingMountBlocksCopy() && !otherTransferBlocksRecovery() && outputMountIsCurrent && receipt != nil
     }
     var canRevealResults: Bool { canReadResults && !gallery.isBusy }
     private var selectedOutput: RecoveryOutputFolder?
+    private var selectedExternal: TransferDestinationChoice?
+    private var outputMountIsCurrent: Bool {
+        guard let selectedExternal else { return true }
+        return destinations.contains {
+            $0.mount == selectedExternal.mount && $0.physicalDisk == selectedExternal.physicalDisk &&
+            $0.filesystem == selectedExternal.filesystem
+        }
+    }
     @ObservationIgnored private var outputTask: Task<Void, Never>?
     @ObservationIgnored private var scopedOutput: URL?
     private(set) var isChoosingImage = false
@@ -74,8 +82,12 @@ final class RecoveryModel: Equatable {
     }
     nonisolated static func == (lhs: RecoveryModel, rhs: RecoveryModel) -> Bool { lhs === rhs }
 
-    var canChooseImage: Bool { !isFixture && acceptingJobs && !blocksDiskOperations && !isCapturingOutput }
-    var canChooseOutput: Bool { !isFixture && acceptingJobs && !blocksDiskOperations && !isCapturingOutput }
+    private var canSelectFiles: Bool {
+        !isFixture && acceptingJobs && !blocksDiskOperations && !diskOperationBlocksCopy &&
+            !existingMountBlocksCopy() && !otherTransferBlocksRecovery()
+    }
+    var canChooseImage: Bool { canSelectFiles && !isChoosingDirectory }
+    var canChooseOutput: Bool { canSelectFiles && !isChoosingImage }
 
     func requestImagePicker() { setImagePickerPresented(true) }
 
@@ -96,8 +108,10 @@ final class RecoveryModel: Equatable {
     var canStart: Bool {
         guard (!isFixture || fixtureResult != nil), acceptingJobs, !blocksDiskOperations, providerAvailable,
               !diskOperationBlocksCopy, !existingMountBlocksCopy(), !otherTransferBlocksRecovery(),
-              !isCapturingOutput, let sourceImage, destinationDirectory != nil, let output = selectedOutput else { return false }
-        guard !isFixture || Self.validFixtureSelection(sourceImage, output) else { return false }
+              !isChoosingImage, !isChoosingDirectory, !isCapturingOutput,
+              let sourceImage, destinationDirectory != nil, let output = selectedOutput else { return false }
+        guard outputMountIsCurrent, isFixture ? Self.validFixtureSelection(sourceImage, output) :
+                partitionReview.selectedSource?.image == sourceImage else { return false }
         guard let choice = externalChoice(for: output.mount) else { return true }
         return !blockedVolumes.contains(choice.mount.disk) && !blockedPhysicalDisks.contains(choice.physicalDisk)
     }
@@ -116,6 +130,11 @@ final class RecoveryModel: Equatable {
             [.apfs, .apfsCaseSensitive, .hfsPlusJournaled, .hfsPlusCaseSensitive].contains($0.filesystem)
         }
         if let activeMount, !destinations.contains(where: { $0.mount == activeMount }) { cancel() }
+        if !outputMountIsCurrent {
+            if let receipt { gallery.hide(jobID: receipt.jobID) }
+            if isRunning { cancel() }
+            message = "The selected destination volume changed. Choose the destination again."
+        }
     }
 
     func acceptImage(_ result: Result<[URL], any Error>) {
@@ -129,9 +148,7 @@ final class RecoveryModel: Equatable {
     }
 
     var canReviewPartitionTable: Bool {
-        canChooseImage && !isChoosingImage && !isChoosingDirectory && sourceImage != nil &&
-        sourceImage == partitionReview.image && !diskOperationBlocksCopy &&
-        !existingMountBlocksCopy() && !otherTransferBlocksRecovery()
+        canChooseImage && !isChoosingImage && sourceImage != nil && sourceImage == partitionReview.image
     }
 
     func analyzePartitionTable() {
@@ -154,7 +171,7 @@ final class RecoveryModel: Equatable {
             message = "The destination folder was not selected."; return
         }
         if let scopedOutput { scopedOutput.stopAccessingSecurityScopedResource(); self.scopedOutput = nil }
-        destinationDirectory = nil; selectedOutput = nil; receipt = nil; message = nil
+        destinationDirectory = nil; selectedOutput = nil; selectedExternal = nil; receipt = nil; message = nil
         isCapturingOutput = true
         outputTask = Task { [weak self] in
             guard let self else { return }
@@ -164,7 +181,9 @@ final class RecoveryModel: Equatable {
                 await coordinator.releaseOutputFolder()
                 try Task.checkCancellation()
                 guard acceptingJobs else { throw CancellationError() }
+                try checkCompetingAdmission(output, markActive: false)
                 destinationDirectory = url; selectedOutput = output
+                selectedExternal = externalChoice(for: output.mount)
                 if scoped { scopedOutput = url }
             } catch {
                 await coordinator.releaseOutputFolder()
@@ -204,7 +223,9 @@ final class RecoveryModel: Equatable {
     }
 
     func start(signatures: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
-        guard signatures?.isEmpty != true, canStart, let sourceImage, let destinationDirectory else { return }
+        guard signatures?.isEmpty != true, canStart, let sourceImage, let destinationDirectory,
+              let selectedOutput else { return }
+        let selectedSource = partitionReview.selectedSource
         let jobID = UUID()
         let historyRequest = RecoveryHistoryRecord.request(runID: jobID, isSimulation: isFixture)
         activeJobID = jobID
@@ -238,15 +259,19 @@ final class RecoveryModel: Equatable {
                 try Task.checkCancellation()
                 let result: RecoveryReceipt
                 if isFixture {
-                    guard let fixtureResult, let output = selectedOutput else { throw RecoveryFailure.destinationChanged }
-                    try checkCompetingAdmission(output)
+                    guard let fixtureResult else { throw RecoveryFailure.destinationChanged }
+                    try checkCompetingAdmission(selectedOutput)
                     result = try await fixtureResult(jobID, delivery)
                 } else {
+                    guard let selectedSource, selectedSource.image == sourceImage else { throw RecoveryFailure.sourceChanged }
                     sourceScope = sourceImage.startAccessingSecurityScopedResource()
                     let output = try await coordinator.captureOutputFolder(destinationDirectory)
                     try Task.checkCancellation()
+                    guard outputMountIsCurrent, output.revalidates(selectedOutput) else {
+                        throw RecoveryFailure.destinationChanged
+                    }
                     try checkCompetingAdmission(output)
-                    let request = RecoveryRequest(id: jobID, sourceImage: sourceImage, output: output, allowedKinds: signatures)
+                    let request = RecoveryRequest(id: jobID, selectedSource: selectedSource, output: output, allowedKinds: signatures)
                     result = try await coordinator.run(request, progress: delivery)
                 }
                 guard activeJobID == jobID, isRunning else { return }
@@ -264,7 +289,7 @@ final class RecoveryModel: Equatable {
         }
     }
 
-    private func checkCompetingAdmission(_ output: RecoveryOutputFolder) throws {
+    private func checkCompetingAdmission(_ output: RecoveryOutputFolder, markActive: Bool = true) throws {
         guard !diskOperationBlocksCopy, !existingMountBlocksCopy(), !otherTransferBlocksRecovery() else {
             throw RecoveryFailure.destinationChanged
         }
@@ -272,7 +297,10 @@ final class RecoveryModel: Equatable {
             guard !blockedVolumes.contains(choice.mount.disk), !blockedPhysicalDisks.contains(choice.physicalDisk) else {
                 throw RecoveryFailure.destinationChanged
             }
-            activeMount = choice.mount; activePhysicalDisk = choice.physicalDisk
+            if markActive {
+                activeMount = choice.mount
+                activePhysicalDisk = choice.physicalDisk
+            }
         }
     }
 

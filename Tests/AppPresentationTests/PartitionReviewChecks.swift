@@ -20,6 +20,7 @@ struct PartitionReviewChecks {
         model.analyze(image)
         await model.waitForCompletion()
         #expect(model.image == nil)
+        #expect(model.selectedSource == nil)
         #expect(model.confirmation == nil)
         #expect(model.message == nil)
     }
@@ -34,6 +35,8 @@ struct PartitionReviewChecks {
         #expect(model.confirmation == nil)
         await model.waitForCompletion()
         let approval = try #require(model.confirmation)
+        let before = try #require(model.selectedSource)
+        #expect(before.image == image)
         #expect(approval.image == image)
         #expect(try Data(contentsOf: image) == original)
         #expect(model.repair(approval))
@@ -44,6 +47,9 @@ struct PartitionReviewChecks {
         #expect(!model.hasError)
         #expect(!model.isBusy)
         #expect(model.analysis?.isSynchronized == true)
+        let after = try #require(model.selectedSource)
+        #expect(after != before)
+        #expect(try RecoveryImageSelection.capture(image) == after)
         #expect(try PartitionDoctor.analyze(fileURL: image).isSynchronized)
         #expect(!model.repair(approval))
     }
@@ -65,9 +71,24 @@ struct PartitionReviewChecks {
         #expect(model.repair(current))
         await model.waitForCompletion()
         #expect(model.hasError)
+        #expect(model.selectedSource == nil)
         #expect(model.analysis == nil)
         #expect(model.confirmation == nil)
         #expect(try Data(contentsOf: image) == mutated)
+    }
+
+    @Test func unsupportedGPTDoesNotPreventAReadOnlyFlatImageScan() async throws {
+        let model = PartitionReviewModel(isFixture: false)
+        let path = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString + ".img")
+        defer { try? FileManager.default.removeItem(at: path) }
+        try Data(repeating: 0, count: 1_024).write(to: path, options: .withoutOverwriting)
+        model.analyze(path)
+        await model.waitForCompletion()
+        #expect(model.confirmation == nil)
+        #expect(model.selectedSource?.image == path)
+        model.beginClosing()
+        #expect(model.selectedSource == nil)
     }
 
     @Test func shutdownRevokesReviewAndDrainsInFlightRepair() async throws {

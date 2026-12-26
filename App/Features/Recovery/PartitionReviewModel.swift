@@ -13,6 +13,7 @@ final class PartitionReviewModel {
     }
 
     private(set) var image: URL?
+    private(set) var selectedSource: RecoveryImageSelection?
     private(set) var analysis: PartitionDoctor.GPTAnalysis?
     private(set) var isAnalyzing = false
     private(set) var isRepairing = false
@@ -52,6 +53,7 @@ final class PartitionReviewModel {
 
     private func run(image: URL, expected: PartitionDoctor.GPTAnalysis?) {
         message = nil
+        selectedSource = nil
         hasError = false
         worker = Task {
             defer {
@@ -61,17 +63,23 @@ final class PartitionReviewModel {
             }
             // Once a repair starts, let it finish and verify. Shutdown drains the worker.
             do {
-                let result = try await Task.detached(priority: .utility) {
+                let (selection, observation) = await Task.detached(priority: .utility) {
+                    () -> (RecoveryImageSelection?, Result<PartitionDoctor.GPTAnalysis, any Error>) in
                     #if os(macOS)
                     let scoped = image.startAccessingSecurityScopedResource()
                     defer { if scoped { image.stopAccessingSecurityScopedResource() } }
                     #endif
                     if let expected {
-                        return try PartitionDoctor.repair(fileURL: image, expected: expected)
+                        let repaired = Result { try PartitionDoctor.repair(fileURL: image, expected: expected) }
+                        guard case .success = repaired else { return (nil, repaired) }
+                        return (try? RecoveryImageSelection.capture(image), repaired)
                     }
-                    return try PartitionDoctor.analyze(fileURL: image)
+                    let selected = try? RecoveryImageSelection.capture(image)
+                    let result = Result { try PartitionDoctor.analyze(fileURL: image) }
+                    return (selected, result)
                 }.value
-                analysis = result
+                if accepting { selectedSource = selection }
+                analysis = try observation.get()
                 if expected != nil {
                     message = "Repair complete. Both GPT copies were read back and verified."
                 } else if accepting {
@@ -100,6 +108,7 @@ final class PartitionReviewModel {
 
     func beginClosing() {
         accepting = false
+        selectedSource = nil
         reviewID = nil
     }
 

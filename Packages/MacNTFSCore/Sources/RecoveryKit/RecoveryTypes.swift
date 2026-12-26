@@ -10,15 +10,30 @@ public struct RecoveryRequest: Sendable {
     /// Nil requests every supported signature. An explicit empty selection is refused.
     public let allowedKinds: Set<ParallelFileCarver.CarvedFileKind>?
     let outputCaptureID: UUID?
+    let selectedSource: RecoveryImageSelection?
     public init(id: UUID = UUID(), sourceImage: URL, destinationDirectory: URL, destinationMount: MountIdentity, allowedKinds: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
         self.id = id; self.sourceImage = sourceImage
         self.destinationDirectory = destinationDirectory; self.destinationMount = destinationMount
         self.allowedKinds = allowedKinds
         outputCaptureID = nil
+        selectedSource = nil
     }
     public init(id: UUID = UUID(), sourceImage: URL, output: RecoveryOutputFolder, allowedKinds: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
         self.id = id; self.sourceImage = sourceImage; destinationDirectory = output.directory
         destinationMount = output.mount; outputCaptureID = output.id
+        self.allowedKinds = allowedKinds
+        selectedSource = nil
+    }
+
+    /// The app uses the source observation from the user's selection, independent of GPT availability.
+    public init(id: UUID = UUID(), selectedSource: RecoveryImageSelection, output: RecoveryOutputFolder,
+                allowedKinds: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
+        self.id = id
+        self.selectedSource = selectedSource
+        sourceImage = selectedSource.image
+        destinationDirectory = output.directory
+        destinationMount = output.mount
+        outputCaptureID = output.id
         self.allowedKinds = allowedKinds
     }
 }
@@ -28,6 +43,16 @@ public struct RecoveryOutputFolder: Sendable {
     public let id: UUID
     public let directory: URL
     public let mount: MountIdentity
+    var observation: RecoveryDirectoryIdentity? = nil
+
+    /// Capture IDs are intentionally fresh. Compare the filesystem and opened folder,
+    /// not just the display path, before accepting the user's earlier selection.
+    public func revalidates(_ selected: Self) -> Bool {
+        directory == selected.directory && observation != nil && observation == selected.observation &&
+            mount.filesystemID == selected.mount.filesystemID && mount.mountPath == selected.mount.mountPath &&
+            mount.ownerUserID == selected.mount.ownerUserID && mount.accessMode == .readWrite &&
+            selected.mount.accessMode == .readWrite
+    }
 }
 
 /// Measured reads can revisit image regions during carving; they are not a completion percentage.
