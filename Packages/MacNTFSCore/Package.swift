@@ -25,9 +25,7 @@ let package = Package(
             "BootArchive.swift", "BootFAT32Image.swift", "BootImageValidator.swift",
             "BootMediaIO.swift", "BootMediaService.swift",
         ]),
-        .target(name: "RecoveryKit", dependencies: ["DiskDomain"], exclude: [
-            "RecoveryCoordinator.swift", "RecoveryFileSystem.swift", "RecoveryProvider.swift",
-        ]),
+        .target(name: "RecoveryKit", dependencies: ["DiskDomain", "TransferKit"], exclude: ["RecoveryProvider.swift"]),
         // Destination policy and mount admission only. No filesystem or transfer jobs.
         .target(name: "TransferKit", dependencies: ["DiskDomain"], exclude: [
             "BackupCoordinator.swift", "BackupTypes.swift", "BackupWorker.swift",
@@ -54,7 +52,7 @@ let package = Package(
         .testTarget(name: "BitLockerAccessTests", dependencies: ["BitLockerAccess", "DiskDomain"]),
         .testTarget(name: "WindowsSetupKitTests", dependencies: ["WindowsSetupKit"]),
         .testTarget(name: "BootMediaKitTests", dependencies: ["BootMediaKit"], exclude: ["BootMediaKitTests.swift"]),
-        .testTarget(name: "RecoveryKitTests", dependencies: ["RecoveryKit", "DiskDomain"], exclude: [
+        .testTarget(name: "RecoveryKitTests", dependencies: ["RecoveryKit", "DiskDomain", "TransferKit"], exclude: [
             "RecoveryAdmissionTests.swift", "RecoveryOwnedImageTests.swift",
         ]),
     ],

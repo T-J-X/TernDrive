@@ -47,7 +47,7 @@ import TransferKit
         let fs = try RecoveryFS.filesystem(fd)
         let disk = DiskIdentity(helperEpoch: UUID(), attachmentID: UUID(), generation: 1, bsdName: "fixture")
         let stale = MountIdentity(mountID: UUID(), generation: 1, disk: disk, filesystemID: "wrong", mountPath: RecoveryFS.mountPath(fs), accessMode: .readWrite)
-        #expect(throws: RecoveryFailure.destinationChanged) { try RecoveryFS.validateDestination(fd, mount: stale) }
+        #expect(throws: RecoveryFailure.destinationChanged) { try RecoveryStorage.live.validateDestination(fd, mount: stale) }
     }
     @Test func finderReceiptCannotCrossRevokedAttachment() async throws {
         let coordinator = RecoveryCoordinator(mountRegistry: TransferMountRegistry())

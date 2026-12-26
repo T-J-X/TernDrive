@@ -1,4 +1,8 @@
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import DiskDomain
 import Foundation
 import Synchronization
@@ -14,13 +18,25 @@ private final class RecoveryCancellation: Sendable {
 public actor RecoveryCoordinator {
     private static let queue = DispatchQueue(label: "TernDrive.RecoveryIO", qos: .utility)
     private let registry: TransferMountRegistry
+    private let storage: RecoveryStorage
     private var jobs: [UUID: RecoveryCancellation] = [:]
     private var outputCapture: (value: RecoveryOutputFolder, descriptor: Int32)?
     private var capturing = false
     private var captureGeneration = UUID()
     private let outputEpoch = UUID()
 
-    public init(mountRegistry: TransferMountRegistry) { registry = mountRegistry }
+    #if os(macOS)
+    public init(mountRegistry: TransferMountRegistry) {
+        registry = mountRegistry
+        storage = .live
+    }
+    #endif
+
+    init(mountRegistry: TransferMountRegistry, storage: RecoveryStorage) {
+        registry = mountRegistry
+        self.storage = storage
+    }
+
     deinit {
         if let descriptor = outputCapture?.descriptor { Self.queue.async { close(descriptor) } }
     }
@@ -30,18 +46,18 @@ public actor RecoveryCoordinator {
         guard jobs.isEmpty, !capturing else { throw RecoveryFailure.alreadyRunning }
         capturing = true; let generation = UUID(); captureGeneration = generation
         defer { capturing = false }
-        let epoch = outputEpoch
+        let epoch = outputEpoch, storage = storage
         let captured: (RecoveryOutputFolder, Int32) = try await withCheckedThrowingContinuation { continuation in
             Self.queue.async {
                 continuation.resume(with: Result {
                     guard NativeRecoveryScan.permitsUser(real: getuid(), effective: geteuid()) else { throw RecoveryFailure.privilegedProcess }
                     let descriptor = try RecoveryFS.directory(url)
                     do {
-                        let fs = try RecoveryFS.filesystem(descriptor), token = UUID()
+                        let fs = try storage.observe(descriptor), token = UUID()
                         let disk = DiskIdentity(helperEpoch: epoch, attachmentID: token, generation: 1, bsdName: "recovery-output")
-                        let mount = MountIdentity(mountID: token, generation: 1, disk: disk, filesystemID: RecoveryFS.filesystemID(fs),
-                                                  mountPath: RecoveryFS.mountPath(fs), accessMode: .readWrite, ownerUserID: getuid())
-                        _ = try RecoveryFS.validateDestination(descriptor, mount: mount)
+                        let mount = MountIdentity(mountID: token, generation: 1, disk: disk, filesystemID: fs.filesystemID,
+                                                  mountPath: fs.mountPath, accessMode: .readWrite, ownerUserID: getuid())
+                        _ = try storage.validateDestination(descriptor, mount: mount)
                         let info = try RecoveryFS.info(descriptor)
                         return (RecoveryOutputFolder(id: token, directory: url, mount: mount,
                             observation: RecoveryDirectoryIdentity(info)), descriptor)
@@ -86,7 +102,7 @@ public actor RecoveryCoordinator {
         let cancellation = RecoveryCancellation(); jobs[request.id] = cancellation
         defer { jobs[request.id] = nil }
         do {
-            let worker = RecoveryWorker(request: request, registry: registry, cancellation: cancellation,
+            let worker = RecoveryWorker(request: request, registry: registry, storage: storage, cancellation: cancellation,
                                        progress: progress, retainedOutput: retainedOutput)
             let result: RecoveryReceipt = try await withTaskCancellationHandler {
                 try await worker.run()
@@ -109,13 +125,13 @@ public actor RecoveryCoordinator {
 
     /// Finder access requires the original current attachment, filesystem and output-directory inode.
     public func validatedDirectory(for receipt: RecoveryReceipt) async throws -> URL {
-        let registry = registry
+        let registry = registry, storage = storage
         return try await withCheckedThrowingContinuation { continuation in
             Self.queue.async {
                 continuation.resume(with: Result {
                     guard !receipt.requiresDiscoveryRegistry || registry.contains(receipt.destinationMount) else { throw RecoveryFailure.destinationChanged }
                     let root = try RecoveryFS.directory(receipt.directory); defer { close(root) }
-                    _ = try RecoveryFS.validateDestination(root, mount: receipt.destinationMount)
+                    _ = try storage.validateDestination(root, mount: receipt.destinationMount)
                     let metadata = try RecoveryFS.info(root)
                     guard RecoveryFS.deviceID(metadata.st_dev) == receipt.directoryDevice, UInt64(metadata.st_ino) == receipt.directoryInode,
                           !receipt.requiresDiscoveryRegistry || registry.contains(receipt.destinationMount) else { throw RecoveryFailure.destinationChanged }
@@ -129,6 +145,7 @@ public actor RecoveryCoordinator {
 private struct RecoveryWorker: Sendable {
     let request: RecoveryRequest
     let registry: TransferMountRegistry
+    let storage: RecoveryStorage
     let cancellation: RecoveryCancellation
     let progress: @Sendable (RecoveryProgress) -> Void
     let retainedOutput: Int32?
@@ -142,7 +159,7 @@ private struct RecoveryWorker: Sendable {
         let scan = try NativeRecoveryScan(request)
         let (source, sourceStamp) = try request.openSource()
         defer { close(source) }
-        let sourceFS = try RecoveryFS.filesystem(source)
+        let sourceFS = try storage.observe(source)
         guard registryCurrent else { throw RecoveryFailure.destinationChanged }
         let destination: Int32
         if let retainedOutput {
@@ -151,10 +168,8 @@ private struct RecoveryWorker: Sendable {
         } else { destination = try RecoveryFS.directory(request.destinationDirectory) }
         defer { close(destination) }
         guard parentStillNamed(destination) else { throw RecoveryFailure.destinationChanged }
-        let destinationFS = try RecoveryFS.validateDestination(destination, mount: request.destinationMount)
-        guard RecoveryFS.filesystemID(sourceFS) != RecoveryFS.filesystemID(destinationFS) else { throw RecoveryFailure.sameFilesystem }
-        let (available, overflow) = UInt64(destinationFS.f_bavail).multipliedReportingOverflow(by: UInt64(destinationFS.f_bsize))
-        guard !overflow, available >= UInt64(sourceStamp.size) else { throw RecoveryFailure.insufficientSpace }
+        let destinationFS = try storage.validateDestination(destination, mount: request.destinationMount)
+        try destinationFS.admitOutput(source: sourceFS, bytes: UInt64(sourceStamp.size))
         guard !cancellation.requested else { throw RecoveryFailure.cancelled }
         guard registryCurrent, parentStillNamed(destination) else { throw RecoveryFailure.destinationChanged }
         guard RecoveryFS.sourceMatches(request.sourceImage, descriptor: source, stamp: sourceStamp)
@@ -169,7 +184,7 @@ private struct RecoveryWorker: Sendable {
             RecoveryFS.privateDirectoryMatches(output, named: name, at: destination)
         }
         guard outputIsCurrent() else { throw RecoveryFailure.destinationChanged }
-        _ = try RecoveryFS.validateDestination(output, mount: request.destinationMount)
+        _ = try storage.validateDestination(output, mount: request.destinationMount)
 
         let imageBytes = UInt64(sourceStamp.size)
         var scanError: (any Error)?
@@ -194,7 +209,7 @@ private struct RecoveryWorker: Sendable {
         let verify = scanError == nil && !cancellation.requested && outputIsCurrent()
         let counts = verify ? try? candidateWriter?.verifiedCounts() : nil
         let sourceUnchanged = RecoveryFS.sourceMatches(request.sourceImage, descriptor: source, stamp: sourceStamp)
-        let current = outputIsCurrent() && (try? RecoveryFS.validateDestination(output, mount: request.destinationMount)) != nil
+        let current = outputIsCurrent() && (try? storage.validateDestination(output, mount: request.destinationMount)) != nil
         let wasCancelled = cancellation.requested || (scanError is CancellationError) || (scanError as? RecoveryFailure == .cancelled)
         let complete = current && sourceUnchanged && scanError == nil && counts != nil && !wasCancelled
 
@@ -220,7 +235,7 @@ private struct RecoveryWorker: Sendable {
         guard current else { return receipt }
         do {
             guard outputIsCurrent() else { throw RecoveryFailure.destinationChanged }
-            _ = try RecoveryFS.validateDestination(output, mount: request.destinationMount)
+            _ = try storage.validateDestination(output, mount: request.destinationMount)
             try scan.writeReceipt(receipt, at: output)
             return receipt
         } catch {
@@ -234,7 +249,7 @@ private struct RecoveryWorker: Sendable {
         defer { close(named) }
         guard let retained = try? RecoveryFS.info(descriptor), let current = try? RecoveryFS.info(named),
               retained.st_dev == current.st_dev, retained.st_ino == current.st_ino,
-              (try? RecoveryFS.validateDestination(descriptor, mount: request.destinationMount)) != nil else { return false }
+              (try? storage.validateDestination(descriptor, mount: request.destinationMount)) != nil else { return false }
         return true
     }
 }
