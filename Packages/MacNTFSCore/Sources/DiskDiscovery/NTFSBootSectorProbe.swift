@@ -68,14 +68,16 @@ public enum NTFSBootSectorProbe {
             // $MFT starting cluster (offset 48, 8 bytes) and $MFTMirr starting cluster (offset 56, 8 bytes)
             let mftCluster = u64(48)
             let mftMirrCluster = u64(56)
-            guard mftCluster < totalClusters, mftMirrCluster < totalClusters else { return nil }
+            guard mftCluster > 0, mftMirrCluster > 0, mftCluster != mftMirrCluster,
+                  mftCluster < totalClusters, mftMirrCluster < totalClusters else { return nil }
 
             // Clusters per file record segment (offset 64, signed Int8)
             let clustersPerFileRecordRaw = Int8(bitPattern: raw[64])
             let fileRecordSizeBytes: UInt32
             if clustersPerFileRecordRaw < 0 {
                 // If negative, record size is 2^(-value) bytes. Standard NTFS is -10 (1024 bytes).
-                let shift = Int(-clustersPerFileRecordRaw)
+                // Widen before negating. Int8.min has no positive Int8 counterpart.
+                let shift = -Int(clustersPerFileRecordRaw)
                 guard shift >= 9 && shift <= 12 else { return nil } // 512..4096 bytes
                 fileRecordSizeBytes = 1 << shift
             } else if clustersPerFileRecordRaw > 0 {
@@ -87,6 +89,12 @@ public enum NTFSBootSectorProbe {
             } else {
                 return nil
             }
+
+            // The first record must fit, even when its size exceeds a cluster.
+            let recordClusters = (UInt64(fileRecordSizeBytes) + UInt64(clusterSizeBytes) - 1) / UInt64(clusterSizeBytes)
+            guard recordClusters <= totalClusters - mftCluster,
+                  recordClusters <= totalClusters - mftMirrCluster,
+                  recordClusters <= max(mftCluster, mftMirrCluster) - min(mftCluster, mftMirrCluster) else { return nil }
 
             let serialNumber = u64(72)
 

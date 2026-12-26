@@ -138,7 +138,7 @@ private func makeMFTRecord(
     // Attribute Header (24 bytes):
     // Type: 0x10 (4 bytes), Length: 72 (4 bytes), Non-resident: 0 (1 byte),
     // NameLen: 0 (1 byte), NameOffset: 0 (2 bytes), Flags: 0 (2 bytes), AttrID: 1 (2 bytes),
-    // ValueLen: 48 (2 bytes), ValueOffset: 24 (2 bytes), Indexed: 0 (2 bytes)
+    // ValueLen: 48 (4 bytes), ValueOffset: 24 (2 bytes), Indexed: 0 (2 bytes)
     var stdInfoAttr = Data(repeating: 0, count: 72)
     stdInfoAttr[0] = 0x10 // Type 0x10
     stdInfoAttr[4] = 72   // Attr length 72
@@ -214,5 +214,135 @@ private func makeMFTRecord(
     #expect(parsed.volumeInformation?.majorVersion == 3)
     #expect(parsed.volumeInformation?.minorVersion == 1)
     #expect(parsed.volumeInformation?.isDirty == false)
-    #expect(parsed.volumeInformation?.volumeHealth == .cleanSupported)
+    // A single MFT attribute is not a journal, encryption, hibernation or TxF check.
+    #expect(parsed.volumeInformation?.volumeHealth == .unknown)
+}
+
+@Test func ntfsRecordDoesNotSupplyWritableQualification() throws {
+    for flag: UInt8 in [0, 1, 2, 4, 8, 0xff] {
+        var info = Data(repeating: 0, count: 40)
+        info[0] = 0x70
+        info[4] = 40
+        info[16] = 12
+        info[20] = 24
+        info[32] = 3
+        info[33] = 1
+        info[34] = flag
+        let metadata = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [info]))
+        let health = try #require(metadata.volumeInformation?.volumeHealth)
+        #expect(health == (flag & 1 == 1 ? .dirty : .unknown))
+        #expect(throws: NTFSCommandPolicyError.unsafeVolume(health)) {
+            try NTFSCommandPolicy.mount(readOnly: false, health: health, backend: .kernel, userID: 501, groupID: 20)
+        }
+    }
+}
+
+@Test func ntfsBufferReadsAndFixupsAreRecordRelative() throws {
+    let record = makeMFTRecord()
+    for offset in [Int.min, -1, 1024, Int.max] {
+        #expect(SwiftNTFSEngine.readU16(record, at: offset) == 0)
+        #expect(SwiftNTFSEngine.readU32(record, at: offset) == 0)
+        #expect(SwiftNTFSEngine.readU64(record, at: offset) == 0)
+    }
+    let slice = (Data([0, 1, 2]) + record).dropFirst(3)
+    let result = try SwiftNTFSEngine.unpackFixups(recordData: slice)
+    #expect(result[510] == 0x11)
+    #expect(result[1022] == 0x33)
+    for size in [Int.min, -1, 0, 1, 511, 513, 2048, Int.max] {
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.tornSectorWrite) {
+            try SwiftNTFSEngine.unpackFixups(recordData: record, sectorSize: size)
+        }
+    }
+    for (index, byte) in [(4, UInt8(0)), (4, 49), (5, 2), (6, 2), (6, 4)] {
+        var broken = record
+        broken[index] = byte
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.tornSectorWrite) {
+            try SwiftNTFSEngine.unpackFixups(recordData: broken)
+        }
+    }
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.tornSectorWrite) {
+        try SwiftNTFSEngine.unpackFixups(recordData: record.dropLast())
+    }
+}
+
+@Test func ntfsRunlistsRequireCompleteRepresentableExtents() throws {
+    let cases: [[UInt8]] = [
+        [], [0x01, 4], [0x01, 0, 0], [0x11, 1, 0xff, 0],
+        [0x81, 1, 255, 255, 255, 255, 255, 255, 255, 127, 0x11, 1, 1, 0],
+        [0x81, 2, 255, 255, 255, 255, 255, 255, 255, 127, 0],
+        [0x08, 255, 255, 255, 255, 255, 255, 255, 255, 0x01, 1, 0]
+    ]
+    for bytes in cases {
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+            try SwiftNTFSEngine.decodeRunlist(Data(bytes))
+        }
+    }
+    let last = try SwiftNTFSEngine.decodeRunlist(Data([0x81, 1, 255, 255, 255, 255, 255, 255, 255, 127, 0]))
+    #expect(last.first?.startLCN == UInt64(Int64.max))
+}
+
+@Test func ntfsAttributesStayWithinTheirOwnHeaderAndUsedBytes() throws {
+    var attr = Data(repeating: 0, count: 32)
+    attr[0] = 0x80
+    attr[4] = 32
+    attr[16] = 1
+    attr[20] = 24
+    attr[24] = 42
+    let record = makeMFTRecord(attributes: [attr])
+    let parsed = try SwiftNTFSEngine.parseAttributes(from: record)
+    #expect(parsed.dataAttributes.first?.residentData == Data([42]))
+    // A resident length is 32 bits, not 16. Names and values may not cross
+    // their own attribute, or overlap its header or the fixup array.
+    let invalid: [(Int, UInt8)] = [
+        (20, 48), (25, 0), (29, 0), (56 + 4, 16), (56 + 8, 2), (56 + 9, 20),
+        (56 + 18, 1), (56 + 20, 8), (56 + 20, 32), (88, 0)
+    ]
+    for (index, byte) in invalid {
+        var broken = record
+        broken[index] = byte
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+            try SwiftNTFSEngine.parseAttributes(from: broken)
+        }
+    }
+}
+
+@Test func ntfsNonresidentDataPropagatesInvalidMappingPairs() throws {
+    var attr = Data(repeating: 0, count: 72)
+    attr[0] = 0x80
+    attr[4] = 72
+    attr[8] = 1
+    attr[32] = 64
+    attr[64] = 0x11
+    attr[65] = 1
+    attr[66] = 7
+    let good = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    #expect(good.dataAttributes.first?.runs?.first?.startLCN == 7)
+    for (index, byte) in [(16, UInt8(1)), (24, 1), (32, 63), (32, 72), (56, 1), (64, 0), (64, 0xff), (65, 0)] {
+        var broken = attr
+        broken[index] = byte
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+            try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [broken]))
+        }
+    }
+}
+
+@Test func ntfsRejectsTruncatedOrContradictoryMetadata() throws {
+    var attr = Data(repeating: 0, count: 40)
+    attr[4] = 40
+    attr[16] = 11
+    attr[20] = 24
+    for type: UInt8 in [0x10, 0x30, 0x60, 0x70] {
+        attr[0] = type
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+            try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+        }
+    }
+    attr[0] = 0x70
+    attr[16] = 12
+    attr[32] = 3
+    var dirty = attr
+    dirty[34] = 1
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+        try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [dirty, attr]))
+    }
 }

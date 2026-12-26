@@ -29,21 +29,21 @@ public enum SwiftNTFSEngine {
     // MARK: - Binary Read Helpers
 
     public static func readU16(_ data: Data, at offset: Int) -> UInt16 {
-        guard offset + 2 <= data.count else { return 0 }
+        guard offset >= 0, offset <= data.count - 2 else { return 0 }
         let b0 = UInt16(data[data.startIndex + offset])
         let b1 = UInt16(data[data.startIndex + offset + 1])
         return b0 | (b1 << 8)
     }
 
     public static func readU32(_ data: Data, at offset: Int) -> UInt32 {
-        guard offset + 4 <= data.count else { return 0 }
+        guard offset >= 0, offset <= data.count - 4 else { return 0 }
         let low = UInt32(readU16(data, at: offset))
         let high = UInt32(readU16(data, at: offset + 2))
         return low | (high << 16)
     }
 
     public static func readU64(_ data: Data, at offset: Int) -> UInt64 {
-        guard offset + 8 <= data.count else { return 0 }
+        guard offset >= 0, offset <= data.count - 8 else { return 0 }
         let low = UInt64(readU32(data, at: offset))
         let high = UInt64(readU32(data, at: offset + 4))
         return low | (high << 32)
@@ -131,11 +131,11 @@ public enum SwiftNTFSEngine {
         public var mountedOnNT4: Bool { flags & 0x0008 != 0 }
         public var chkdskRan: Bool { flags & 0x8000 != 0 }
 
+        /// A clear dirty bit says nothing about hibernation, the journal, TxF or
+        /// encryption. Only a complete, independent provider check can qualify a mount.
         public var volumeHealth: NTFSVolumeHealth {
             if isDirty { return .dirty }
-            if majorVersion == 3 && (minorVersion == 0 || minorVersion == 1) {
-                return .cleanSupported
-            }
+            guard majorVersion == 3, minorVersion <= 1 else { return .unsupportedFeatures }
             return .unknown
         }
     }
@@ -164,10 +164,13 @@ public enum SwiftNTFSEngine {
     // MARK: - Fixup Array Unpack
 
     /// Applies the Update Sequence Array (fixup array) to repair sector boundaries in the MFT record.
-    /// Returns the verified and unpacked 1024-byte record buffer.
+    /// Each complete sector must have one matching fixup.
     public static func unpackFixups(recordData: Data, sectorSize: Int = 512) throws -> Data {
         guard recordData.count >= 48 else { throw NTFSParseError.bufferTooSmall }
-        var buffer = recordData
+        guard [512, 1024, 2048, 4096].contains(sectorSize),
+              recordData.count.isMultiple(of: sectorSize) else { throw NTFSParseError.tornSectorWrite }
+        // Offsets in a record are relative to byte zero, including when Data is a slice.
+        var buffer = Data(recordData)
 
         let magic = String(decoding: buffer.prefix(4), as: UTF8.self)
         guard magic == "FILE" else { throw NTFSParseError.invalidMagic }
@@ -175,14 +178,12 @@ public enum SwiftNTFSEngine {
         let usaOffset = Int(readU16(buffer, at: 4))
         let usaCount = Int(readU16(buffer, at: 6))
 
-        guard usaCount >= 1, usaOffset + usaCount * 2 <= buffer.count else {
+        let sectors = buffer.count / sectorSize
+        guard usaCount == sectors + 1, usaOffset >= 42, usaOffset.isMultiple(of: 2),
+              usaOffset + usaCount * 2 <= sectorSize - 2 else {
             throw NTFSParseError.tornSectorWrite
         }
-
         let updateSequenceNumber = readU16(buffer, at: usaOffset)
-
-        let sectors = buffer.count / sectorSize
-        guard usaCount - 1 >= sectors else { throw NTFSParseError.tornSectorWrite }
 
         for sectorIndex in 0..<sectors {
             let sectorEndOffset = (sectorIndex + 1) * sectorSize - 2
@@ -226,10 +227,11 @@ public enum SwiftNTFSEngine {
         var runs: [DataRun] = []
         var offset: Int = 0
         var currentLCN: Int64 = 0
+        var virtualClusters: UInt64 = 0
 
         while offset < data.count {
             let header = data[data.startIndex + offset]
-            if header == 0 { break } // End of runlist marker
+            if header == 0 { return runs } // End of runlist marker
             offset += 1
 
             let lengthBytes = Int(header & 0x0F)
@@ -246,6 +248,9 @@ public enum SwiftNTFSEngine {
                 count |= UInt64(data[data.startIndex + offset + i]) << (i * 8)
             }
             offset += lengthBytes
+            let (end, overflow) = virtualClusters.addingReportingOverflow(count)
+            guard count > 0, !overflow else { throw NTFSParseError.corruptedAttribute }
+            virtualClusters = end
 
             if offsetBytes == 0 {
                 // Sparse run (no LCN allocated)
@@ -260,13 +265,17 @@ public enum SwiftNTFSEngine {
                 let delta = (rawDelta << shift) >> shift
                 offset += offsetBytes
 
-                currentLCN += delta
-                guard currentLCN >= 0 else { throw NTFSParseError.corruptedAttribute }
+                let (nextLCN, lcnOverflow) = currentLCN.addingReportingOverflow(delta)
+                guard !lcnOverflow, nextLCN >= 0,
+                      count - 1 <= UInt64(Int64.max - nextLCN)
+                else { throw NTFSParseError.corruptedAttribute }
+                currentLCN = nextLCN
                 runs.append(DataRun(startLCN: UInt64(currentLCN), clusterCount: count))
             }
         }
 
-        return runs
+        // A missing terminator is a truncated mapping, never a complete extent list.
+        throw NTFSParseError.corruptedAttribute
     }
 
     // MARK: - Attribute Enumeration & Parsing
@@ -286,31 +295,41 @@ public enum SwiftNTFSEngine {
         var result = ParsedAttributes()
         var currentOffset = Int(header.firstAttributeOffset)
 
-        while currentOffset + 16 <= unpacked.count {
+        let used = Int(header.usedBytes)
+        let fixupEnd = Int(header.updateSequenceOffset) + Int(header.updateSequenceCount) * 2
+        guard currentOffset >= fixupEnd, currentOffset.isMultiple(of: 8),
+              used <= Int(header.allocatedBytes), Int(header.allocatedBytes) <= unpacked.count
+        else { throw NTFSParseError.corruptedAttribute }
+
+        while currentOffset + 4 <= used {
             let typeCode = readU32(unpacked, at: currentOffset)
-            if typeCode == 0xFFFF_FFFF { break } // End of attributes
-
-            let attrLength = readU32(unpacked, at: currentOffset + 4)
-            guard attrLength >= 16, currentOffset + Int(attrLength) <= unpacked.count else {
-                throw NTFSParseError.corruptedAttribute
-            }
-
-            let isNonResident = unpacked[unpacked.startIndex + currentOffset + 8] != 0
+            if typeCode == 0xFFFF_FFFF { return result }
+            guard currentOffset + 16 <= used else { throw NTFSParseError.corruptedAttribute }
+            let attrLength = Int(readU32(unpacked, at: currentOffset + 4))
+            let form = unpacked[currentOffset + 8]
+            let isNonResident = form == 1
+            let headerSize = isNonResident ? 64 : 24
+            guard form <= 1, attrLength >= headerSize, attrLength.isMultiple(of: 8),
+                  attrLength <= used - currentOffset else { throw NTFSParseError.corruptedAttribute }
             let nameLength = Int(unpacked[unpacked.startIndex + currentOffset + 9])
             let nameOffset = Int(readU16(unpacked, at: currentOffset + 10))
 
             var attrName: String?
-            if nameLength > 0 && currentOffset + nameOffset + nameLength * 2 <= unpacked.count {
-                let nameBytes = unpacked.subdata(in: (currentOffset + nameOffset)..<(currentOffset + nameOffset + nameLength * 2))
-                attrName = decodeUTF16LE(nameBytes)
+            var contentStart = headerSize
+            if nameLength > 0 {
+                contentStart = nameOffset + nameLength * 2
+                guard nameOffset >= headerSize, contentStart <= attrLength else {
+                    throw NTFSParseError.corruptedAttribute
+                }
+                attrName = decodeUTF16LE(unpacked[(currentOffset + nameOffset)..<(currentOffset + contentStart)])
             }
 
             if !isNonResident {
                 // Resident Attribute
-                let valueLength = Int(readU16(unpacked, at: currentOffset + 16))
+                let valueLength = Int(readU32(unpacked, at: currentOffset + 16))
                 let valueOffset = Int(readU16(unpacked, at: currentOffset + 20))
 
-                guard currentOffset + valueOffset + valueLength <= currentOffset + Int(attrLength) else {
+                guard valueOffset >= contentStart, valueOffset + valueLength <= attrLength else {
                     throw NTFSParseError.corruptedAttribute
                 }
 
@@ -318,28 +337,24 @@ public enum SwiftNTFSEngine {
 
                 switch typeCode {
                 case 0x10: // $STANDARD_INFORMATION
-                    if valueData.count >= 48 {
-                        result.standardInformation = parseStandardInformation(valueData)
-                    }
+                    guard valueData.count >= 48, result.standardInformation == nil
+                    else { throw NTFSParseError.corruptedAttribute }
+                    result.standardInformation = parseStandardInformation(valueData)
                 case 0x30: // $FILE_NAME
-                    if valueData.count >= 66 {
-                        if let fn = parseFileName(valueData) {
-                            result.fileNames.append(fn)
-                        }
-                    }
+                    guard let fileName = parseFileName(valueData) else { throw NTFSParseError.corruptedAttribute }
+                    result.fileNames.append(fileName)
                 case 0x60: // $VOLUME_NAME
-                    if valueData.count > 0 && valueData.count % 2 == 0 {
-                        result.volumeName = decodeUTF16LE(valueData)
-                    }
+                    guard valueData.count.isMultiple(of: 2), result.volumeName == nil
+                    else { throw NTFSParseError.corruptedAttribute }
+                    result.volumeName = decodeUTF16LE(valueData)
                 case 0x70: // $VOLUME_INFORMATION
-                    if valueData.count >= 12 {
-                        let flags = readU16(valueData, at: 10)
-                        result.volumeInformation = VolumeInformation(
-                            majorVersion: valueData[valueData.startIndex + 8],
-                            minorVersion: valueData[valueData.startIndex + 9],
-                            flags: flags
-                        )
-                    }
+                    guard valueData.count >= 12, result.volumeInformation == nil
+                    else { throw NTFSParseError.corruptedAttribute }
+                    result.volumeInformation = VolumeInformation(
+                        majorVersion: valueData[valueData.startIndex + 8],
+                        minorVersion: valueData[valueData.startIndex + 9],
+                        flags: readU16(valueData, at: 10)
+                    )
                 case 0x80: // $DATA (Resident)
                     result.dataAttributes.append(DataAttribute(
                         isNonResident: false,
@@ -353,34 +368,38 @@ public enum SwiftNTFSEngine {
                 default:
                     break
                 }
-            } else {
-                // Non-Resident Attribute
-                if typeCode == 0x80 && currentOffset + 64 <= currentOffset + Int(attrLength) { // $DATA
-                    let runlistOffset = Int(readU16(unpacked, at: currentOffset + 32))
-                    let allocatedSize = readU64(unpacked, at: currentOffset + 40)
-                    let realSize = readU64(unpacked, at: currentOffset + 48)
-                    let initializedSize = readU64(unpacked, at: currentOffset + 56)
-
-                    if currentOffset + runlistOffset < currentOffset + Int(attrLength) {
-                        let runlistData = unpacked.subdata(in: (currentOffset + runlistOffset)..<(currentOffset + Int(attrLength)))
-                        let runs = try? decodeRunlist(runlistData)
-                        result.dataAttributes.append(DataAttribute(
-                            isNonResident: true,
-                            name: attrName,
-                            residentData: nil,
-                            allocatedSize: allocatedSize,
-                            realSize: realSize,
-                            initializedSize: initializedSize,
-                            runs: runs
-                        ))
-                    }
+            } else if typeCode == 0x80 {
+                let lowestVCN = readU64(unpacked, at: currentOffset + 16)
+                let highestVCN = readU64(unpacked, at: currentOffset + 24)
+                let runlistOffset = Int(readU16(unpacked, at: currentOffset + 32))
+                let allocatedSize = readU64(unpacked, at: currentOffset + 40)
+                let realSize = readU64(unpacked, at: currentOffset + 48)
+                let initializedSize = readU64(unpacked, at: currentOffset + 56)
+                guard runlistOffset >= contentStart, runlistOffset < attrLength,
+                      lowestVCN != 0 || initializedSize <= realSize else { throw NTFSParseError.corruptedAttribute }
+                let runs = try decodeRunlist(unpacked[(currentOffset + runlistOffset)..<(currentOffset + attrLength)])
+                // HighestVCN is inclusive. A zero-length stream may use -1.
+                // decodeRunlist already guards the total count against overflow.
+                if runs.isEmpty {
+                    guard lowestVCN == 0, highestVCN == UInt64.max, realSize == 0, allocatedSize == 0
+                    else { throw NTFSParseError.corruptedAttribute }
+                } else {
+                    guard lowestVCN <= highestVCN, highestVCN <= UInt64(Int64.max),
+                          runs.reduce(UInt64(0), { $0 + $1.clusterCount }) == highestVCN - lowestVCN + 1
+                    else { throw NTFSParseError.corruptedAttribute }
                 }
+                result.dataAttributes.append(DataAttribute(
+                    isNonResident: true, name: attrName, residentData: nil,
+                    allocatedSize: allocatedSize, realSize: realSize, initializedSize: initializedSize,
+                    runs: runs
+                ))
             }
 
-            currentOffset += Int(attrLength)
+            currentOffset += attrLength
         }
 
-        return result
+        // A partial attribute header, or a missing end marker, cannot prove a complete record.
+        throw NTFSParseError.corruptedAttribute
     }
 
     private static func parseStandardInformation(_ data: Data) -> StandardInformation {
@@ -413,7 +432,7 @@ public enum SwiftNTFSEngine {
         let nsRaw = data[data.startIndex + 65]
         let ns = FileNameNamespace(rawValue: nsRaw) ?? .unknown
 
-        guard data.count >= 66 + nameLen * 2 else { return nil }
+        guard nameLen > 0, data.count >= 66 + nameLen * 2 else { return nil }
         let nameData = data.subdata(in: 66..<(66 + nameLen * 2))
         let name = decodeUTF16LE(nameData)
 

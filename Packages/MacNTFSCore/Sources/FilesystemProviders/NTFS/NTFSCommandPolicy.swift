@@ -83,12 +83,7 @@ public enum NTFSCommandPolicy {
     public static func formatPartition(
         geometry: DiskGeometry, partitionStartSector: UInt64, label: String
     ) throws -> NTFSCommandProposal {
-        guard let physicalSectorSize = geometry.physicalSectorSize,
-              [UInt32(512), 4096].contains(geometry.logicalSectorSize),
-              physicalSectorSize >= geometry.logicalSectorSize,
-              physicalSectorSize.isMultiple(of: geometry.logicalSectorSize),
-              geometry.sizeBytes > 0,
-              geometry.sizeBytes.isMultiple(of: UInt64(geometry.logicalSectorSize)) else {
+        guard GeometryPolicy.validate(geometry).isEmpty else {
             throw NTFSCommandPolicyError.invalidGeometry
         }
         guard partitionStartSector > 0, partitionStartSector <= UInt64(UInt32.max) else {

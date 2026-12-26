@@ -108,3 +108,40 @@ private func validNTFSBootSector(partitionSectors: UInt64 = 204_800) -> Data {
     #expect(result.filesystem == .ntfs)
     #expect(!result.conflicting)
 }
+
+@Test func ntfsFileRecordEncodingCoversEveryByte() {
+    // Fixture uses 4096-byte clusters and a 100 MiB partition.
+    let sizes: [UInt8: UInt32] = [
+        1: 4096, 2: 8192, 4: 16384, 8: 32768, 16: 65536,
+        0xf4: 4096, 0xf5: 2048, 0xf6: 1024, 0xf7: 512
+    ]
+    for byte in UInt8.min...UInt8.max {
+        var sector = validNTFSBootSector()
+        sector[48] = 32 // Keep both first records disjoint for every supported size.
+        sector[64] = byte
+        let result = NTFSBootSectorProbe.inspect(sector, partitionSizeBytes: 204_800 * 512)
+        #expect(result?.fileRecordSizeBytes == sizes[byte])
+    }
+}
+
+@Test func ntfsProbeRequiresDistinctInBoundsRecordLocations() {
+    var sector = validNTFSBootSector()
+    let partitionSize: UInt64 = 204_800 * 512
+    for cluster in [0, 2] {
+        sector[48] = UInt8(cluster)
+        #expect(NTFSBootSectorProbe.recognize(sector, partitionSizeBytes: partitionSize) == nil)
+    }
+    sector[64] = 4
+    for (first, mirror) in [(UInt8(4), UInt8(2)), (2, 4)] {
+        sector[48] = first
+        sector[56] = mirror
+        #expect(NTFSBootSectorProbe.recognize(sector, partitionSizeBytes: partitionSize) == nil)
+    }
+    // The final cluster fits, but a two-cluster record at that offset does not.
+    sector[48] = 0xff
+    sector[49] = 0x63
+    sector[64] = 1
+    #expect(NTFSBootSectorProbe.recognize(sector, partitionSizeBytes: partitionSize) == .ntfs)
+    sector[64] = 2
+    #expect(NTFSBootSectorProbe.recognize(sector, partitionSizeBytes: partitionSize) == nil)
+}

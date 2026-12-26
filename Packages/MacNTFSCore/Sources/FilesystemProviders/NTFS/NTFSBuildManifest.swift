@@ -98,12 +98,12 @@ public struct NTFSBuildManifest: Codable, Equatable, Sendable {
     }
 }
 
-private extension String {
+extension String {
     var isSHA256: Bool {
         utf8.count == 64 && utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
     }
 
-    var isRelativeArtifactPath: Bool {
+    fileprivate var isRelativeArtifactPath: Bool {
         !isEmpty && utf8.count <= 512 && !hasPrefix("/") &&
         !unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }) &&
         split(separator: "/", omittingEmptySubsequences: false).allSatisfy {

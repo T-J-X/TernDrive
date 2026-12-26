@@ -205,3 +205,45 @@ func eachWritableQualificationCheckIsMandatory(check: NTFSQualificationCheck) {
     #expect(!manifest(path: "bin/ntfs-3g", dependencies: ["/usr/lib/../../tmp/library.dylib"]).isStructurallyValid)
 }
 }
+
+@Test func matchingObsoleteCommandEvidenceCannotEnableMounts() {
+    let obsolete = NTFSStackIdentity(engine: engine, bridge: bridge, backend: .kernel, host: host,
+        configurationRevision: NTFSCommandPolicy.configurationRevision - 1)
+    let state = qualified(installedStack: obsolete, evidenceStack: obsolete)
+    for operation in NTFSOperation.allCases {
+        #expect(NTFSReadinessPolicy.evaluate(operation, state: state, geometry: geometry,
+            health: .cleanSupported) == .unavailable(.changedStack))
+    }
+}
+
+@Test func matchingButIncompleteNTFSIdentitiesDoNotQualify() {
+    let incomplete = ProviderBuildIdentity(identifier: "engine", version: "fixture", digest: "not-a-digest")
+    let incompleteHost = NTFSHostIdentity(operatingSystemBuild: " ", architecture: "arm64")
+    for identity in [
+        NTFSStackIdentity(engine: incomplete, bridge: bridge, backend: .kernel, host: host),
+        NTFSStackIdentity(engine: engine, bridge: incomplete, backend: .kernel, host: host),
+        NTFSStackIdentity(engine: engine, bridge: bridge, backend: .kernel, host: incompleteHost)
+    ] {
+        let state = qualified(installedStack: identity, evidenceStack: identity)
+        #expect(NTFSReadinessPolicy.evaluate(.mountReadWrite, state: state, geometry: geometry,
+            health: .cleanSupported) == .unavailable(.unqualifiedStack))
+    }
+}
+
+@Test func qualificationCannotOverrideInvalidSectorGeometry() {
+    for (logical, physical): (UInt32, UInt32) in [(1, 1), (512, 1536), (1024, 4096), (4096, 512)] {
+        let candidate = DiskGeometry(sizeBytes: geometry.sizeBytes, logicalSectorSize: logical, physicalSectorSize: physical)
+        let evidence = NTFSQualification(stack: stack, passedChecks: Set(NTFSQualificationCheck.allCases),
+            sectorProfiles: [NTFSSectorProfile(logical: logical, physical: physical)],
+            minimumBytes: geometry.sizeBytes, maximumBytes: geometry.sizeBytes, evidenceReference: "fixture")
+        let state = NTFSProviderState(engine: .protectedAndValidated, bridge: .protectedAndValidated,
+            approval: .approved, stack: stack, qualification: evidence)
+        for operation in NTFSOperation.allCases {
+            #expect(NTFSReadinessPolicy.evaluate(operation, state: state, geometry: candidate,
+                health: .cleanSupported) == .unavailable(.unqualifiedGeometry))
+        }
+        #expect(throws: NTFSCommandPolicyError.invalidGeometry) {
+            try NTFSCommandPolicy.formatPartition(geometry: candidate, partitionStartSector: 2048, label: "Fixture")
+        }
+    }
+}

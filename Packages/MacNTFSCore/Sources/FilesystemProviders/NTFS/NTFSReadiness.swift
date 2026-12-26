@@ -1,4 +1,5 @@
 import DiskDomain
+import Foundation
 
 /// The deliberately selected macFUSE transport; selection alone does not establish support.
 public enum NTFSBackend: String, Codable, CaseIterable, Sendable {
@@ -157,6 +158,12 @@ public enum NTFSReadiness: Equatable, Sendable {
 
 /// Fail-closed capability policy with no filesystem I/O or mutation authority.
 public enum NTFSReadinessPolicy {
+    private static func identifiesBuild(_ identity: ProviderBuildIdentity) -> Bool {
+        !identity.identifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !identity.version.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        identity.digest.isSHA256
+    }
+
     public static func evaluate(
         _ operation: NTFSOperation, state: NTFSProviderState,
         geometry: DiskGeometry, health: NTFSVolumeHealth
@@ -172,33 +179,32 @@ public enum NTFSReadinessPolicy {
             guard !state.competingMount else { return .unavailable(.conflictingMount) }
         }
         guard let stack = state.stack, let qualification = state.qualification,
-              !qualification.evidenceReference.isEmpty else { return .unavailable(.unqualifiedStack) }
-        guard stack == qualification.stack else { return .unavailable(.changedStack) }
-        if mounts && (stack.bridge == nil || stack.backend == nil) {
-            return .unavailable(.unqualifiedStack)
-        }
+              !qualification.evidenceReference.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return .unavailable(.unqualifiedStack) }
+        // Two matching records can both predate the current fixed command policy.
+        guard stack == qualification.stack,
+              stack.configurationRevision == NTFSCommandPolicy.configurationRevision
+        else { return .unavailable(.changedStack) }
+        guard identifiesBuild(stack.engine),
+              !stack.host.operatingSystemBuild.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !stack.host.architecture.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !mounts || (stack.bridge.map(identifiesBuild) == true && stack.backend != nil)
+        else { return .unavailable(.unqualifiedStack) }
         let missing = requiredChecks(for: operation).subtracting(qualification.passedChecks)
         guard missing.isEmpty else { return .unavailable(.missingChecks(missing)) }
-        guard let physicalSectorSize = geometry.physicalSectorSize,
-              geometry.sizeBytes > 0,
+        guard GeometryPolicy.validate(geometry).isEmpty,
+              let physicalSectorSize = geometry.physicalSectorSize,
               qualification.minimumBytes > 0,
               qualification.maximumBytes >= qualification.minimumBytes,
               geometry.sizeBytes >= qualification.minimumBytes,
               geometry.sizeBytes <= qualification.maximumBytes,
-              geometry.logicalSectorSize > 0,
-              physicalSectorSize >= geometry.logicalSectorSize,
-              physicalSectorSize.isMultiple(of: geometry.logicalSectorSize),
               qualification.sectorProfiles.contains(NTFSSectorProfile(
-                logical: geometry.logicalSectorSize, physical: physicalSectorSize)),
-              geometry.sizeBytes % UInt64(geometry.logicalSectorSize) == 0 else {
+                logical: geometry.logicalSectorSize, physical: physicalSectorSize)) else {
             return .unavailable(.unqualifiedGeometry)
         }
-        if operation == .mountReadWrite && health != .cleanSupported {
-            return .unavailable(.unsafeVolume(health))
-        }
-        // Safe native read-only fallback is a separate provider. Unknown NTFS states
-        // are never made readable by assuming that a requested read-only flag suffices.
-        if operation == .mountReadOnly && health != .cleanSupported {
+        // Safe native read-only fallback is a separate provider. Neither mode
+        // of this worker can rely on a single flag or unverified health state.
+        if mounts && health != .cleanSupported {
             return .unavailable(.unsafeVolume(health))
         }
         return .available
