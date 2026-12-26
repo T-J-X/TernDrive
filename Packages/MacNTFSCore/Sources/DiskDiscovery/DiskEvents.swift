@@ -1,4 +1,7 @@
+#if os(macOS)
 import DiskArbitration
+#endif
+
 import Foundation
 import Synchronization
 
@@ -9,6 +12,7 @@ struct DiskEvent: Sendable {
     let bsdName: String?
 }
 
+#if os(macOS)
 /// The C callback context owns only a bounded stream continuation and a checked lock-protected counter.
 private final class EventContext: Sendable {
     let continuation: AsyncStream<DiskEvent>.Continuation
@@ -35,6 +39,7 @@ private let changed: DADiskDescriptionChangedCallback = { disk, _, context in
     guard let context else { return }
     Unmanaged<EventContext>.fromOpaque(context).takeUnretainedValue().emit(disk, kind: .changed)
 }
+#endif
 
 /// Owns the DA session and unregisters/drains callbacks before releasing their context.
 protocol CatalogEvents: Sendable {
@@ -42,6 +47,7 @@ protocol CatalogEvents: Sendable {
     func stop() async
 }
 
+#if os(macOS)
 actor DiskEvents: CatalogEvents {
     nonisolated let executor = DiscoveryExecutor()
     nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
@@ -78,3 +84,4 @@ actor DiskEvents: CatalogEvents {
         self.session = nil
     }
 }
+#endif

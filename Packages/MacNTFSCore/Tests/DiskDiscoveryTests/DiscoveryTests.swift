@@ -288,6 +288,7 @@ func boundLinuxSuperblockExcludesOnlyUnrelatedOfflineBackup(_ kind: FilesystemKi
     #expect(disk.mount?.readOnly == true)
 }
 
+#if os(macOS)
 @Test(.enabled(if: ProcessInfo.processInfo.environment["MACNTFS_RUN_READ_ONLY_DISCOVERY"] == "1"))
 func liveReadOnlyDiscovery() async throws {
     let catalog = DiskCatalog()
@@ -304,3 +305,4 @@ func liveReadOnlyDiscovery() async throws {
     #expect(snapshot.disks.filter { $0.isInternal == true }.allSatisfy { $0.protectionReasons.contains(.internalMedia) })
     print("Read-only discovery: \(snapshot.disks.count) nodes; protectionComplete=\(snapshot.protectionComplete); \(diagnostics.joined(separator: "; "))")
 }
+#endif

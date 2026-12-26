@@ -591,6 +591,7 @@ private func externalFixture(mounted: Bool = true, protected: Bool = false, regi
     await catalog.stop()
 }
 
+#if os(macOS)
 @Test func productionOperationsRemainUnavailableWithoutTerminalBindingProof() async throws {
     let catalog = DiskCatalog(probe: FixtureProbe(), events: FixtureEvents())
     let snapshot = await catalog.refresh()
@@ -602,6 +603,7 @@ private func externalFixture(mounted: Bool = true, protected: Bool = false, regi
     #expect(await service.unmount(volume) == .refused(DiskMountService.unavailableReason))
     await catalog.stop()
 }
+#endif
 
 @Test func unknownAPFSEncryptionCannotReachNativeMount() async throws {
     var fixture = externalFixture(mounted: false)

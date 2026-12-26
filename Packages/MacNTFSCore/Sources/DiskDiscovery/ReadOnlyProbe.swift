@@ -1,7 +1,11 @@
+#if os(macOS)
 import Darwin
 import DiskArbitration
+#endif
+
 import DiskDomain
 import Foundation
+#if os(macOS)
 import IOKit
 import NativeDeviceIO
 
@@ -15,11 +19,13 @@ final class DiscoveryExecutor: SerialExecutor {
         queue.async { job.runSynchronously(on: executor) }
     }
 }
+#endif
 
 enum ProbeError: Error, Sendable, Equatable {
     case unavailable, cancelled, timedOut, excessiveOutput, commandFailed(Int32), malformedPropertyList
 }
 
+#if os(macOS)
 /// Closed read-only command vocabulary. There is deliberately no executable/argument injection surface.
 enum InspectionCommand {
     case disks, apfs, info(String), backupDestinations, backupStatus, images
@@ -101,6 +107,7 @@ enum InspectionProcessReader {
         return data
     }
 }
+#endif
 
 struct MediaObservation: Sendable {
     var registryID: UInt64?
@@ -162,6 +169,7 @@ protocol CatalogProbe: Sendable {
     func read() async -> ProbeResult
 }
 
+#if os(macOS)
 actor ReadOnlyProbe: CatalogProbe {
     nonisolated let executor = DiscoveryExecutor()
     nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
@@ -428,3 +436,4 @@ actor ReadOnlyProbe: CatalogProbe {
         withUnsafeBytes(of: value) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 }
+#endif

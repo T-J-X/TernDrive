@@ -1,4 +1,8 @@
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import Foundation
 import RecoveryKit
 import Testing
@@ -11,7 +15,7 @@ struct PartitionDoctorStressTests {
         partitionName: String = "TernData",
         numberOfEntries: UInt32 = 128
     ) throws -> (url: URL, entriesCRC: UInt32) {
-        let fileURL = URL(fileURLWithPath: "/private/tmp/stress_gpt_\(UUID().uuidString).img")
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("stress_gpt_\(UUID().uuidString).img")
         let totalBytes = Int(sectorCount * 512)
         var diskData = Data(repeating: 0, count: totalBytes)
 
@@ -149,7 +153,7 @@ struct PartitionDoctorStressTests {
         // Corrupt Primary Header at LBA 1 (fill with 0xAA)
         let corruptData = Data(repeating: 0xAA, count: 512)
         _ = corruptData.withUnsafeBytes { pwrite(fd, $0.baseAddress, 512, 512) }
-        Darwin.fsync(fd)
+        fsync(fd)
 
         // Analyze: Primary must be corrupt, Backup must be valid, isRepairable == true
         let analysisBefore = try PartitionDoctor.analyze(fd: fd, diskSectorCount: 2048)
@@ -198,7 +202,7 @@ struct PartitionDoctorStressTests {
         let corruptData = Data(repeating: 0x00, count: 512)
         let backupOffset = off_t((2048 - 1) * 512)
         _ = corruptData.withUnsafeBytes { pwrite(fd, $0.baseAddress, 512, backupOffset) }
-        Darwin.fsync(fd)
+        fsync(fd)
 
         // Analyze: Primary valid, Backup corrupt, isRepairable == true
         let analysisBefore = try PartitionDoctor.analyze(fd: fd, diskSectorCount: 2048)
@@ -286,7 +290,7 @@ struct PartitionDoctorStressTests {
         pHeader[18] = UInt8((newHCRC >> 16) & 0xFF)
         pHeader[19] = UInt8((newHCRC >> 24) & 0xFF)
         _ = pHeader.withUnsafeBytes { pwrite(fd, $0.baseAddress, 512, 512) }
-        Darwin.fsync(fd)
+        fsync(fd)
 
         // Primary has entriesCRC = newEntriesCRC, Backup has entriesCRC = initialCRC
         let analysis = try PartitionDoctor.analyze(fd: fd, diskSectorCount: 2048)
@@ -315,7 +319,7 @@ struct PartitionDoctorStressTests {
         // Corrupt LBA 2 (first sector of Primary entries) with a byte flip
         var corruptByte: UInt8 = 0xFF
         _ = withUnsafeBytes(of: &corruptByte) { pwrite(fd, $0.baseAddress, 1, 1024 + 10) }
-        Darwin.fsync(fd)
+        fsync(fd)
 
         let analysis = try PartitionDoctor.analyze(fd: fd, diskSectorCount: 2048)
         // Backup entries are intact, so entries array was recovered from backup
@@ -347,7 +351,7 @@ struct PartitionDoctorStressTests {
         let zeroes = Data(repeating: 0, count: 512)
         _ = zeroes.withUnsafeBytes { pwrite(fd, $0.baseAddress, 512, 512) }
         _ = zeroes.withUnsafeBytes { pwrite(fd, $0.baseAddress, 512, off_t((2048 - 1) * 512)) }
-        Darwin.fsync(fd)
+        fsync(fd)
 
         // Analyze: both invalid, isRepairable == false
         let analysis = try PartitionDoctor.analyze(fd: fd, diskSectorCount: 2048)
@@ -375,7 +379,7 @@ struct PartitionDoctorStressTests {
     // MARK: - Adversarial: Sector Corruptions & Geometry
     @Test("Adversarial: Invalid disk geometry (< 34 sectors)")
     func testInvalidDiskGeometry() throws {
-        let fileURL = URL(fileURLWithPath: "/private/tmp/adversarial_tiny_\(UUID().uuidString).img")
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("adversarial_tiny_\(UUID().uuidString).img")
         let smallData = Data(repeating: 0, count: 33 * 512)
         try smallData.write(to: fileURL)
         defer { try? FileManager.default.removeItem(at: fileURL) }
@@ -399,7 +403,7 @@ struct PartitionDoctorStressTests {
 
     @Test("Adversarial: Truncated disk image during repair")
     func testTruncatedDiskImage() throws {
-        let fileURL = URL(fileURLWithPath: "/private/tmp/adversarial_truncated_\(UUID().uuidString).img")
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("adversarial_truncated_\(UUID().uuidString).img")
         let truncatedData = Data(repeating: 0, count: 100)
         try truncatedData.write(to: fileURL)
         defer { try? FileManager.default.removeItem(at: fileURL) }
@@ -421,7 +425,7 @@ struct PartitionDoctorStressTests {
         // Set header size to 600 at byte 12
         var badSize: UInt32 = 600
         _ = withUnsafeBytes(of: &badSize) { pwrite(fd, $0.baseAddress, 4, 512 + 12) }
-        Darwin.fsync(fd)
+        fsync(fd)
 
         let analysis = try PartitionDoctor.analyze(fd: fd, diskSectorCount: 2048)
         #expect(!analysis.primaryValid)

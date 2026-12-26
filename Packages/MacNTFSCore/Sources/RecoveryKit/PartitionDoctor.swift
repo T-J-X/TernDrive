@@ -1,4 +1,8 @@
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import DiskDomain
 import Foundation
 
@@ -582,7 +586,7 @@ public enum PartitionDoctor {
         // Write primary header to LBA 1 (offset 512)
         try writeBytes(fd: fd, offset: 512, data: primaryHeaderData)
 
-        guard Darwin.fsync(fd) == 0 else {
+        guard fsync(fd) == 0 else {
             throw PartitionDoctorError.ioError(errno)
         }
 
@@ -633,7 +637,7 @@ public enum PartitionDoctor {
         let backupOffset = off_t((diskSectorCount - 1) * 512)
         try writeBytes(fd: fd, offset: backupOffset, data: backupHeaderData)
 
-        guard Darwin.fsync(fd) == 0 else {
+        guard fsync(fd) == 0 else {
             throw PartitionDoctorError.ioError(errno)
         }
 

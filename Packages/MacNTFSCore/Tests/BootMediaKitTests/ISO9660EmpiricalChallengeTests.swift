@@ -1,6 +1,10 @@
 import BootMediaKit
+#if os(Linux)
+import Glibc
+#else
 import CryptoKit
 import Darwin
+#endif
 import Foundation
 import Testing
 
@@ -33,6 +37,7 @@ struct ISO9660EmpiricalChallengeTests {
         _ = pwrite(fd, data, data.count, offset)
     }
 
+    #if os(macOS)
     // MARK: - Challenge 1: Zero-Subprocess Verification
 
     @Test("ISO9660Parser.inspect executes without spawning subprocesses or requiring external tools")
@@ -88,6 +93,7 @@ struct ISO9660EmpiricalChallengeTests {
         }
         return children
     }
+    #endif
 
     // MARK: - Challenge 2: Truncated & Boundary ISO Files
 
@@ -326,6 +332,7 @@ struct ISO9660EmpiricalChallengeTests {
         #expect(!inspection.isIsohybrid)
     }
 
+    #if os(macOS)
     // MARK: - Challenge 6: In-Process SHA-256 vs CryptoKit Oracle
 
     @Test("In-process SHA-256 calculation matches CryptoKit reference digest")
@@ -366,6 +373,7 @@ struct ISO9660EmpiricalChallengeTests {
 
         #expect(calculatedDigest == expectedDigest, "In-process SHA-256 must match CryptoKit oracle")
     }
+    #endif
 
     // MARK: - Challenge 7: Out-of-Bounds Catalog Pointer Protection
 
@@ -412,6 +420,7 @@ struct ISO9660EmpiricalChallengeTests {
         #expect(inspection.bootEntries.isEmpty)
     }
 
+    #if os(macOS)
     // MARK: - Challenge 8: Toolchain Absence & In-Process Independence
 
     @Test("BootMediaToolchain.installedQualified is nil when external 7zz is absent, but ISO inspection succeeds")
@@ -471,6 +480,7 @@ struct ISO9660EmpiricalChallengeTests {
         #expect(inspection.bootEntries[0].platformID == 0xEF)
         #expect(inspection.bootEntries[0].isBootable)
     }
+    #endif
 
     // MARK: - Challenge 9: Adversarial PVD Corruption & Loop Termination
 

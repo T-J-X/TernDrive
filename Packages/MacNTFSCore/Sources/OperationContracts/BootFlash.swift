@@ -1,5 +1,7 @@
 import Foundation
+#if os(macOS)
 import CryptoKit
+#endif
 import DiskDomain
 import BootMediaKit
 
@@ -31,11 +33,13 @@ public struct BootFlashPlan: Codable, Equatable, Sendable, Identifiable {
         self.createdAt = createdAt; self.expiresAt = expiresAt; self.digest = digest
     }
 
+    #if os(macOS)
     public func canonicalDigest() throws -> String {
         var value = self; value.digest = ""
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         return SHA256.hash(data: try encoder.encode(value)).map { String(format: "%02x", $0) }.joined()
     }
+    #endif
 }
 
 /// Accepted flash attempts remain queryable across app disconnects and helper restarts.

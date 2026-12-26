@@ -4,6 +4,7 @@ import DriveHealth
 import BitLockerAccess
 import BootMediaKit
 
+#if os(macOS)
 /// Bounded NSData envelopes and credential frames cross XPC; image preparation also accepts
 /// an OS-transferred FileHandle. Swift values and source descriptors are validated independently.
 @objc public protocol HelperXPCProtocol {
@@ -11,6 +12,7 @@ import BootMediaKit
     func exchangeImage(_ request: Data, source: FileHandle, withReply reply: @escaping @Sendable (Data) -> Void)
     func exchangeCredential(_ request: Data, credential: Data, withReply reply: @escaping @Sendable (Data) -> Void)
 }
+#endif
 
 /// Protocol identity is fixed by the app build, never selected by request parameters.
 public enum HelperProtocolIdentity {
@@ -22,6 +24,7 @@ public enum HelperProtocolIdentity {
     public static let automaticMountPolicyRight = "personal.macntfs.automatic-mount-policy"
     public static let ejectRight = "personal.macntfs.eject"
 
+    #if os(macOS)
     public static func interface() -> NSXPCInterface {
         let interface = NSXPCInterface(with: HelperXPCProtocol.self)
         let classes = NSSet(object: NSData.self) as! Set<AnyHashable>
@@ -38,6 +41,7 @@ public enum HelperProtocolIdentity {
         interface.setClasses(classes, for: imageSelector, argumentIndex: 0, ofReply: true)
         return interface
     }
+    #endif
 }
 
 /// Closed request vocabulary: no command, executable, environment, source file, or destination path.

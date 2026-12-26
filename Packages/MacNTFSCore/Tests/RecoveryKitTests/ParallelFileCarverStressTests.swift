@@ -1,4 +1,8 @@
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import Foundation
 import RecoveryKit
 import Synchronization
@@ -7,9 +11,9 @@ import Testing
 @Suite("ParallelFileCarver Empirical Stress & Boundary Tests")
 struct ParallelFileCarverStressTests {
 
-    // Helper to create an isolated temporary image file in /private/tmp
+    // Helper to create an isolated temporary image file
     private func createTempImage(size: UInt64) throws -> (url: URL, dir: URL) {
-        let tmpDir = URL(fileURLWithPath: "/private/tmp", isDirectory: true)
+        let tmpDir = FileManager.default.temporaryDirectory
             .appending(path: "TernDriveStress-" + UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: false)
 

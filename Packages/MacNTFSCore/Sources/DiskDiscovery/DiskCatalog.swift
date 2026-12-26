@@ -26,6 +26,7 @@ public actor DiskCatalog {
     private var firstCompletedObservationRevision: UInt64?
     private var inspectionNotBefore: ContinuousClock.Instant?
 
+    #if os(macOS)
     /// Creates an independent discovery epoch; no daemon registration, mount, write probe, or disk mutation occurs.
     public init(helperEpoch: UUID = UUID()) {
         probe = ReadOnlyProbe()
@@ -35,6 +36,7 @@ public actor DiskCatalog {
         now = { .now }
         waitForInspection = { try await Task.sleep(until: $0, clock: .continuous) }
     }
+    #endif
 
     /// Changes after an event gap. Helper coordinators must reject plans issued under a previous epoch.
     public var helperEpoch: UUID { attachments.helperEpoch }

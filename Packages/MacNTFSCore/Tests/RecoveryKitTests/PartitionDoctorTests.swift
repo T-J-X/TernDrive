@@ -199,7 +199,7 @@ private func makeSamplePrimaryGPT(diskSectors: UInt64 = 204_800) -> (headerData:
 // MARK: - In-Place Repair Synthetic Disk Image Fixture Tests
 
 private func createSyntheticGPTDiskImage(sectorCount: UInt64 = 2048) throws -> (url: URL, entriesCRC: UInt32) {
-    let fileURL = URL(fileURLWithPath: "/private/tmp/test_gpt_fixture_\(UUID().uuidString).img")
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("test_gpt_fixture_\(UUID().uuidString).img")
     let totalBytes = Int(sectorCount * 512)
     var diskData = Data(repeating: 0, count: totalBytes)
 
@@ -351,7 +351,7 @@ private func createSyntheticGPTDiskImage(sectorCount: UInt64 = 2048) throws -> (
         pwrite(fd, buf.baseAddress, 512, 512)
     }
     #expect(written == 512)
-    #expect(Darwin.fsync(fd) == 0)
+    #expect(fsync(fd) == 0)
 
     // 3. Verify analyze detects primary is corrupt, backup is valid, and state is repairable
     let corruptedAnalysis = try PartitionDoctor.analyze(fd: fd, diskSectorCount: 2048)
@@ -390,7 +390,7 @@ private func createSyntheticGPTDiskImage(sectorCount: UInt64 = 2048) throws -> (
         pwrite(fd, buf.baseAddress, 512, backupOffset)
     }
     #expect(written == 512)
-    #expect(Darwin.fsync(fd) == 0)
+    #expect(fsync(fd) == 0)
 
     // 2. Verify analyze detects backup corrupted, primary valid, repairable
     let corruptedAnalysis = try PartitionDoctor.analyze(fd: fd, diskSectorCount: 2048)
@@ -420,7 +420,7 @@ private func createSyntheticGPTDiskImage(sectorCount: UInt64 = 2048) throws -> (
     #expect(fd >= 0)
     let zeroes = Data(repeating: 0, count: 512)
     _ = zeroes.withUnsafeBytes { buf in pwrite(fd, buf.baseAddress, 512, 512) }
-    Darwin.fsync(fd)
+    fsync(fd)
     close(fd)
 
     // Test URL-based repair

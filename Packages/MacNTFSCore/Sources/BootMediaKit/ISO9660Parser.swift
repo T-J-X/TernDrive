@@ -1,4 +1,8 @@
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import Foundation
 
 /// Pure Swift clean-room ISO 9660 (ECMA-119) and El Torito Bootable CD/DVD specification parser.

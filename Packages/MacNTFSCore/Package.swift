@@ -1,6 +1,51 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
+#if os(Linux)
+// Fixture tests only. No device I/O, live discovery, helper or installable products.
+// Keep the macOS production graph and its full qualification suite separate.
+let package = Package(
+    name: "MacNTFSCore",
+    targets: [
+        .target(name: "DiskDomain"),
+        .target(name: "DiskDiscovery", dependencies: ["DiskDomain"], exclude: [
+            "DiskArbitrationEjectBackend.swift", "HelperDiskArbitrationOperations.swift",
+        ]),
+        .target(name: "FilesystemProviders", dependencies: ["DiskDomain"], exclude: [
+            "Native/NativeDeviceLease.swift", "NTFS/NTFSInstallationInspection.swift",
+        ]),
+        .target(name: "DriveHealth", dependencies: ["DiskDomain"], exclude: ["StorageBenchmarkEngine.swift"]),
+        .target(name: "BitLockerAccess", dependencies: ["DiskDomain"]),
+        .target(name: "WindowsSetupKit"),
+        .target(name: "BootMediaKit", exclude: [
+            "BootArchive.swift", "BootFAT32Image.swift", "BootImageValidator.swift",
+            "BootMediaIO.swift", "BootMediaService.swift",
+        ]),
+        .target(name: "RecoveryKit", dependencies: ["DiskDomain"], exclude: [
+            "RecoveryCoordinator.swift", "RecoveryFileSystem.swift", "RecoveryProvider.swift",
+        ]),
+        .target(name: "OperationContracts", dependencies: ["DiskDomain", "DriveHealth", "BitLockerAccess", "BootMediaKit"],
+                exclude: ["PlanFingerprint.swift"]),
+        .testTarget(name: "OperationContractsTests", dependencies: ["OperationContracts", "DiskDomain"]),
+        .testTarget(name: "DiskDomainTests", dependencies: ["DiskDomain"]),
+        .testTarget(name: "DiskDiscoveryTests", dependencies: ["DiskDiscovery", "DiskDomain"], exclude: [
+            "Fixtures", "InspectionProcessTests.swift", "OwnedImageEjectTests.swift",
+        ]),
+        .testTarget(name: "FilesystemProvidersTests", dependencies: ["FilesystemProviders", "DiskDomain"]),
+        .testTarget(name: "DriveHealthTests", dependencies: ["DriveHealth", "DiskDomain"], exclude: [
+            "StorageBenchmarkEngineDeviceSafetyChallengeTests.swift",
+            "StorageBenchmarkEngineEmpiricalChallengeTests.swift", "StorageBenchmarkEngineTests.swift",
+        ]),
+        .testTarget(name: "BitLockerAccessTests", dependencies: ["BitLockerAccess", "DiskDomain"]),
+        .testTarget(name: "WindowsSetupKitTests", dependencies: ["WindowsSetupKit"]),
+        .testTarget(name: "BootMediaKitTests", dependencies: ["BootMediaKit"], exclude: ["BootMediaKitTests.swift"]),
+        .testTarget(name: "RecoveryKitTests", dependencies: ["RecoveryKit", "DiskDomain"], exclude: [
+            "RecoveryAdmissionTests.swift", "RecoveryOwnedImageTests.swift",
+        ]),
+    ],
+    swiftLanguageModes: [.v6]
+)
+#else
 let package = Package(
     name: "MacNTFSCore",
     platforms: [.macOS("27.0")],
@@ -55,3 +100,4 @@ let package = Package(
     ],
     swiftLanguageModes: [.v6]
 )
+#endif

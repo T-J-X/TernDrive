@@ -36,11 +36,13 @@ public actor DiskMountService {
     private let allowsDispatch: Bool
     private var active = false
 
+    #if os(macOS)
     public init(catalog: DiskCatalog) {
         self.catalog = catalog
         backend = DiskArbitrationEjectBackend()
         allowsDispatch = false
     }
+    #endif
 
     init(catalog: DiskCatalog, backend: any DiskMountBackend) {
         self.catalog = catalog

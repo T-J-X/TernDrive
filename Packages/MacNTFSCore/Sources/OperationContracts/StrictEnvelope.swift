@@ -1,5 +1,7 @@
 import Foundation
+#if os(macOS)
 import CryptoKit
+#endif
 
 /// Fixed bounds shared by both ends of the authenticated transport.
 public enum TransportLimits {
@@ -41,9 +43,11 @@ public enum StrictEnvelope {
         return result
     }
 
+    #if os(macOS)
     public static func digest<T: Encodable>(_ value: T) throws -> String {
         SHA256.hash(data: try encode(value)).map { String(format: "%02x", $0) }.joined()
     }
+    #endif
 
     public static func validate(_ data: Data) throws {
         guard data.count <= TransportLimits.messageBytes else { throw EnvelopeError.oversized }

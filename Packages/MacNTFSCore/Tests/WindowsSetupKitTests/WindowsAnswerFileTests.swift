@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationXML)
+import FoundationXML
+#endif
 import Testing
 import WindowsSetupKit
 
@@ -18,9 +21,13 @@ func windowsAnswerFileDefaultKeepsPCDestinationAndAccountsManual(_ architecture:
     #expect(xml.rootElement()?.uri == "urn:schemas-microsoft-com:unattend")
     let components = try nodes(xml, "component").compactMap { $0 as? XMLElement }
     #expect(components.count == 5)
-    #expect(components.allSatisfy { $0.attribute(forName: "processorArchitecture")?.stringValue == architecture.rawValue })
+    // FoundationXML on Linux misses unqualified attributes under a default namespace via attribute(forName:).
+    let architectures = try xml.nodes(forXPath: "//*[local-name()='component']/@processorArchitecture").compactMap(\.stringValue)
+    #expect(architectures == Array(repeating: architecture.rawValue, count: components.count))
     #expect(components.allSatisfy { $0.uri == "urn:schemas-microsoft-com:unattend" })
-    #expect(try nodes(xml, "settings").compactMap { ($0 as? XMLElement)?.attribute(forName: "pass")?.stringValue } == ["windowsPE", "specialize", "oobeSystem"])
+    let passes = try xml.nodes(forXPath: "//*[local-name()='settings']/@pass").compactMap(\.stringValue)
+    #expect(try nodes(xml, "settings").count == 3)
+    #expect(passes == ["windowsPE", "specialize", "oobeSystem"])
     for omitted in ["DiskConfiguration", "InstallTo", "InstallToAvailablePartition", "WillWipeDisk", "UserAccounts",
                     "Password", "AutoLogon", "RunSynchronous", "FirstLogonCommands", "ProtectYourPC", "HideEULAPage"] {
         #expect(try nodes(xml, omitted).isEmpty)

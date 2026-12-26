@@ -1,4 +1,8 @@
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import Foundation
 import RecoveryKit
 import Synchronization
@@ -140,7 +144,7 @@ import Testing
 }
 
 @Test func testChunkBoundaryOverlapCarving() async throws {
-    let tmpDir = URL(fileURLWithPath: "/private/tmp", isDirectory: true).appending(path: "TernDriveCarveOverlap-" + UUID().uuidString, directoryHint: .isDirectory)
+    let tmpDir = FileManager.default.temporaryDirectory.appending(path: "TernDriveCarveOverlap-" + UUID().uuidString, directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: tmpDir) }
 
@@ -208,7 +212,7 @@ import Testing
 }
 
 @Test func testDeduplicationAndCandidateEmission() async throws {
-    let tmpDir = URL(fileURLWithPath: "/private/tmp", isDirectory: true).appending(path: "TernDriveCarveDedup-" + UUID().uuidString, directoryHint: .isDirectory)
+    let tmpDir = FileManager.default.temporaryDirectory.appending(path: "TernDriveCarveDedup-" + UUID().uuidString, directoryHint: .isDirectory)
     try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: tmpDir) }
 
