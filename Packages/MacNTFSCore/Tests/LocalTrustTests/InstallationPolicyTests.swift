@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import OperationContracts
+@testable import HelperClient
 @testable import LocalTrust
 
 @Suite("Protected installer trust and startup receipts")
@@ -36,6 +38,67 @@ struct InstallationPolicyTests {
         #expect(try !HelperStartupRecord.hasNoReceipt(record, expectedSHA256: installed, installedSHA256: installed))
         #expect(throws: InstallationTrustError.protectedInstallationRequired) {
             try record.requireMatch(installedSHA256: installed, epoch: UUID())
+        }
+    }
+
+    @Test("Setup scopes cannot issue operational requests or inspect a different fixture")
+    func restrictedRequests() {
+        let jobID = UUID()
+        let setup = HelperSessionScope.maintenance
+        let fixture = HelperSessionScope.frozenFixture(expectedSHA256: installed)
+        let hello = HelperRequestBody.handshake(versions: [HelperProtocolIdentity.version])
+        let review = HelperRequestBody.ownedImageQualificationStatus(jobID: jobID)
+        #expect(setup.permits(hello, frozenJobID: jobID))
+        #expect(fixture.permits(hello, frozenJobID: jobID))
+        #expect(setup.permits(.beginMaintenance, frozenJobID: jobID))
+        #expect(!fixture.permits(.beginMaintenance, frozenJobID: jobID))
+        #expect(fixture.permits(review, frozenJobID: jobID))
+        #expect(!setup.permits(review, frozenJobID: jobID))
+        #expect(!fixture.permits(review, frozenJobID: UUID()))
+        for body in [HelperRequestBody.catalog, .bootFlashAvailability, .cancel(operationID: UUID()),
+                     .commitBootFlash(planID: UUID(), digest: installed, authorization: Data())] {
+            #expect(!setup.permits(body, frozenJobID: jobID))
+            #expect(!fixture.permits(body, frozenJobID: jobID))
+            #expect(HelperSessionScope.normal.permits(body, frozenJobID: jobID))
+        }
+    }
+
+    @Test("An ordinary session requires both the active epoch and the installed digest")
+    func activeSession() throws {
+        let record = HelperStartupRecord(schema: 1, helperSHA256: installed, epoch: epoch)
+        try HelperStartupRecord.requireHandshake(record, installedSHA256: installed, epoch: epoch, scope: .normal)
+        #expect(throws: InstallationTrustError.protectedInstallationRequired) {
+            try HelperStartupRecord.requireHandshake(nil, installedSHA256: installed, epoch: epoch, scope: .normal)
+        }
+        for scope in [HelperSessionScope.normal, .maintenance] {
+            #expect(throws: InstallationTrustError.protectedInstallationRequired) {
+                try HelperStartupRecord.requireHandshake(record, installedSHA256: other, epoch: epoch, scope: scope)
+            }
+            #expect(throws: InstallationTrustError.protectedInstallationRequired) {
+                try HelperStartupRecord.requireHandshake(record, installedSHA256: installed, epoch: UUID(), scope: scope)
+            }
+        }
+    }
+
+    @Test("Maintenance-only retry can reach a daemon that already retired its own receipt")
+    func retiredSession() throws {
+        try HelperStartupRecord.requireHandshake(nil, installedSHA256: installed, epoch: epoch, scope: .maintenance)
+        let bad = HelperStartupRecord(schema: 2, helperSHA256: installed, epoch: epoch)
+        #expect(throws: InstallationTrustError.protectedInstallationRequired) {
+            try HelperStartupRecord.requireHandshake(bad, installedSHA256: installed, epoch: epoch, scope: .maintenance)
+        }
+    }
+
+    @Test("The pre-receipt fixture requires the pinned helper and no conflicting evidence")
+    func fixtureSession() throws {
+        let scope = HelperSessionScope.frozenFixture(expectedSHA256: installed)
+        try HelperStartupRecord.requireHandshake(nil, installedSHA256: installed, epoch: epoch, scope: scope)
+        #expect(throws: InstallationTrustError.protectedInstallationRequired) {
+            try HelperStartupRecord.requireHandshake(nil, installedSHA256: other, epoch: epoch, scope: scope)
+        }
+        let record = HelperStartupRecord(schema: 1, helperSHA256: installed, epoch: epoch)
+        #expect(throws: InstallationTrustError.protectedInstallationRequired) {
+            try HelperStartupRecord.requireHandshake(record, installedSHA256: installed, epoch: epoch, scope: scope)
         }
     }
 

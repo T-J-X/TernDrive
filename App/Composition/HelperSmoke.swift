@@ -29,7 +29,10 @@ enum HelperSmoke {
         let requested = flags.intersection(arguments)
         guard !requested.isEmpty else { return false }
         var report = Report(mode: requested.sorted().joined(separator: ","))
-        let client = AuthenticatedHelperClient()
+        let client: AuthenticatedHelperClient
+        if unregistration { client = .forMaintenance() }
+        else if recoverOwnedFixture { client = .forKnownFailedFixture() }
+        else { client = AuthenticatedHelperClient() }
         defer { client.disconnect() }
         do {
             guard requested.count == 1 else { throw HelperFailure.malformedRequest }

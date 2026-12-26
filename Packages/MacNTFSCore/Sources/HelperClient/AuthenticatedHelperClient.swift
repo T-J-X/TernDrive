@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import LocalTrust
 import OperationContracts
 import BitLockerAccess
 import DiskDomain
@@ -18,12 +19,31 @@ import BootMediaKit
     private var pending: [UUID: PendingReply] = [:]
     private var timeouts: [UUID: Task<Void, Never>] = [:]
     public private(set) var sessionID: UUID?
-    public init() {}
+    private let scope: HelperSessionScope
+    public init() { scope = .normal }
+    private init(scope: HelperSessionScope) { self.scope = scope }
+
+    public static func forMaintenance() -> AuthenticatedHelperClient {
+        AuthenticatedHelperClient(scope: .maintenance)
+    }
+
+    public static func forKnownFailedFixture() -> AuthenticatedHelperClient {
+        AuthenticatedHelperClient(scope: .frozenFixture(expectedSHA256: OwnedFixtureMaintenanceRecovery.expectedHelperSHA256))
+    }
 
     public func connect() async throws -> HelperHandshake {
         disconnect()
         guard let requirement = Bundle.main.object(forInfoDictionaryKey: "MacNTFSHelperRequirement") as? String,
               PeerSigningPolicy.isSpecific(requirement, peer: .helper) else { throw HelperFailure.signingNotConfigured }
+        switch scope {
+        case .normal, .maintenance:
+            guard PersonalInstallation.isAdmittedApplicationPath(Bundle.main.bundleURL.path) else {
+                throw InstallationTrustError.protectedInstallationRequired
+            }
+        case .frozenFixture:
+            // A separately signed diagnostic may inspect only the one historical fixture.
+            break
+        }
         var parsed: SecRequirement?
         guard SecRequirementCreateWithString(requirement as CFString, [], &parsed) == errSecSuccess else {
             throw HelperFailure.signingNotConfigured
@@ -42,6 +62,10 @@ import BootMediaKit
                   self.connection === connection, connection.effectiveUserIdentifier == 0 else {
                 throw HelperFailure.authenticationUnavailable
             }
+            try await HelperStartupReceipt.shared.requireHandshake(epoch: handshake.helperEpoch, scope: scope)
+            try Task.checkCancellation()
+            guard self.connection === connection, connectionGeneration == generation,
+                  connection.effectiveUserIdentifier == 0 else { throw HelperFailure.authenticationUnavailable }
             sessionID = handshake.sessionID
             return handshake
         } catch {
@@ -116,6 +140,9 @@ import BootMediaKit
 
     private func send(_ request: HelperRequest, credentialFrame: Data? = nil, source: FileHandle? = nil) async throws -> HelperResponse {
         try Task.checkCancellation()
+        guard scope.permits(request.body, frozenJobID: OwnedFixtureMaintenanceRecovery.jobID) else {
+            throw HelperFailure.unauthorizedSession
+        }
         guard let connection else { throw HelperFailure.serviceUnavailable }
         guard pending.count < TransportLimits.outstandingRequests, pending[request.requestID] == nil else {
             throw HelperFailure.limitExceeded

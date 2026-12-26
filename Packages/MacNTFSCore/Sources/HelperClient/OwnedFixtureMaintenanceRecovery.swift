@@ -9,6 +9,7 @@ import OperationContracts
 /// This is not a general bypass of the daemon's quiescence protocol.
 actor OwnedFixtureMaintenanceRecovery {
     static let shared = OwnedFixtureMaintenanceRecovery()
+    static let expectedHelperSHA256 = "77d7ff06a7e9b69fcab6bcd76319475353af4e3532bec0e46264c5bb6b055ba6"
     static let jobID = UUID(uuidString: "3DA9C0F5-8837-4252-8202-C41D65F6951A")!
     private nonisolated let queue = DispatchSerialQueue(label: "personal.macntfs.fixture-recovery", qos: .utility)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
@@ -62,7 +63,7 @@ actor OwnedFixtureMaintenanceRecovery {
             }
         }
         guard hash.finalize().map({ String(format: "%02x", $0) }).joined()
-                == "77d7ff06a7e9b69fcab6bcd76319475353af4e3532bec0e46264c5bb6b055ba6" else {
+                == Self.expectedHelperSHA256 else {
             throw HelperFailure.serviceUnavailable
         }
     }

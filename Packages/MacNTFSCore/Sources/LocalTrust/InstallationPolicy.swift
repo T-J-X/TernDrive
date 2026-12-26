@@ -30,6 +30,13 @@ public enum PersonalInstallation: Sendable {
     }
 }
 
+/// The two setup clients can send only their dedicated, non-operational requests.
+package enum HelperSessionScope: Sendable {
+    case normal
+    case maintenance
+    case frozenFixture(expectedSHA256: String)
+}
+
 /// The existing root-owned JSON format. A different build's receipt cannot establish
 /// that the installed helper never ran, even when its signature is valid.
 struct HelperStartupRecord: Codable, Sendable {
@@ -56,6 +63,25 @@ struct HelperStartupRecord: Codable, Sendable {
         try requireValidFormat()
         guard helperSHA256 == installedSHA256, expectedEpoch == epoch else {
             throw InstallationTrustError.protectedInstallationRequired
+        }
+    }
+
+    /// A client must correlate the authenticated daemon's epoch with the installed helper.
+    /// A cancelled unregister may be retried after the daemon removed its own receipt.
+    /// The frozen fixture predates receipts and is pinned independently to its exact bytes.
+    static func requireHandshake(_ current: Self?, installedSHA256: String, epoch: UUID,
+                                 scope: HelperSessionScope) throws {
+        guard isDigest(installedSHA256) else { throw InstallationTrustError.protectedInstallationRequired }
+        switch scope {
+        case .normal:
+            guard let current else { throw InstallationTrustError.protectedInstallationRequired }
+            try current.requireMatch(installedSHA256: installedSHA256, epoch: epoch)
+        case .maintenance:
+            try current?.requireMatch(installedSHA256: installedSHA256, epoch: epoch)
+        case .frozenFixture(let expectedSHA256):
+            guard current == nil, installedSHA256 == expectedSHA256 else {
+                throw InstallationTrustError.protectedInstallationRequired
+            }
         }
     }
 

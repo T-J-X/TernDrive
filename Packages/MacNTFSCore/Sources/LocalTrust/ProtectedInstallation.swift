@@ -180,6 +180,15 @@ public actor HelperStartupReceipt {
         completedQuiescence = receipt
     }
 
+    package func requireHandshake(epoch: UUID, scope: HelperSessionScope) throws {
+        let digest = try installedHelperDigest()
+        let base = try openProtectedPath(.support)
+        defer { close(base) }
+        try HelperStartupRecord.requireHandshake(
+            read(base: base), installedSHA256: digest, epoch: epoch, scope: scope
+        )
+    }
+
     /// Requires a verified signed helper that declares this startup-receipt contract.
     /// Legacy binaries cannot be inferred never-started merely because they lack a receipt.
     public func currentBuildNeverStarted(helperRequirement: String, expectedHelperSHA256: String) throws -> Bool {
