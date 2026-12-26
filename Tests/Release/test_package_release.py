@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import plistlib
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -41,6 +42,8 @@ class PackageTests(unittest.TestCase):
         for name in ("getuid", "geteuid"):
             context.enter_context(mock.patch.object(os, name, return_value=501))
         context.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        self.check_alias = release.require_alias_target
+        self.alias = context.enter_context(mock.patch.object(release, "require_alias_target"))
         self.command = context.enter_context(mock.patch.object(subprocess, "run", side_effect=self.simulate))
         self.derived = self.root / "Xcode output"
         self.app = self.derived / "Build/Products/Release/TernDrive.app"
@@ -201,6 +204,45 @@ class PackageTests(unittest.TestCase):
             self.launch()
         self.command.assert_not_called()
 
+    def test_alias_guard_checks_the_protected_path_without_following_links(self):
+        expected = [Path("/Library"), Path("/Library/Application Support"),
+                    Path("/Library/Application Support/TernDrive"), Path(installer.DESTINATION)]
+        valid = mock.Mock(st_mode=stat.S_IFDIR | 0o755, st_uid=0)
+        with mock.patch.object(Path, "lstat", autospec=True, return_value=valid) as lookup:
+            self.check_alias()
+            self.assertEqual([call.args[0] for call in lookup.call_args_list], expected)
+        for bad in (FileNotFoundError(), PermissionError(), mock.Mock(st_mode=stat.S_IFLNK | 0o755, st_uid=0),
+                    mock.Mock(st_mode=stat.S_IFDIR | 0o775, st_uid=0), mock.Mock(st_mode=stat.S_IFDIR | 0o755, st_uid=501)):
+            for index in range(len(expected)):
+                with mock.patch.object(Path, "lstat", side_effect=[valid] * index + [bad]):
+                    with self.assertRaisesRegex(installer.PackagingError, "existing protected app"):
+                        self.check_alias()
+        self.command.assert_not_called()
+
+    def test_missing_alias_target_blocks_before_build_and_evidence_but_never_probes_on_dry_run(self):
+        self.alias.side_effect = installer.PackagingError("missing alias target")
+        self.launch("--dry-run")
+        self.launch("--ad-hoc", "--dry-run")
+        self.alias.assert_not_called()
+        for command in (self.launch, self.full_release, self.package):
+            with self.assertRaisesRegex(installer.PackagingError, "missing alias target"):
+                command()
+        self.command.assert_not_called()
+        self.assertFalse(self.evidence.exists())
+        self.assertFalse(self.candidate.exists())
+
+    def test_empty_package_attempt_can_retry_from_its_retained_release_evidence(self):
+        self.fail_at = "LocalSetup/prepare_protected_install.py"
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.full_release()
+        self.assertTrue(self.evidence.is_file())
+        self.assertFalse(self.candidate.exists())
+        self.fail_at = None
+        self.command.reset_mock()
+        self.launch("--skip-build")
+        self.assertTrue((self.candidate / "package-build-42.json").is_file())
+        self.assertEqual(self.command.call_args_list[0].args[0][2], self.root / "LocalSetup/prepare_protected_install.py")
+
     def test_complete_release_calls_protected_flow_and_binds_both_checksums(self):
         self.full_release()
         pkg = self.output / (self.stem + ".pkg")
@@ -227,6 +269,67 @@ class PackageTests(unittest.TestCase):
         with self.assertRaises(installer.PackagingError):
             release.main(args)
         self.assertEqual(package.read_bytes(), b"unreviewed package")
+
+    def complete_image(self, digest):
+        release.main(["release", "--derived-data", str(self.derived), "--reviewed-pkg-sha256", digest])
+
+    def test_reviewed_setup_can_create_a_disk_image_without_rebuilding_or_replacing_the_pkg(self):
+        self.make_candidate()
+        self.launch("--skip-build")
+        package = self.output / (self.stem + ".pkg")
+        before = package.stat()
+        digest = installer.sha256(package)
+        self.command.reset_mock()
+        self.complete_image(digest)
+        self.assertEqual([call.args[0][0] for call in self.command.call_args_list],
+                         ["/usr/bin/codesign"] * 3 + ["/usr/bin/ditto"] * 2 + ["/usr/bin/hdiutil"] * 2)
+        self.assertTrue(os.path.samestat(before, package.stat()))
+        image = self.output / (self.stem + ".dmg")
+        self.assertEqual((self.output / (self.stem + ".sha256")).read_text(),
+                         "".join(f"{installer.sha256(p)}  {p.name}\n" for p in (image, package)))
+        self.command.reset_mock()
+        with self.assertRaisesRegex(installer.PackagingError, "Preserve"):
+            self.complete_image(digest)
+        self.command.assert_not_called()
+
+    def test_failed_image_can_resume_from_the_exact_signed_package(self):
+        self.fail_at = "hdiutil verify"
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.full_release()
+        retained = self.candidate / (self.stem + "-build-42.pkg")
+        expected = installer.sha256(retained)
+        self.fail_at = None
+        self.command.reset_mock()
+        self.complete_image(expected)
+        self.assertEqual(installer.sha256(self.output / (self.stem + ".pkg")), expected)
+        self.assertTrue((self.output / (self.stem + ".dmg")).is_file())
+        self.assertTrue((self.output / (self.stem + ".sha256")).is_file())
+        self.assertTrue(all(call.args[0][0] != sys.executable for call in self.command.call_args_list))
+
+    def test_reviewed_package_retry_preserves_unexpected_files_and_rejects_changed_evidence(self):
+        self.make_candidate()
+        self.package()
+        package = self.output / (self.stem + ".pkg")
+        digest = installer.sha256(package)
+        self.command.reset_mock()
+        for value in ("0" * 64, "bad"):
+            with self.assertRaises(installer.PackagingError):
+                self.complete_image(value)
+        for path in [package, self.candidate / (self.stem + "-build-42.pkg"), self.app / installer.HELPER_EXECUTABLE,
+                     self.candidate / "installer" / installer.APP_NAME / "Contents/Resources/TernDrive.pkg"]:
+            original = path.read_bytes()
+            path.write_bytes(b"edited")
+            with self.assertRaises(installer.PackagingError):
+                self.complete_image(digest)
+            self.assertEqual(path.read_bytes(), b"edited")
+            path.write_bytes(original)
+        package.unlink()
+        package.symlink_to(self.candidate / (self.stem + "-build-42.pkg"))
+        with self.assertRaises(installer.PackagingError):
+            self.complete_image(digest)
+        self.assertTrue(package.is_symlink())
+        self.assertFalse((self.output / (self.stem + ".dmg")).exists())
+        self.command.assert_not_called()
 
     def test_standalone_reuses_signed_release_and_never_replaces_existing_output(self):
         self.make_candidate()

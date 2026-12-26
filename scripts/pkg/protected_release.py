@@ -7,6 +7,7 @@ import os
 import plistlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -39,6 +40,19 @@ def fresh(path):
     installer.require(not path.is_symlink() and not path.exists(), f"Preserve the existing candidate: {path}")
 
 
+def require_alias_target():
+    """Alias creation uses the existing protected app, never a guessed or staged target."""
+    target = Path(installer.DESTINATION)
+    message = (f"Personal package preparation requires an existing protected app at {target} for its Finder alias. "
+               "A first protected installation needs separate review. Ad-hoc setup supports discovery only.")
+    for directory in (*reversed(tuple(target.parents)[:-1]), target):
+        try:
+            item = directory.lstat()
+        except OSError as error:
+            raise installer.PackagingError(message) from error
+        installer.require(stat.S_ISDIR(item.st_mode) and item.st_uid == 0 and not item.st_mode & 0o022, message)
+
+
 def check_release(app, evidence, version, build):
     installer.require(not app.is_symlink() and app.resolve().parts[-4:] ==
                       ("Build", "Products", "Release", "TernDrive.app"),
@@ -59,9 +73,19 @@ def check_release(app, evidence, version, build):
 def prepare(app, candidate, version, build):
     # This generator supplies the protected Finder alias, preinstall refusals and reviewed providers.
     candidate.mkdir(mode=0o700)
-    run(sys.executable, "-IB", ROOT / "LocalSetup/prepare_protected_install.py",
-        "--app", app, "--output-dir", candidate, "--with-ntfs", "--ntfs-revision", "local8",
-        "--with-existing-mounts", "--with-boot-media")
+    created = candidate.lstat()
+    try:
+        run(sys.executable, "-IB", ROOT / "LocalSetup/prepare_protected_install.py",
+            "--app", app, "--output-dir", candidate, "--with-ntfs", "--ntfs-revision", "local8",
+            "--with-existing-mounts", "--with-boot-media")
+    except BaseException:
+        # Only discard our empty directory. Never remove partial evidence or a replacement.
+        try:
+            if os.path.samestat(created, candidate.lstat()):
+                candidate.rmdir()
+        except OSError:
+            pass
+        raise
     package = candidate / f"TernDrive-{version}-build-{build}.pkg"
     receipt = candidate / f"package-build-{build}.json"
     digest = installer.sha256(package)
@@ -85,20 +109,26 @@ def prepare(app, candidate, version, build):
 
 
 def assemble(app, release_dir, version, build, evidence, include_image):
-    stem = f"TernDrive-{version}"
     candidate = release_dir / f"build-{build}"
     original_files = check_release(app, evidence, version, build)
     release_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     installer.require(not release_dir.is_symlink(), "Release directory must not be a symbolic link.")
     package, wrapper, digest, wrapper_files = prepare(app, candidate, version, build)
 
+    stage_artifacts(app, release_dir, version, package, wrapper, digest, original_files, wrapper_files,
+                    include_image=include_image, reuse_package=False)
+
+
+def stage_artifacts(app, release_dir, version, package, wrapper, digest, original_files, wrapper_files, *,
+                    include_image, reuse_package):
+    stem = f"TernDrive-{version}"
     # Keep the versioned original and receipt intact, even on a later image-generation error.
     with tempfile.TemporaryDirectory(prefix="release-", dir=release_dir) as staging:
         stage = Path(staging)
         pkg = stage / (stem + ".pkg")
         shutil.copyfile(package, pkg)
         installer.validate_package(pkg, digest)
-        artifacts = [pkg]
+        artifacts = [] if reuse_package else [pkg]
         if include_image:
             folder = stage / "image"
             folder.mkdir()
@@ -120,10 +150,14 @@ def assemble(app, release_dir, version, build, evidence, include_image):
                           and installer.tree_inventory(wrapper) == wrapper_files,
                           "Release app or signed installer changed during packaging.")
         installer.validate_package(pkg, digest)
+        installer.validate_package(package, digest)
+        if reuse_package:
+            installer.validate_package(release_dir / pkg.name, digest)
         # Same-directory exclusive links never replace an earlier release. Publish checksums last.
         for artifact in artifacts:
             os.link(artifact, release_dir / artifact.name)
     print(f"Prepared personal candidate in {release_dir}. For protected setup use {wrapper}.")
+    print(f"Candidate PKG SHA-256: {digest}")
 
 
 def verified_setup(app, evidence, release_dir, version, build):
@@ -157,7 +191,26 @@ def verified_setup(app, evidence, release_dir, version, build):
     installer.validate_package(wrapper / "Contents/Resources/TernDrive.pkg", binding.packageSHA256)
     installer.verify_candidate_signatures(app)
     installer.verify_signature(wrapper, installer.BUNDLE_ID, deep=True)
-    return wrapper
+    return wrapper, files, proof["installerFiles"]
+
+
+def complete_image(app, evidence, release_dir, version, build, expected):
+    """Finish a retained package only when explicitly selected by its independent digest."""
+    stem = f"TernDrive-{version}"
+    for suffix in (".dmg", ".sha256"):
+        fresh(release_dir / (stem + suffix))
+    candidate = release_dir / f"build-{build}"
+    installer.require(not candidate.is_symlink() and candidate.is_dir(), "Expected a retained package directory.")
+    package = candidate / f"{stem}-build-{build}.pkg"
+    installer.validate_package(package, expected)
+    existing = release_dir / (stem + ".pkg")
+    reuse_package = existing.exists() or existing.is_symlink()
+    if reuse_package:
+        installer.validate_package(existing, expected)
+    wrapper, files, wrapper_files = verified_setup(app, evidence, release_dir, version, build)
+    installer.validate_package(wrapper / "Contents/Resources/TernDrive.pkg", expected)
+    stage_artifacts(app, release_dir, version, package, wrapper, expected, files, wrapper_files,
+                    include_image=True, reuse_package=reuse_package)
 
 
 def setup(options, default_output):
@@ -176,6 +229,7 @@ def setup(options, default_output):
         if options.ad_hoc:
             print(f"[Dry-Run] Would build an ad-hoc discovery-only app at {app}. No protected setup.")
         else:
+            print("[Dry-Run] Creating a personal package requires an existing protected app for the Finder alias.")
             print(f"[Dry-Run] Would use the existing Release app at {app}" if options.skip_build else
                   f"[Dry-Run] Would build a personally signed Release app at {app} or verify a retained candidate.")
             print(f"[Dry-Run] Would verify the app and its embedded helper at {app / installer.HELPER_EXECUTABLE}.")
@@ -200,6 +254,7 @@ def setup(options, default_output):
     installer.require(not candidate.is_symlink() and not release_dir.is_symlink(),
                       "A candidate directory must not be a symbolic link.")
     if not candidate.exists():
+        require_alias_target()
         for suffix in (".pkg", ".dmg", ".sha256"):
             fresh(release_dir / f"TernDrive-{version}{suffix}")
         if not options.skip_build:
@@ -209,7 +264,7 @@ def setup(options, default_output):
             run(sys.executable, "-IB", ROOT / "LocalSetup/build.py", "--configuration", "Release",
                 "--derived-data-path", derived, "--evidence-path", evidence)
         assemble(app, release_dir, version, build, evidence, include_image=False)
-    wrapper = verified_setup(app, evidence, release_dir, version, build)
+    wrapper, _, _ = verified_setup(app, evidence, release_dir, version, build)
     run("/usr/bin/open", "-n", wrapper)
     print("Requested the signed installer. Review the candidate and installation result in its window.")
 
@@ -226,7 +281,10 @@ def main(argv=None):
     release = modes.add_parser("release", prog="package-release.sh", allow_abbrev=False)
     release.add_argument("--derived-data", type=Path, default=default_derived)
     release.add_argument("--ad-hoc", action="store_true", help="Refused for protected releases")
-    release.add_argument("--reviewed-dmg-sha256", metavar="SHA256",
+    selection = release.add_mutually_exclusive_group()
+    selection.add_argument("--reviewed-pkg-sha256", metavar="SHA256",
+                           help="Create the missing DMG and checksums from a reviewed package and signed wrapper")
+    selection.add_argument("--reviewed-dmg-sha256", metavar="SHA256",
                          help="Recheck an existing signed candidate against an independently retained image digest")
     owner = modes.add_parser("setup", prog="Install-TernDrive.command", allow_abbrev=False,
                              description="Open the personally signed native installer as the signed-in user.")
@@ -247,6 +305,10 @@ def main(argv=None):
     # Refuse occupied destinations before Xcode or keychain work. Creation remains exclusive.
     installer.require(not release_dir.is_symlink(), "Release directory must not be a symbolic link.")
     evidence = ROOT / f".local/build-identity-build-{build}.json"
+    if include_image and options.reviewed_pkg_sha256 is not None:
+        app = options.derived_data.resolve() / "Build/Products/Release/TernDrive.app"
+        return complete_image(app, evidence, release_dir, version, build,
+                              installer.digest_value(options.reviewed_pkg_sha256))
     if include_image and options.reviewed_dmg_sha256 is not None:
         # A failed signing run leaves its exact build intact. Never silently re-sign a file
         # selected just by its name, or infer approval from a neighbouring editable manifest.
@@ -254,7 +316,7 @@ def main(argv=None):
         image = release_dir / f"TernDrive-{version}.dmg"
         installer.require(installer.sha256(image) == expected, "Image differs from the reviewed digest.")
         app = options.derived_data.resolve() / "Build/Products/Release/TernDrive.app"
-        wrapper = verified_setup(app, evidence, release_dir, version, build)
+        wrapper, _, _ = verified_setup(app, evidence, release_dir, version, build)
         installer.validate_package(release_dir / f"TernDrive-{version}.pkg",
                                    installer.sha256(wrapper / "Contents/Resources/TernDrive.pkg"))
         run("/usr/bin/hdiutil", "verify", image)
@@ -263,6 +325,7 @@ def main(argv=None):
     fresh(release_dir / f"build-{build}")
     for suffix in (".pkg", ".dmg", ".sha256"):
         fresh(release_dir / f"TernDrive-{version}{suffix}")
+    require_alias_target()
     if include_image:
         fresh(evidence)
         installer.require((ROOT / ".local/helper-signing/LocalSigning.xcconfig").is_file(),
