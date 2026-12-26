@@ -190,7 +190,7 @@ private struct RecoveryWorker: Sendable {
         var scanError: (any Error)?
         var candidateWriter: CandidateWriter?
         do {
-            let writer = try CandidateWriter(outputFD: output)
+            let writer = try CandidateWriter(outputFD: output, byteBudget: imageBytes)
             candidateWriter = writer
             try await scan.run(
                 descriptor: source, imageBytes: imageBytes,
@@ -217,6 +217,9 @@ private struct RecoveryWorker: Sendable {
         if !current { issue = "The destination disconnected or changed. Existing output was preserved; no cleanup ran on a replacement mount." }
         else if !sourceUnchanged { issue = "The source image changed while it was being scanned. These candidates are a partial result." }
         else if wasCancelled { issue = "Recovery was cancelled. Completed candidates and any partial current file were preserved." }
+        else if scanError as? RecoveryFailure == .outputLimit {
+            issue = "Recovery stopped at the output limit. Candidate bytes cannot exceed the image size. Existing files were preserved."
+        }
         else if let err = scanError { issue = "Recovery encountered an error: \(err.localizedDescription). Existing candidates were preserved." }
         else if !complete { issue = "The candidate files could not be matched to the scan. Existing output was preserved." }
         else { issue = nil }

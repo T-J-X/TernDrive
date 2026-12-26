@@ -75,6 +75,7 @@ extension RecoveryFS {
 /// Verify every successfully written candidate before accepting a complete scan.
 final class CandidateWriter: Sendable {
     private let outputFD: Int32
+    private let byteBudget: UInt64
     static let filesPerDirectory = 1000
 
     private struct State: Sendable {
@@ -87,7 +88,8 @@ final class CandidateWriter: Sendable {
     }
     private let state = Mutex(State())
 
-    init(outputFD: Int32) throws {
+    init(outputFD: Int32, byteBudget: UInt64) throws {
+        self.byteBudget = byteBudget
         self.outputFD = outputFD
         let root = try RecoveryFS.info(outputFD)
         guard root.st_mode & S_IFMT == S_IFDIR, root.st_uid == getuid(), root.st_mode & 0o077 == 0
@@ -125,7 +127,10 @@ final class CandidateWriter: Sendable {
         let hexOffset = String(format: "%08llx", candidate.offsetInSource)
         let fileName = "rec_\(hexOffset).\(candidate.kind.rawValue)"
         try state.withLock { s in
-            guard s.files.count < RecoveryLimits.maximumCandidateFiles else { throw RecoveryFailure.outputLimit }
+            // Independently carved extents can overlap. Keep the total checked
+            // under the same lock as publication and before creating a file.
+            guard s.files.count < RecoveryLimits.maximumCandidateFiles, s.bytes <= byteBudget,
+                  candidate.byteCount <= byteBudget - s.bytes else { throw RecoveryFailure.outputLimit }
             if s.filesInCurrentDir == Self.filesPerDirectory { try openNextDirectory(&s) }
             let name = "recovered.\(s.directoryIndex)"
             guard RecoveryFS.privateDirectoryMatches(s.currentDirFD, named: name, at: outputFD)

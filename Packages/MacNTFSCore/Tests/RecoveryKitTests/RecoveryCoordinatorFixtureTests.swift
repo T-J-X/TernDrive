@@ -51,7 +51,7 @@ struct RecoveryCoordinatorFixtureTests {
                     filesystemID: isSource ? sourceID : (value == .changed ? "2:2" : "2:1"),
                     mountPath: output.path, type: value == .wrongType ? "msdos" : "apfs",
                     local: value != .remote, readOnly: value == .readOnly,
-                    availableBlocks: value == .overflow ? UInt64.max : (value == .tooSmall ? 7 : 1_024),
+                    availableBlocks: value == .overflow ? UInt64.max : (value == .tooSmall ? 7 : 16_384),
                     blockSize: value == .noBlockSize ? 0 : 512
                 )
             }
@@ -96,6 +96,40 @@ struct RecoveryCoordinatorFixtureTests {
         await #expect(throws: RecoveryFailure.destinationChanged) { try await coordinator.run(request) }
         fixture.mode.withLock { $0 = .changed }
         await #expect(throws: RecoveryFailure.destinationChanged) { try await coordinator.validatedDirectory(for: receipt) }
+    }
+
+    @Test func overlappingCandidatesCannotExceedTheAdmittedImageSize() async throws {
+        let fixture = try Fixture()
+        defer { try? fixture.clean() }
+        let coordinator = fixture.coordinator()
+        let mebibyte = 1_024 * 1_024
+        var image = Data(repeating: 0, count: 8 * mebibyte)
+        // Two independently valid extents cross a worker boundary. Together
+        // their declared lengths would require 12 MiB in an 8 MiB budget.
+        for (offset, pagesHigh) in [(0, UInt8(8)), (4 * mebibyte - 65_536, UInt8(4))] {
+            image.replaceSubrange(offset..<(offset + 16), with: "SQLite format 3\0".utf8)
+            image[offset + 16] = 0x10
+            image[offset + 30] = pagesHigh
+        }
+        try image.write(to: fixture.source)
+        let selected = try RecoveryImageSelection.capture(fixture.source)
+        let folder = try await coordinator.captureOutputFolder(fixture.output)
+        let request = RecoveryRequest(selectedSource: selected, output: folder, allowedKinds: [.sqlite])
+        let receipt = try await coordinator.run(request)
+        #expect(!receipt.scanCompleted && !receipt.cancelled && receipt.sourceObservationUnchanged)
+        #expect(receipt.candidateFiles == 1)
+        #expect(receipt.candidateBytes == UInt64(4 * mebibyte) || receipt.candidateBytes == UInt64(8 * mebibyte))
+        #expect(receipt.issue?.contains("output limit") == true)
+        let directory = receipt.directory.appending(path: "recovered.1")
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        #expect(files.count == 1)
+        let file = try #require(files.first)
+        #expect(try Data(contentsOf: file).count == receipt.candidateBytes)
+        let record = try Data(contentsOf: receipt.directory.appending(path: NativeRecoveryScan.receiptName))
+        let fields = try #require(JSONSerialization.jsonObject(with: record) as? [String: Any])
+        #expect(fields["scanCompleted"] as? Bool == false)
+        #expect(fields["candidateFiles"] as? Int == 1)
+        #expect(try Data(contentsOf: fixture.source) == image)
     }
 
     @Test func admissionRejectsUnknownStorageAndOverflowBeforeCreatingOutput() async throws {

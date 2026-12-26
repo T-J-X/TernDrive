@@ -64,7 +64,7 @@ struct NativeRecoveryTests {
         defer { close(source) }
         let output = try RecoveryFS.directory(job.destinationDirectory)
         defer { close(output) }
-        let writer = try CandidateWriter(outputFD: output)
+        let writer = try CandidateWriter(outputFD: output, byteBudget: RecoveryLimits.maximumImageBytes)
         let scan = try NativeRecoveryScan(job)
         let progress = Mutex<RecoveryProgress?>(nil)
         try await scan.run(descriptor: source, imageBytes: UInt64(stamp.size), cancellation: { false },
@@ -168,8 +168,8 @@ struct NativeRecoveryTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let output = try RecoveryFS.directory(root)
         defer { close(output) }
-        let writer = try CandidateWriter(outputFD: output)
-        #expect(throws: RecoveryFailure.destinationChanged) { try CandidateWriter(outputFD: output) }
+        let writer = try CandidateWriter(outputFD: output, byteBudget: RecoveryLimits.maximumImageBytes)
+        #expect(throws: RecoveryFailure.destinationChanged) { try CandidateWriter(outputFD: output, byteBudget: RecoveryLimits.maximumImageBytes) }
         let subdirectory = root.appending(path: "recovered.1", directoryHint: .isDirectory)
         let moved = root.appending(path: "moved", directoryHint: .isDirectory)
         try FileManager.default.moveItem(at: subdirectory, to: moved)
@@ -185,7 +185,7 @@ struct NativeRecoveryTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let output = try RecoveryFS.directory(root)
         defer { close(output) }
-        let writer = try CandidateWriter(outputFD: output)
+        let writer = try CandidateWriter(outputFD: output, byteBudget: RecoveryLimits.maximumImageBytes)
         let malformed = ParallelFileCarver.CarvedCandidate(kind: .jpeg, offsetInSource: 0, byteCount: 4, data: Data([0]))
         #expect(throws: RecoveryFailure.outputLimit) { try writer.writeCandidate(malformed) }
         try writer.writeCandidate(candidate())
@@ -205,7 +205,7 @@ struct NativeRecoveryTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let output = try RecoveryFS.directory(root)
         defer { close(output) }
-        let writer = try CandidateWriter(outputFD: output)
+        let writer = try CandidateWriter(outputFD: output, byteBudget: RecoveryLimits.maximumImageBytes)
         try writer.writeCandidate(candidate())
         let extra = root.appending(path: "recovered.1/rec_00000200.jpg")
         try candidate().data.write(to: extra)
@@ -222,7 +222,7 @@ struct NativeRecoveryTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let output = try RecoveryFS.directory(root)
         defer { close(output) }
-        let writer = try CandidateWriter(outputFD: output)
+        let writer = try CandidateWriter(outputFD: output, byteBudget: RecoveryLimits.maximumImageBytes)
         let limit = CandidateWriter.filesPerDirectory
         for i in 0..<limit { try writer.writeCandidate(candidate(UInt64(i))) }
         let second = root.appending(path: "recovered.2", directoryHint: .isDirectory)

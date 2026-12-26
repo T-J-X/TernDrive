@@ -78,7 +78,7 @@ struct RecoveryGalleryTests {
         defer { fixture.cleanUp() }
         let root = try RecoveryFS.directory(fixture.root)
         defer { close(root) }
-        let writer = try CandidateWriter(outputFD: root)
+        let writer = try CandidateWriter(outputFD: root, byteBudget: RecoveryLimits.maximumImageBytes)
         let bytes = Data([0xff, 0xd8, 0xff, 0xd9])
         try writer.writeCandidate(.init(kind: .jpeg, offsetInSource: 0x1_2345_6789,
                                         byteCount: UInt64(bytes.count), data: bytes))
