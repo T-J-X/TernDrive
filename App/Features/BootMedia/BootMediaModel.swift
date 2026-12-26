@@ -29,7 +29,7 @@ final class BootMediaModel: Equatable {
     var selectedTarget: DiskIdentity? { didSet { if oldValue != selectedTarget { confirmation = "" } } }
     var usbPartitionScheme: BootPartitionScheme = .gpt { didSet { if oldValue != usbPartitionScheme { confirmation = "" } } }
     var confirmation = ""
-    var isChoosingSource = false
+    private(set) var isChoosingSource = false
     let windowsSetup = WindowsSetupOptionsModel()
     @ObservationIgnored var otherOperationPending: @MainActor () -> Bool = { true }
     @ObservationIgnored private let preparation: BootMediaService?
@@ -73,8 +73,8 @@ final class BootMediaModel: Equatable {
         recoveryUncertain || receipts.contains { $0.refused == nil && ($0.status?.resourcesReleased != true || $0.status?.phase.isTerminal != true) }
     }
     var blocksDiskOperations: Bool { isBusy || review != nil || hasUnreleasedRequest }
-    var canEditInputs: Bool { !isBusy && review == nil && !hasUnreleasedRequest && !stopping }
-    var canInspect: Bool { !isFixture && canEditInputs && !isRefreshing && source != nil && !otherOperationPending() }
+    var canEditInputs: Bool { !isFixture && !isBusy && review == nil && !hasUnreleasedRequest && !stopping }
+    var canInspect: Bool { canEditInputs && !isRefreshing && source != nil && !otherOperationPending() }
     var canPrepareReview: Bool {
         guard canInspect, preparation != nil, !receiptLimitReached, let inspection,
               assessment?.source == source, isConnected, !isRefreshing, availability.available,
@@ -167,6 +167,11 @@ final class BootMediaModel: Equatable {
             availability = .init(available: false, supportedKinds: [])
             message = "The helper could not confirm its current USB writer status. Refresh to reconcile saved requests; writes are never repeated automatically."
         }
+    }
+
+    func setSourcePickerPresented(_ presented: Bool) {
+        guard !presented || canEditInputs else { return }
+        isChoosingSource = presented
     }
 
     func selectSource(_ result: Result<[URL], any Error>) {
@@ -451,6 +456,7 @@ final class BootMediaModel: Equatable {
     }
 
     func stop() async {
+        isChoosingSource = false
         stopping = true; windowsSetup.clearCredentials(); expiryTask?.cancel()
         observationTask?.cancel(); await observationTask?.value
         cancelPreparation()

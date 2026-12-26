@@ -44,6 +44,7 @@ struct FixtureLaunchChecks {
             ["--fixture", "--helper-smoke"], ["--fixture", "--fixture", "selectionHappy"],
             ["--fixture", "../not-a-fixture"], ["--polish-fixture-launch-diagnostic"],
             ["--ui-test-fixtures"], ["--ui-testing-fixture"], ["--show-fixture-controls"],
+            ["--polish-history-ux-fixture"],
             ["--fixture", String(repeating: "x", count: 97)],
         ] {
             #expect(FixtureLaunch(arguments: args).name == "empty")

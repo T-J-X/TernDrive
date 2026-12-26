@@ -24,7 +24,8 @@ struct BackupsView: View {
         }
         .navigationTitle("Backups")
         .task { await model.load() }
-        .fileImporter(isPresented: $model.isChoosingSources, allowedContentTypes: [.folder], allowsMultipleSelection: true,
+        .fileImporter(isPresented: Binding(get: { model.isChoosingSources }, set: model.setSourcePickerPresented),
+                      allowedContentTypes: [.folder], allowsMultipleSelection: true,
                       onCompletion: model.acceptSources)
         .accessibilityIdentifier("backups.view")
     }
@@ -52,7 +53,9 @@ private struct BackupJobEditor: View {
                     Label(source.path, systemImage: "folder").lineLimit(2).textSelection(.enabled)
                 }
                 HStack {
-                    Button("Choose Source Folders…") { model.isChoosingSources = true }
+                    Button("Choose Source Folders…") { model.setSourcePickerPresented(true) }
+                        .disabled(!model.canChooseSources)
+                        .accessibilityIdentifier("backups.choose-sources")
                     Button("Save Job") { Task { await model.saveJob() } }.disabled(model.draftSources.isEmpty)
                 }
                 Text("Saved jobs run manually, or through a per-drive rule you explicitly enable.").font(.caption).foregroundStyle(.secondary)

@@ -256,7 +256,7 @@ private struct BootMediaStep1Card: View {
                     Spacer()
 
                     Button("Choose ISO or Hybrid Image…") {
-                        model.isChoosingSource = true
+                        model.setSourcePickerPresented(true)
                     }
                     .buttonStyle(.bordered)
                     .disabled(!model.canEditInputs)
@@ -364,7 +364,7 @@ private struct BootMediaStep1Card: View {
             }
         }
         .fileImporter(
-            isPresented: $model.isChoosingSource,
+            isPresented: Binding(get: { model.isChoosingSource }, set: model.setSourcePickerPresented),
             allowedContentTypes: [.data],
             allowsMultipleSelection: false,
             onCompletion: model.selectSource

@@ -72,11 +72,20 @@ enum HistoryUXChecks {
     static func fixtureAdmission() throws {
         let ordinary = session("copyHistoryMissing", enabled: false)
         try require(ordinary.transfers.copyHistory.displayedRecords.isEmpty, "ordinary missing copy history fixture unchanged")
-        let production = AppSession(arguments: ["history-ux-checks", "--polish-history-ux-fixture"])
-        try require(!production.isFixture && production.transfers.copyHistory.displayedRecords.isEmpty &&
-            production.backups.backupHistory.displayedRecords.isEmpty && production.recovery.recoveryHistory.displayedRecords.isEmpty, "production flag cannot seed history")
+        let incomplete = AppSession(arguments: ["history-ux-checks", "--polish-history-ux-fixture"])
+        try require(incomplete.isFixture && incomplete.fixture == "empty" && incomplete.transfers.copyHistory.displayedRecords.isEmpty &&
+            incomplete.backups.backupHistory.displayedRecords.isEmpty && incomplete.recovery.recoveryHistory.displayedRecords.isEmpty,
+            "history flag alone keeps the session offline without seeding any records")
         let other = session("empty")
         try require(other.transfers.copyHistory.displayedRecords.isEmpty && other.recovery.recoveryHistory.displayedRecords.isEmpty, "unlisted fixture remains closed")
+        try require(!other.bootMedia.canEditInputs && !other.backups.canChooseSources, "fixture pickers remain disabled")
+        other.bootMedia.setSourcePickerPresented(true)
+        other.backups.setSourcePickerPresented(true)
+        try require(!other.bootMedia.isChoosingSource && !other.backups.isChoosingSources, "no file panel in fixture mode")
+        let selection = [URL(fileURLWithPath: "/fixture-only/ignored")]
+        other.bootMedia.selectSource(.success(selection))
+        other.backups.acceptSources(.success(selection))
+        try require(other.bootMedia.source == nil && other.backups.draftSources.isEmpty, "late file panel callbacks are ignored")
         print("PASS fixture seed defaults off and requires exact existing fixture admission")
     }
 

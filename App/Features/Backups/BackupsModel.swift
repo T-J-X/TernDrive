@@ -20,7 +20,7 @@ final class BackupsModel: Equatable {
     var selectedJobID: UUID?
     var selectedDestinationID: UUID?
     var newJobName = ""
-    var isChoosingSources = false
+    private(set) var isChoosingSources = false
     var blockedVolumes: Set<DiskIdentity> = []
     var blockedPhysicalDisks: Set<DiskIdentity> = []
     var diskOperationBlocksCopy = false
@@ -74,7 +74,16 @@ final class BackupsModel: Equatable {
         catch { errorMessage = "Saved backups could not be read: \(error)" }
     }
 
+    var canChooseSources: Bool { !isFixture && acceptingJobs && !isRunning }
+
+    func setSourcePickerPresented(_ presented: Bool) {
+        guard !presented || canChooseSources else { return }
+        isChoosingSources = presented
+    }
+
     func acceptSources(_ result: Result<[URL], any Error>) {
+        // Only the injected history harness can supply synthetic sources in fixture mode.
+        guard acceptingJobs, !isRunning, !isFixture || fixtureResult != nil else { return }
         switch result {
         case .success(let sources):
             draftSources = Array(Set(sources)).sorted { $0.path < $1.path }
@@ -221,7 +230,12 @@ final class BackupsModel: Equatable {
     func cancel() { guard isRunning else { return }; isCancelling = true; task?.cancel() }
     func cancelAndWait() async { cancel(); await task?.value }
     func waitForCompletion() async { await task?.value }
-    func stop() async { acceptingJobs = false; await cancelAndWait(); await backupHistory.stop() }
+    func stop() async {
+        acceptingJobs = false
+        isChoosingSources = false
+        await cancelAndWait()
+        await backupHistory.stop()
+    }
 
     func showInFinder() async {
         guard let receipt, let completedDestination else { return }
