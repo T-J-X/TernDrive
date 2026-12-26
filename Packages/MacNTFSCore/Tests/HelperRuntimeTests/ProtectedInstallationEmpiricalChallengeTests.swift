@@ -37,9 +37,9 @@ struct ProtectedInstallationEmpiricalChallengeTests {
             #expect(!PersonalInstallation.admittedApplicationPaths.contains(path), "Path '\(path)' must not be in admittedApplicationPaths")
         }
 
-        // Exactly the 2 admitted coordinates must be present
-        #expect(PersonalInstallation.admittedApplicationPaths.count == 2)
-        #expect(PersonalInstallation.admittedApplicationPaths.contains("/Applications/TernDrive.app"))
+        // The Finder alias never participates in privileged admission.
+        #expect(PersonalInstallation.admittedApplicationPaths.count == 1)
+        #expect(!PersonalInstallation.admittedApplicationPaths.contains("/Applications/TernDrive.app"))
         #expect(PersonalInstallation.admittedApplicationPaths.contains("/Library/Application Support/TernDrive/TernDrive.app"))
     }
 
@@ -66,8 +66,8 @@ struct ProtectedInstallationEmpiricalChallengeTests {
             #expect(!PersonalInstallation.admittedAppExecutablePaths.contains(path), "Path '\(path)' must not be in admittedAppExecutablePaths")
         }
 
-        #expect(PersonalInstallation.admittedAppExecutablePaths.count == 2)
-        #expect(PersonalInstallation.admittedAppExecutablePaths.contains("/Applications/TernDrive.app/Contents/MacOS/TernDrive"))
+        #expect(PersonalInstallation.admittedAppExecutablePaths.count == 1)
+        #expect(!PersonalInstallation.admittedAppExecutablePaths.contains("/Applications/TernDrive.app/Contents/MacOS/TernDrive"))
         #expect(PersonalInstallation.admittedAppExecutablePaths.contains("/Library/Application Support/TernDrive/TernDrive.app/Contents/MacOS/TernDrive"))
     }
 
@@ -94,8 +94,8 @@ struct ProtectedInstallationEmpiricalChallengeTests {
             #expect(!PersonalInstallation.admittedHelperPaths.contains(path), "Path '\(path)' must not be in admittedHelperPaths")
         }
 
-        #expect(PersonalInstallation.admittedHelperPaths.count == 2)
-        #expect(PersonalInstallation.admittedHelperPaths.contains("/Library/PrivilegedHelperTools/personal.macntfs.helper"))
+        #expect(PersonalInstallation.admittedHelperPaths.count == 1)
+        #expect(!PersonalInstallation.admittedHelperPaths.contains("/Library/PrivilegedHelperTools/personal.macntfs.helper"))
         #expect(PersonalInstallation.admittedHelperPaths.contains("/Library/Application Support/TernDrive/TernDrive.app/Contents/Library/HelperTools/MacNTFSHelper"))
     }
 
@@ -318,7 +318,7 @@ struct ProtectedInstallationEmpiricalChallengeTests {
         // currentBuildNeverStarted with untrusted requirement must throw
         await #expect(throws: InstallationTrustError.protectedInstallationRequired) {
             try await HelperStartupReceipt.shared.currentBuildNeverStarted(
-                helperRequirement: "identifier \"com.attacker.evil\""
+                helperRequirement: "identifier \"com.attacker.evil\"", expectedHelperSHA256: String(repeating: "a", count: 64)
             )
         }
     }

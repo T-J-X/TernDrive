@@ -4,49 +4,6 @@ import Darwin
 import MachO
 import CryptoKit
 
-/// A narrowly scoped validation failure; this module never installs or changes ownership.
-public enum InstallationTrustError: Error, Sendable {
-    case protectedInstallationRequired
-}
-
-/// Fixed personal installation coordinates shared by the application and its embedded daemon.
-public enum PersonalInstallation: Sendable {
-    public static let applicationPath = "/Library/Application Support/TernDrive/TernDrive.app"
-    public static let helperPath = applicationPath + "/Contents/Library/HelperTools/MacNTFSHelper"
-    public static let appExecutablePath = applicationPath + "/Contents/MacOS/TernDrive"
-
-    public static let standardApplicationPath = "/Applications/TernDrive.app"
-    public static let standardHelperPath = "/Library/PrivilegedHelperTools/personal.macntfs.helper"
-    public static let standardAppExecutablePath = standardApplicationPath + "/Contents/MacOS/TernDrive"
-
-    public static let admittedApplicationPaths: [String] = [
-        standardApplicationPath,
-        applicationPath
-    ]
-
-    public static let admittedAppExecutablePaths: [String] = [
-        standardAppExecutablePath,
-        appExecutablePath
-    ]
-
-    public static let admittedHelperPaths: [String] = [
-        standardHelperPath,
-        helperPath
-    ]
-
-    public static func isAdmittedApplicationPath(_ path: String) -> Bool {
-        admittedApplicationPaths.contains(path)
-    }
-
-    public static func isAdmittedHelperPath(_ path: String) -> Bool {
-        admittedHelperPaths.contains(path)
-    }
-
-    public static func isAdmittedAppExecutablePath(_ path: String) -> Bool {
-        admittedAppExecutablePaths.contains(path)
-    }
-}
-
 /// All blocking filesystem/signature work runs on this dedicated serial executor.
 public actor ProtectedInstallation {
     public enum ExecutableRole: Sendable { case application, helper }
@@ -64,70 +21,58 @@ public actor ProtectedInstallation {
         let executable = String(cString: canonical)
         free(canonical)
 
-        if role == .application {
-            guard PersonalInstallation.admittedAppExecutablePaths.contains(executable) else {
+        switch role {
+        case .application:
+            guard PersonalInstallation.isAdmittedAppExecutablePath(executable) else {
                 throw InstallationTrustError.protectedInstallationRequired
             }
-        } else {
-            guard PersonalInstallation.admittedHelperPaths.contains(executable) else {
+        case .helper:
+            guard PersonalInstallation.isAdmittedHelperPath(executable) else {
                 throw InstallationTrustError.protectedInstallationRequired
             }
         }
 
-        var descriptor = open("/", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard descriptor >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
+        let descriptor = try openProtectedPath(.application)
         defer { close(descriptor) }
-        try validateMetadata(descriptor)
-
-        let components: [String]
-        if role == .application {
-            if executable == PersonalInstallation.standardAppExecutablePath {
-                components = ["Applications", "TernDrive.app"]
-            } else {
-                components = ["Library", "Application Support", "TernDrive", "TernDrive.app"]
-            }
-        } else {
-            if executable == PersonalInstallation.standardHelperPath {
-                components = ["Library", "PrivilegedHelperTools"]
-            } else {
-                components = ["Library", "Application Support", "TernDrive", "TernDrive.app"]
-            }
-        }
-
-        for component in components {
-            let next = openat(descriptor, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-            guard next >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
-            close(descriptor); descriptor = next
-            try validateMetadata(descriptor)
-        }
-
         var remaining = 4096
-        if components.last == "TernDrive.app" {
-            try validateTree(descriptor, depth: 0, remaining: &remaining)
-        } else if executable == PersonalInstallation.standardHelperPath {
-            let helperFd = openat(descriptor, "personal.macntfs.helper", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-            guard helperFd >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
-            defer { close(helperFd) }
-            try validateMetadata(helperFd)
-        }
+        try validateTree(descriptor, depth: 0, remaining: &remaining)
+        try validateSignature(path: PersonalInstallation.applicationPath, requirement: appRequirement)
+        try validateSignature(path: PersonalInstallation.helperPath, requirement: helperRequirement)
+    }
+}
 
-        var appValidated = false
-        for appPath in PersonalInstallation.admittedApplicationPaths {
-            if access(appPath, R_OK) == 0 {
-                try validateSignature(path: appPath, requirement: appRequirement)
-                appValidated = true
-            }
-        }
-        guard appValidated else { throw InstallationTrustError.protectedInstallationRequired }
+/// Walk only fixed package paths. Each component must be root-owned, protected and link-free.
+private enum ProtectedPath {
+    case support, application, helper
 
-        var helperValidated = false
-        for helperPath in PersonalInstallation.admittedHelperPaths {
-            if access(helperPath, R_OK) == 0 {
-                try validateSignature(path: helperPath, requirement: helperRequirement)
-                helperValidated = true
-            }
+    var path: String {
+        switch self {
+        case .support: PersonalInstallation.supportDirectory
+        case .application: PersonalInstallation.applicationPath
+        case .helper: PersonalInstallation.helperPath
         }
-        guard helperValidated else { throw InstallationTrustError.protectedInstallationRequired }
+    }
+}
+
+private func openProtectedPath(_ target: ProtectedPath) throws -> Int32 {
+    var fd = open("/", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+    guard fd >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
+    do {
+        try validateMetadata(fd)
+        let parts = target.path.split(separator: "/")
+        for (index, component) in parts.enumerated() {
+            let file = target == .helper && index == parts.count - 1
+            let flags = O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | (file ? 0 : O_DIRECTORY)
+            let next = openat(fd, String(component), flags)
+            guard next >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
+            close(fd)
+            fd = next
+            try validateMetadata(fd)
+        }
+        return fd
+    } catch {
+        close(fd)
+        throw error
     }
 }
 
@@ -189,13 +134,16 @@ public actor HelperStartupReceipt {
     private nonisolated let queue = DispatchSerialQueue(label: "personal.macntfs.startup-receipt", qos: .utility)
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
     private static let name = "helper-startup.json"
-    private struct Record: Codable { let schema: Int; let helperSHA256: String; let epoch: UUID }
+    private var completedQuiescence: HelperStartupRecord?
 
     public func recordStarted(epoch: UUID) throws {
         guard geteuid() == 0 else { throw InstallationTrustError.protectedInstallationRequired }
-        let base = try baseDirectory()
+        let base = try openProtectedPath(.support)
         defer { close(base) }
-        let record = Record(schema: 1, helperSHA256: try helperDigest(), epoch: epoch)
+        let digest = try installedHelperDigest()
+        let record = try HelperStartupRecord.forStartup(
+            previous: read(base: base), installedSHA256: digest, epoch: epoch
+        )
         let data = try JSONEncoder().encode(record)
         let temporary = ".helper-startup-" + UUID().uuidString + ".json"
         let fd = openat(base, temporary, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0o644)
@@ -214,26 +162,28 @@ public actor HelperStartupReceipt {
               renameat(base, temporary, base, Self.name) == 0, fsync(base) == 0 else {
             throw InstallationTrustError.protectedInstallationRequired
         }
+        completedQuiescence = nil
     }
 
     /// Called only after the coordinator has frozen admissions and proved no owned lifetime remains.
     public func recordQuiesced(epoch: UUID) throws {
         guard geteuid() == 0 else { throw InstallationTrustError.protectedInstallationRequired }
-        let base = try baseDirectory()
+        let base = try openProtectedPath(.support)
         defer { close(base) }
-        guard let receipt = try read(base: base) else { return }
-        guard receipt.epoch == epoch, receipt.helperSHA256 == (try helperDigest()) else {
-            throw InstallationTrustError.protectedInstallationRequired
-        }
+        let digest = try installedHelperDigest()
+        guard let receipt = try HelperStartupRecord.receiptToRetire(
+            current: read(base: base), completed: completedQuiescence, installedSHA256: digest, epoch: epoch
+        ) else { return }
         guard unlinkat(base, Self.name, 0) == 0, fsync(base) == 0 else {
             throw InstallationTrustError.protectedInstallationRequired
         }
+        completedQuiescence = receipt
     }
 
     /// Requires a verified signed helper that declares this startup-receipt contract.
     /// Legacy binaries cannot be inferred never-started merely because they lack a receipt.
-    public func currentBuildNeverStarted(helperRequirement: String) throws -> Bool {
-        let helperPath = PersonalInstallation.admittedHelperPaths.first(where: { access($0, R_OK) == 0 }) ?? PersonalInstallation.helperPath
+    public func currentBuildNeverStarted(helperRequirement: String, expectedHelperSHA256: String) throws -> Bool {
+        let helperPath = PersonalInstallation.helperPath
         try validateSignature(path: helperPath, requirement: helperRequirement)
         var code: SecStaticCode?, information: CFDictionary?
         guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: helperPath) as CFURL, [], &code) == errSecSuccess,
@@ -243,27 +193,21 @@ public actor HelperStartupReceipt {
               securedInfo["MacNTFSStartupReceiptVersion"] as? Int == 1 else {
             throw InstallationTrustError.protectedInstallationRequired
         }
-        let digest = try helperDigest(), base = try baseDirectory()
+        return try hasNoStartupReceipt(expectedHelperSHA256: expectedHelperSHA256)
+    }
+
+    /// A separate absence check for the exact pre-contract builds reviewed by HelperClient.
+    /// This alone never establishes eligibility to remove a registration.
+    package func hasNoStartupReceipt(expectedHelperSHA256: String) throws -> Bool {
+        let digest = try installedHelperDigest()
+        let base = try openProtectedPath(.support)
         defer { close(base) }
-        return try read(base: base)?.helperSHA256 != digest
+        return try HelperStartupRecord.hasNoReceipt(
+            read(base: base), expectedSHA256: expectedHelperSHA256, installedSHA256: digest
+        )
     }
 
-    private func baseDirectory() throws -> Int32 {
-        var fd = open("/", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
-        do {
-            try validateMetadata(fd)
-            for component in ["Library", "Application Support", "TernDrive"] {
-                let next = openat(fd, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-                guard next >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
-                close(fd); fd = next
-                try validateMetadata(fd)
-            }
-            return fd
-        } catch { close(fd); throw error }
-    }
-
-    private func read(base: Int32) throws -> Record? {
+    private func read(base: Int32) throws -> HelperStartupRecord? {
         let fd = openat(base, Self.name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else {
             if errno == ENOENT { return nil }
@@ -279,74 +223,33 @@ public actor HelperStartupReceipt {
         var bytes = [UInt8](repeating: 0, count: 1025)
         let count = Darwin.read(fd, &bytes, bytes.count)
         guard count == metadata.st_size else { throw InstallationTrustError.protectedInstallationRequired }
-        let record = try JSONDecoder().decode(Record.self, from: Data(bytes.prefix(count)))
-        guard record.schema == 1, record.helperSHA256.count == 64 else {
-            throw InstallationTrustError.protectedInstallationRequired
-        }
-        return record
+        return try JSONDecoder().decode(HelperStartupRecord.self, from: Data(bytes.prefix(count)))
     }
 
-    private func helperDigest() throws -> String {
-        if access(PersonalInstallation.standardHelperPath, R_OK) == 0 {
-            return try digestOfStandardHelper()
-        }
-        var fd = try baseDirectory()
+    /// Recovery and startup hash the same protected descriptor path, regardless of other copies.
+    package func installedHelperDigest() throws -> String {
+        let fd = try openProtectedPath(.helper)
         defer { close(fd) }
-        let parts = ["TernDrive.app", "Contents", "Library", "HelperTools", "MacNTFSHelper"]
-        for (index, component) in parts.enumerated() {
-            let next = openat(fd, component, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | (index == parts.count - 1 ? 0 : O_DIRECTORY))
-            guard next >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
-            close(fd); fd = next
-            try validateMetadata(fd)
-        }
         var metadata = stat()
         guard fstat(fd, &metadata) == 0, metadata.st_mode & S_IFMT == S_IFREG,
               metadata.st_size > 0, metadata.st_size < 128 * 1024 * 1024 else {
             throw InstallationTrustError.protectedInstallationRequired
         }
-        return try computeSHA256(fd: fd)
-    }
-
-    private func digestOfStandardHelper() throws -> String {
-        var fd = open("/", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard fd >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
-        do {
-            try validateMetadata(fd)
-            for component in ["Library", "PrivilegedHelperTools"] {
-                let next = openat(fd, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-                guard next >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
-                close(fd); fd = next
-                try validateMetadata(fd)
-            }
-            let helperFd = openat(fd, "personal.macntfs.helper", O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-            close(fd)
-            guard helperFd >= 0 else { throw InstallationTrustError.protectedInstallationRequired }
-            defer { close(helperFd) }
-            try validateMetadata(helperFd)
-            var metadata = stat()
-            guard fstat(helperFd, &metadata) == 0, metadata.st_mode & S_IFMT == S_IFREG,
-                  metadata.st_size > 0, metadata.st_size < 128 * 1024 * 1024 else {
-                throw InstallationTrustError.protectedInstallationRequired
-            }
-            return try computeSHA256(fd: helperFd)
-        } catch {
-            close(fd)
-            throw error
-        }
-    }
-
-    private func computeSHA256(fd: Int32) throws -> String {
+        var remaining = metadata.st_size
         var hash = SHA256(), bytes = [UInt8](repeating: 0, count: 65_536)
         while true {
             let count = Darwin.read(fd, &bytes, bytes.count)
             if count == 0 { break }
             if count < 0 { if errno == EINTR { continue }; throw InstallationTrustError.protectedInstallationRequired }
+            guard count <= remaining else { throw InstallationTrustError.protectedInstallationRequired }
+            remaining -= off_t(count)
             bytes.withUnsafeBytes { raw in
                 if let base = raw.baseAddress {
                     hash.update(bufferPointer: UnsafeRawBufferPointer(start: base, count: count))
                 }
             }
         }
+        guard remaining == 0 else { throw InstallationTrustError.protectedInstallationRequired }
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

@@ -7,6 +7,8 @@ import PackageDescription
 let package = Package(
     name: "MacNTFSCore",
     targets: [
+        .target(name: "LocalTrust", exclude: ["ProtectedInstallation.swift"]),
+        .testTarget(name: "LocalTrustTests", dependencies: ["LocalTrust"]),
         .target(name: "DiskDomain"),
         .target(name: "DiskDiscovery", dependencies: ["DiskDomain"], exclude: [
             "DiskArbitrationEjectBackend.swift", "HelperDiskArbitrationOperations.swift",
@@ -95,7 +97,8 @@ let package = Package(
                     exclude: ["Fixtures"]),
         .testTarget(name: "FilesystemProvidersTests", dependencies: ["FilesystemProviders", "DiskDomain"]),
         .testTarget(name: "OperationContractsTests", dependencies: ["OperationContracts", "DiskDomain"]),
-        .testTarget(name: "HelperRuntimeTests", dependencies: ["HelperRuntime", "OperationContracts", "DiskDomain"]),
+        .testTarget(name: "LocalTrustTests", dependencies: ["LocalTrust"]),
+        .testTarget(name: "HelperRuntimeTests", dependencies: ["HelperRuntime", "OperationContracts", "DiskDomain", "LocalTrust"]),
         .testTarget(name: "TransferKitTests", dependencies: ["TransferKit", "DiskDomain"]),
     ],
     swiftLanguageModes: [.v6]

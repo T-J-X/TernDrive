@@ -15,7 +15,7 @@ public enum HelperSetupState: String, Sendable {
     public var state: HelperSetupState {
         guard let requirement = Bundle.main.object(forInfoDictionaryKey: "MacNTFSHelperRequirement") as? String,
               PeerSigningPolicy.isSpecific(requirement, peer: .helper) else { return .signingNotConfigured }
-        guard Bundle.main.bundleURL.path == PersonalInstallation.applicationPath else { return .protectedInstallationRequired }
+        guard PersonalInstallation.isAdmittedApplicationPath(Bundle.main.bundleURL.path) else { return .protectedInstallationRequired }
         switch service.status {
         case .notRegistered: return .notRegistered
         case .enabled: return .enabled
@@ -25,7 +25,9 @@ public enum HelperSetupState: String, Sendable {
         }
     }
     public func register() async throws {
-        guard state != .signingNotConfigured else { throw HelperFailure.signingNotConfigured }
+        let current = state
+        guard current != .signingNotConfigured else { throw HelperFailure.signingNotConfigured }
+        guard current != .protectedInstallationRequired else { throw InstallationTrustError.protectedInstallationRequired }
         guard let helperRequirement = Bundle.main.object(forInfoDictionaryKey: "MacNTFSHelperRequirement") as? String else {
             throw HelperFailure.signingNotConfigured
         }
@@ -83,7 +85,7 @@ public enum HelperSetupState: String, Sendable {
 
     /// ServiceManagement kills the daemon; atomically stop its admissions and verify no owned work first.
     public func unregister(client: AuthenticatedHelperClient) async throws {
-        guard Bundle.main.bundleURL.path == PersonalInstallation.applicationPath else {
+        guard PersonalInstallation.isAdmittedApplicationPath(Bundle.main.bundleURL.path) else {
             throw InstallationTrustError.protectedInstallationRequired
         }
         guard case .maintenanceReady = try await client.request(.beginMaintenance) else { throw HelperFailure.operationBusy }

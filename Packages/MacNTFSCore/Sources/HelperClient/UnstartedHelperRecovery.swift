@@ -1,5 +1,3 @@
-import CryptoKit
-import Darwin
 import Foundation
 import Security
 import OperationContracts
@@ -13,60 +11,31 @@ actor UnstartedHelperRecovery {
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     func verify(helperRequirement: String) async throws {
-        let expected: Set<String> = [
+        let digest = try await HelperStartupReceipt.shared.installedHelperDigest()
+        try await verifyStartupState(digest: digest, helperRequirement: helperRequirement)
+        let job = try fixedRead("/bin/launchctl", ["print", "system/personal.macntfs.helper"])
+        let processes = try fixedRead("/bin/ps", ["-axo", "comm="])
+        guard UnstartedHelperObservation.matches(job: job, processes: processes) else {
+            throw HelperFailure.operationBusy
+        }
+        try await verifyStartupState(digest: digest, helperRequirement: helperRequirement)
+    }
+
+    private func verifyStartupState(digest: String, helperRequirement: String) async throws {
+        let legacyBuilds: Set<String> = [
             "364a0bb1c960356e593a544cfe8008ff398631de6f8511b7f58a627a1fb12553",
             "77d7ff06a7e9b69fcab6bcd76319475353af4e3532bec0e46264c5bb6b055ba6",
         ]
-        var current = open("/", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard current >= 0 else { throw HelperFailure.serviceUnavailable }
-        defer { close(current) }
-        let parts = PersonalInstallation.helperPath.split(separator: "/")
-        for (index, component) in parts.enumerated() {
-            let next = openat(current, String(component), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | (index == parts.count - 1 ? 0 : O_DIRECTORY))
-            guard next >= 0 else { throw HelperFailure.serviceUnavailable }
-            close(current); current = next
-            var info = stat()
-            guard fstat(current, &info) == 0, info.st_uid == 0, info.st_mode & 0o022 == 0 else {
-                throw HelperFailure.serviceUnavailable
-            }
-        }
-        var info = stat()
-        guard fstat(current, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_size > 0,
-              info.st_size < 128 * 1024 * 1024 else { throw HelperFailure.serviceUnavailable }
-        var hash = SHA256(), bytes = [UInt8](repeating: 0, count: 65_536)
-        while true {
-            let count = read(current, &bytes, bytes.count)
-            if count == 0 { break }
-            if count < 0 { if errno == EINTR { continue }; throw HelperFailure.serviceUnavailable }
-            bytes.withUnsafeBytes { raw in
-                if let base = raw.baseAddress {
-                    hash.update(bufferPointer: UnsafeRawBufferPointer(start: base, count: count))
-                }
-            }
-        }
-        let legacy = expected.contains(hash.finalize().map({ String(format: "%02x", $0) }).joined())
-        if legacy {
+        if legacyBuilds.contains(digest) {
             // These exact old builds must migrate this rule before exposing their XPC listener.
             try verifyLegacyRight()
+            guard try await HelperStartupReceipt.shared.hasNoStartupReceipt(expectedHelperSHA256: digest) else {
+                throw HelperFailure.operationBusy
+            }
         } else {
-            guard try await HelperStartupReceipt.shared.currentBuildNeverStarted(helperRequirement: helperRequirement) else {
-                throw HelperFailure.operationBusy
-            }
-        }
-        let job = try fixedRead("/bin/launchctl", ["print", "system/personal.macntfs.helper"])
-        guard job.contains("last exit code = 78: EX_CONFIG"), job.contains("active count = 0"),
-              job.range(of: #"(?m)^\s*pid\s*="#, options: .regularExpression) == nil,
-              !job.contains("state = running") else { throw HelperFailure.operationBusy }
-        let processes = try fixedRead("/bin/ps", ["-axo", "comm="])
-        guard !processes.split(separator: "\n").contains(where: { line in
-            let value = line.trimmingCharacters(in: .whitespaces)
-            return value.hasSuffix("/MacNTFSHelper") || value.hasSuffix("/ntfs-3g") || value.hasSuffix("/ntfs-worker-launcher")
-        }) else { throw HelperFailure.operationBusy }
-        if legacy { try verifyLegacyRight() }
-        else {
-            guard try await HelperStartupReceipt.shared.currentBuildNeverStarted(helperRequirement: helperRequirement) else {
-                throw HelperFailure.operationBusy
-            }
+            guard try await HelperStartupReceipt.shared.currentBuildNeverStarted(
+                helperRequirement: helperRequirement, expectedHelperSHA256: digest
+            ) else { throw HelperFailure.operationBusy }
         }
     }
 
