@@ -83,6 +83,13 @@ public struct HelperSetupReport: Decodable, Sendable {
     public let protocolVersion: Int?
     public let failure: String?
 
+    /// A completed request can still be waiting for approval in System Settings.
+    /// An enabled registration alone does not establish an authenticated handshake.
+    var confirmsEnabledRegistration: Bool {
+        mode == "--helper-register-smoke" && status == "registration-request-completed" &&
+            setupState == "enabled" && failure == nil
+    }
+
     /// A positive ServiceManagement observation is required even when no registration exists.
     public func permitsReplacement() throws -> Bool {
         guard mode == "--helper-unregister-smoke" else { throw InstallerFailure.staleReport }

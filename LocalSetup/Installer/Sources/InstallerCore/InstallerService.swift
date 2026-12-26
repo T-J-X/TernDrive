@@ -88,7 +88,7 @@ public actor NativeInstallerService: InstallerServicing {
     public func registerAndCheck(stage: StagedInstallerPackage) async throws -> InstalledHelperReadiness {
         let registration = try await runSetup(.register, stage: stage)
         if registration.setupState == "approvalRequired" { return .approvalRequired }
-        guard registration.status == "registration-request-completed", registration.setupState == "enabled" else { return .unavailable }
+        guard registration.confirmsEnabledRegistration else { return .unavailable }
         let handshake = try await runSetup(.handshake, stage: stage)
         return handshake.status == "authenticated-root-handshake-and-catalog-passed" ? .ready : .unavailable
     }
@@ -96,7 +96,7 @@ public actor NativeInstallerService: InstallerServicing {
     public func restoreRegistration(expected: InstalledApplication, stage: StagedInstallerPackage) async throws {
         guard try InstallerTrust.installedApplication() == expected else { throw InstallerFailure.untrustedInstallation }
         let report = try await runSetup(.register, stage: stage)
-        guard report.status == "registration-request-completed" else { throw InstallerFailure.setupFailed }
+        guard report.confirmsEnabledRegistration else { throw InstallerFailure.setupFailed }
     }
 
     public func launchApplication() async throws {

@@ -72,7 +72,7 @@ public enum InstallerPhase: Sendable, Equatable {
                 if unregistered, !packageInstalled, let previous, let stage {
                     update(.checking("Restoring the previous app’s helper registration…"))
                     do { try await service.restoreRegistration(expected: previous, stage: stage) }
-                    catch { restoration = "The previous app is unchanged, but its helper needs attention. Open TernDrive to finish helper setup." }
+                    catch { restoration = "The previous helper registration could not be confirmed. Open TernDrive to review helper setup and approve it if requested." }
                 }
                 update(.cancelled(restoration))
             } else if failure == .needsEject {

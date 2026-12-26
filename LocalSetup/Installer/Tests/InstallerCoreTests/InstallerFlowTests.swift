@@ -106,8 +106,9 @@ private actor FixtureInstallerService: InstallerServicing {
         await flow.run()
         #expect(flow.phase == .installed(.approvalRequired, nil))
     }
-    @Test func cancellationDuringQuiescenceRestoresBeforeReturning() async {
-        let service = FixtureInstallerService()
+    @Test(arguments: [false, true])
+    func cancellationDuringQuiescenceReportsRestorationFailure(_ restoreFails: Bool) async {
+        let service = FixtureInstallerService(failAt: restoreFails ? "restore" : nil, failure: .setupFailed)
         let checkedFlow = InstallerFlow(binding: fixtureBinding, service: service)
         var cancelled = false
         checkedFlow.changed = {
@@ -116,7 +117,17 @@ private actor FixtureInstallerService: InstallerServicing {
         }
         await checkedFlow.run()
         #expect(await service.events == ["stage", "existing", "quit", "unregister", "restore"])
-        #expect(checkedFlow.phase == .cancelled(nil))
+        if restoreFails {
+            guard case .cancelled(let attention) = checkedFlow.phase else {
+                Issue.record("A failed restoration must retain the cancellation outcome")
+                return
+            }
+            #expect(attention?.contains("Open TernDrive") == true)
+            #expect(attention?.contains("helper") == true)
+        } else {
+            #expect(checkedFlow.phase == .cancelled(nil))
+        }
+        #expect(!checkedFlow.isBusy && !checkedFlow.canCancel)
     }
     @Test func cancellationAfterInstallBoundaryCannotInterruptSystemInstaller() async {
         let service = FixtureInstallerService()
@@ -148,6 +159,23 @@ private actor FixtureInstallerService: InstallerServicing {
         #expect(throws: InstallerFailure.invalidPayload) { try InstallerShell.privilegedCommand(package: package, digest: "$(touch /tmp/x)") }
         #expect(InstallerShell.appleScript(command: "\"\\\n") == "do shell script \"\\\"\\\\\\n\" with administrator privileges")
     }
+    @Test func onlyAnEnabledRegistrationReportConfirmsRestoration() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func confirms(_ state: String?, mode: String = "--helper-register-smoke",
+                      status: String = "registration-request-completed", failure: String? = nil) throws -> Bool {
+            let data = report(id: UUID(), date: now, mode: mode, status: status, state: state, failure: failure)
+            let decoded = try SetupReportValidation.decode(data, mode: mode, started: now, finished: now, seenIDs: [],
+                output: Data("TernDrive helper diagnostic: /fixture/report.json\n".utf8), reportPath: "/fixture/report.json")
+            return decoded.confirmsEnabledRegistration
+        }
+        #expect(try confirms("enabled"))
+        for state in ["approvalRequired", "notRegistered", "notFound", "unknown", nil] {
+            #expect(try !confirms(state))
+        }
+        #expect(try !confirms("enabled", status: "failed"))
+        #expect(try !confirms("enabled", mode: "--helper-unregister-smoke"))
+        #expect(try !confirms("enabled", failure: "serviceUnavailable"))
+    }
     @Test func oldWrongModeAndReplayedReportsAreRejected() throws {
         let identifier = UUID(), now = Date(timeIntervalSince1970: 1_800_000_000)
         let data = report(id: identifier, date: now, mode: "--helper-unregister-smoke", status: "quiescent-unregistration-request-completed", state: "notRegistered")
@@ -177,8 +205,9 @@ private actor FixtureInstallerService: InstallerServicing {
         let decoded = try SetupReportValidation.decode(data, mode: "--helper-unregister-smoke", started: now, finished: now, seenIDs: [], output: Data("TernDrive helper diagnostic: /fixture/report.json\n".utf8), reportPath: "/fixture/report.json")
         #expect(try !decoded.permitsReplacement())
     }
-    private func report(id: UUID, date: Date, mode: String, status: String, state: String, failure: String? = nil) -> Data {
-        var values = ["invocationID": id.uuidString, "observedAt": date.ISO8601Format(), "mode": mode, "status": status, "setupState": state]
+    private func report(id: UUID, date: Date, mode: String, status: String, state: String?, failure: String? = nil) -> Data {
+        var values = ["invocationID": id.uuidString, "observedAt": date.ISO8601Format(), "mode": mode, "status": status]
+        values["setupState"] = state
         values["failure"] = failure
         return try! JSONSerialization.data(withJSONObject: values)
     }
