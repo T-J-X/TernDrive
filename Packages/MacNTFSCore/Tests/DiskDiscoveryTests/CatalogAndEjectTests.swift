@@ -634,3 +634,144 @@ private func externalFixture(mounted: Bool = true, protected: Bool = false, regi
     #expect(!EligibilityPolicy.evaluateEject(target: snapshot.disks[0].identity, in: snapshot).isEligible)
     await catalog.stop()
 }
+
+// MARK: - Selected FAT partition telemetry
+
+private func fatFixture() -> ProbeResult {
+    var result = externalFixture()
+    result.records[0].geometry = DiskGeometry(sizeBytes: 2_147_483_648, logicalSectorSize: 512, physicalSectorSize: 4096)
+    result.records[1].geometry = DiskGeometry(sizeBytes: 1_073_741_824, logicalSectorSize: 512, physicalSectorSize: 4096)
+    result.records[1].extent = PartitionExtent(startBytes: 1_048_576, lengthBytes: 1_073_741_824, typeIdentifier: "data")
+    return result
+}
+
+private actor FATFixtureProbe: CatalogProbe {
+    let gate: UnmountGate?
+    var observations = fatFixture()
+    var requests = [FATInspectionRequest]()
+
+    init(gate: UnmountGate? = nil) { self.gate = gate }
+    func read() -> ProbeResult { observations }
+    func replace(_ result: ProbeResult) { observations = result }
+
+    func readFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? {
+        requests.append(request)
+        await gate?.wait()
+        return request.inspect(prefix: exfatBootSector() + Data(repeating: 0, count: 3584),
+                               btrfsSuperblock: Data(repeating: 0, count: 4096))
+    }
+}
+
+private func fatCatalog(_ probe: FATFixtureProbe) -> DiskCatalog {
+    let clock = InspectionClock()
+    return DiskCatalog(probe: probe, events: FixtureEvents(), now: { clock.now() },
+                       waitForInspection: { clock.advance(to: $0) })
+}
+
+@Test func inspectionBindsPartitionGeometryParentAndRegistryBeforeReading() async throws {
+    let probe = FATFixtureProbe()
+    let catalog = fatCatalog(probe)
+    let snapshot = await catalog.refresh()
+    let target = try #require(snapshot.disks.first { $0.kind == .partition }?.identity)
+    let request = try #require(FATInspectionRequest(target: target, in: snapshot))
+    #expect(FATInspectionRequest(target: request.parent, in: snapshot) == nil)
+    #expect(await catalog.inspectFAT(request)?.filesystemKind == .exfat)
+    #expect(await probe.requests == [request])
+    var media = MediaObservation(registryID: 21, wholeBSDName: "disk20", isWhole: false,
+                                 sizeBytes: request.geometry.sizeBytes, baseBytes: request.extent.startBytes)
+    var whole = MediaObservation(registryID: 20, wholeBSDName: "disk20", isWhole: true,
+                                 sizeBytes: request.parentGeometry.sizeBytes)
+    #expect(request.matches(partition: media, whole: whole))
+    #expect(request.accepts(logical: 512, physical: 4096))
+    #expect(!request.accepts(logical: 4096, physical: 4096))
+    #expect(!request.accepts(logical: 512, physical: 512))
+    whole.registryID = 200
+    #expect(!request.matches(partition: media, whole: whole))
+    whole.registryID = 20
+    media.baseBytes = 4096
+    #expect(!request.matches(partition: media, whole: whole))
+    media.baseBytes = request.extent.startBytes
+    media.registryID = 22
+    #expect(!request.matches(partition: media, whole: whole))
+    await catalog.stop()
+    #expect(await catalog.inspectFAT(request) == nil)
+    #expect(await probe.requests == [request])
+}
+
+@Test func inspectionRefusesUncertainTopologyGeometryAndProtection() async throws {
+    let probe = FATFixtureProbe()
+    let catalog = fatCatalog(probe)
+    let snapshot = await catalog.refresh()
+    let target = try #require(snapshot.disks.first { $0.kind == .partition }?.identity)
+    let initial = try #require(FATInspectionRequest(target: target, in: snapshot))
+    let invalid: [(inout ProbeResult) -> Void] = [
+        { $0.observationsCurrent = false },
+        { $0.protectionComplete = false },
+        { $0.records[0].protection = [.startup] },
+        { $0.records[0].isInternal = true },
+        { $0.records[1].registryID = 20 },
+        { $0.records[1].registryID = nil },
+        { $0.records[1].topologyComplete = false },
+        { $0.records[1].geometry = nil },
+        { $0.records[1].extent = nil },
+        { $0.records[1].extent = PartitionExtent(startBytes: UInt64.max, lengthBytes: 1_073_741_824, typeIdentifier: "data") },
+        { $0.records[1].extent = PartitionExtent(startBytes: 4096, lengthBytes: 4096, typeIdentifier: "data") },
+        { $0.records[1].filesystem = .ntfs },
+        { $0.records[1].encryption = .encrypted },
+        { $0.records[1].name = "disk201s1" }
+    ]
+    for mutate in invalid {
+        var observations = fatFixture()
+        mutate(&observations)
+        await probe.replace(observations)
+        let current = await catalog.refresh()
+        if let node = current.disks.first(where: { $0.kind == .partition }) {
+            #expect(FATInspectionRequest(target: node.identity, in: current) == nil)
+        }
+        #expect(await catalog.inspectFAT(initial) == nil)
+    }
+    #expect(await probe.requests.isEmpty)
+    await catalog.stop()
+}
+
+@Test func inspectionRejectsMissingAndConflictingHeaders() async throws {
+    let catalog = fatCatalog(FATFixtureProbe())
+    let snapshot = await catalog.refresh()
+    let target = try #require(snapshot.disks.first { $0.kind == .partition }?.identity)
+    let request = try #require(FATInspectionRequest(target: target, in: snapshot))
+    let prefix = exfatBootSector() + Data(repeating: 0, count: 3584)
+    let none = Data(repeating: 0, count: 4096)
+    #expect(request.inspect(prefix: prefix, btrfsSuperblock: nil) == nil)
+    #expect(request.inspect(prefix: prefix, btrfsSuperblock: none.dropLast()) == nil)
+    #expect(request.inspect(prefix: prefix.dropLast(), btrfsSuperblock: none) == nil)
+    let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/LinuxSuperblocks")
+    let btrfs = try Data(contentsOf: fixtures.appending(path: "btrfs.bin"))
+    #expect(request.inspect(prefix: prefix, btrfsSuperblock: btrfs) == nil)
+    var conflicting = prefix
+    conflicting.replaceSubrange(1024..<2048, with: try Data(contentsOf: fixtures.appending(path: "ext4.bin")))
+    #expect(request.inspect(prefix: conflicting, btrfsSuperblock: none) == nil)
+    let good = request.inspect(prefix: prefix, btrfsSuperblock: none)
+    #expect(good?.filesystemKind == .exfat)
+    await catalog.stop()
+}
+
+@Test func inspectionDiscardsAReplacedAttachmentDuringRead() async throws {
+    let gate = UnmountGate()
+    let probe = FATFixtureProbe(gate: gate)
+    let catalog = fatCatalog(probe)
+    let initial = await catalog.refresh()
+    let target = try #require(initial.disks.first { $0.kind == .partition }?.identity)
+    let request = try #require(FATInspectionRequest(target: target, in: initial))
+    let flight = Task { await catalog.inspectFAT(request) }
+    await gate.waitUntilStarted()
+    var replacement = fatFixture()
+    replacement.records[1].registryID = 99
+    await probe.replace(replacement)
+    let latest = await catalog.refresh()
+    await gate.finish()
+    #expect(await flight.value == nil)
+    #expect(FATInspectionRequest(target: target, in: latest) == nil)
+    #expect(await catalog.inspectFAT(request) == nil)
+    #expect(await probe.requests == [request])
+    await catalog.stop()
+}

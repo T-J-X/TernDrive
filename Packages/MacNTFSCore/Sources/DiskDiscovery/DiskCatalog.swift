@@ -117,6 +117,19 @@ public actor DiskCatalog {
         return latest
     }
 
+    /// A stale selection, device change, or incomplete read yields no header.
+    /// This call never elevates privileges or requests a helper operation.
+    public func inspectFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? {
+        func current() -> Bool {
+            running && !stopped && !Task.isCancelled &&
+            FATInspectionRequest(target: request.partition, in: latest) == request
+        }
+        guard current(), let result = await probe.readFAT(request), current(),
+              result.filesystemKind == request.filesystem,
+              result.bytesPerSector == request.geometry.logicalSectorSize else { return nil }
+        return result
+    }
+
     /// Non-sensitive discovery failures suitable for a diagnostics panel.
     public func diagnostics() -> [String] { messages }
 

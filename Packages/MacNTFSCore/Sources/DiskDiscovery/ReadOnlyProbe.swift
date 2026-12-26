@@ -167,6 +167,11 @@ struct ProbeResult: Sendable {
 
 protocol CatalogProbe: Sendable {
     func read() async -> ProbeResult
+    func readFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume?
+}
+
+extension CatalogProbe {
+    func readFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? { nil }
 }
 
 #if os(macOS)
@@ -224,13 +229,33 @@ actor ReadOnlyProbe: CatalogProbe {
         }
     }
 
-    /// This optional root-only inspection never writes, mounts, or grants authority from a partition type.
-    /// Holding the character-device fd pins the kernel minor while registry identity is checked around the read.
+    func readFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? {
+        guard !Task.isCancelled, let session = DASessionCreate(kCFAllocatorDefault) else { return nil }
+        let name = request.partition.bsdName
+        return observeBlockMetadata(name, media: observeMedia(name, session: session), session: session,
+                                    probeFilesystem: true, inspection: request).header
+    }
+
+    private struct BlockMetadata {
+        var filesystem: FilesystemKind?
+        var physicalSector: UInt32?
+        var conflicting = false
+        var header: FATBootSectorProbe.ProbedVolume?
+    }
+
+    /// Automatic probing stays root-only. For a selected partition an ordinary user
+    /// may read only if the OS permits it and current registry observations agree.
+    /// Holding the character-device fd pins the kernel minor during the observation.
     private func observeBlockMetadata(_ name: String, media: MediaObservation, session: DASession,
-                                      probeFilesystem: Bool) -> (filesystem: FilesystemKind?, physicalSector: UInt32?, conflicting: Bool) {
-        let absent: (FilesystemKind?, UInt32?, Bool) = (nil, nil, false)
-        guard geteuid() == 0, DiscoveryParser.isBSDName(name), let expectedID = media.registryID,
-              let size = media.sizeBytes, size >= 512 else { return absent }
+                                      probeFilesystem: Bool, inspection: FATInspectionRequest? = nil) -> BlockMetadata {
+        let absent = BlockMetadata()
+        func matchesSelection(_ observed: MediaObservation) -> Bool {
+            guard let inspection else { return geteuid() == 0 }
+            return name == inspection.partition.bsdName &&
+                inspection.matches(partition: observed, whole: observeMedia(inspection.parent.bsdName, session: session))
+        }
+        guard !Task.isCancelled, DiscoveryParser.isBSDName(name), let expectedID = media.registryID,
+              let size = media.sizeBytes, size >= 512, matchesSelection(media) else { return absent }
         let path = "/dev/r" + name
         let descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard descriptor >= 0 else { return absent }
@@ -241,7 +266,7 @@ actor ReadOnlyProbe: CatalogProbe {
               lstat(path, &current) == 0, current.st_mode & S_IFMT == S_IFCHR,
               opened.st_dev == current.st_dev, opened.st_rdev == current.st_rdev else { return absent }
         let before = observeMedia(name, session: session)
-        guard before.registryID == expectedID, before.sizeBytes == size,
+        guard matchesSelection(before), before.registryID == expectedID, before.sizeBytes == size,
               before.wholeBSDName == media.wholeBSDName else { return absent }
         var logical: UInt32 = 0, physical: UInt32 = 0, blocks: UInt64 = 0
         let status = MacNTFSReadDeviceGeometry(descriptor, &logical, &physical, &blocks)
@@ -249,8 +274,11 @@ actor ReadOnlyProbe: CatalogProbe {
         let qualifiedPhysical: UInt32? = status == 0 && !overflow && sizeFromIOCTL == size
             && [512, 1024, 2048, 4096].contains(logical) && [512, 1024, 2048, 4096].contains(physical)
             && physical >= logical && physical % logical == 0 ? physical : nil
-        var filesystem: FilesystemKind?
-        var conflicting = false
+        var result = BlockMetadata(physicalSector: qualifiedPhysical)
+        if let inspection {
+            guard qualifiedPhysical != nil, inspection.accepts(logical: logical, physical: physical)
+            else { return absent }
+        }
         if probeFilesystem, media.isWhole == false, qualifiedPhysical != nil {
             // Raw-device reads obey the actual logical-sector alignment. Only fixed bounded
             // ranges are read; malformed metadata never controls an offset or allocation.
@@ -269,16 +297,21 @@ actor ReadOnlyProbe: CatalogProbe {
                     btrfsData = Data(superblock)
                 }
             }
-            let result = BoundedFilesystemProbe.recognize(prefix: prefixData, btrfsSuperblock: btrfsData, partitionSize: size)
-            filesystem = result.filesystem
-            conflicting = result.conflicting
+            if let inspection {
+                result.header = inspection.inspect(prefix: prefixData, btrfsSuperblock: btrfsData)
+            } else {
+                let recognized = BoundedFilesystemProbe.recognize(
+                    prefix: prefixData, btrfsSuperblock: btrfsData, partitionSize: size)
+                result.filesystem = recognized.filesystem
+                result.conflicting = recognized.conflicting
+            }
         }
         let after = observeMedia(name, session: session)
-        guard after.registryID == expectedID, after.sizeBytes == size,
+        guard !Task.isCancelled, matchesSelection(after), after.registryID == expectedID, after.sizeBytes == size,
               after.wholeBSDName == media.wholeBSDName,
-              lstat(path, &current) == 0, opened.st_dev == current.st_dev,
+              lstat(path, &current) == 0, current.st_mode & S_IFMT == S_IFCHR, opened.st_dev == current.st_dev,
               opened.st_rdev == current.st_rdev else { return absent }
-        return (filesystem, qualifiedPhysical, conflicting)
+        return result
     }
 
     /// Only currently attached images are inspected; arbitrary offline image files are not scanned.

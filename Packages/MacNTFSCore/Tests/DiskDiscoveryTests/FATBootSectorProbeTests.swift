@@ -68,7 +68,7 @@ private func fat32BootSector(
     return bytes
 }
 
-private func exfatBootSector(
+func exfatBootSector(
     volumeLength: UInt64 = 2_097_152,
     fatOffset: UInt32 = 128,
     fatLength: UInt32 = 4096,
