@@ -48,19 +48,7 @@ public enum ParallelFileCarver {
         }
     }
 
-    /// Scans a byte buffer for file signatures and returns validated carved candidates.
-    /// - Parameters:
-    ///   - buffer: The raw disk or image bytes to scan.
-    ///   - baseOffset: The logical starting offset of this buffer on the source image.
-    ///   - maximumFileBytes: Upper bound on individual candidate file size (default: 64 MiB).
-    ///   - sectorAlignment: Alignment boundary to search for file starts (typically 512 bytes).
-    /// Scans a byte buffer for file signatures and returns validated carved candidates.
-    /// - Parameters:
-    ///   - buffer: The raw disk or image bytes to scan.
-    ///   - baseOffset: The logical starting offset of this buffer on the source image.
-    ///   - maximumFileBytes: Upper bound on individual candidate file size (default: 64 MiB).
-    ///   - sectorAlignment: Alignment boundary to search for file starts (typically 512 bytes).
-    ///   - allowedKinds: Optional set of signature kinds to carve; nil admits all supported kinds.
+    /// Scan relative to the first byte of this buffer. baseOffset labels results.
     public static func carve(
         in buffer: Data,
         baseOffset: UInt64 = 0,
@@ -68,34 +56,43 @@ public enum ParallelFileCarver {
         sectorAlignment: Int = 512,
         allowedKinds: Set<CarvedFileKind>? = nil
     ) -> [CarvedCandidate] {
-        (try? carveChunk(
-            buffer: buffer,
-            chunkStart: baseOffset,
-            fd: -1,
-            totalBytes: baseOffset + UInt64(buffer.count),
-            maximumFileBytes: maximumFileBytes,
-            sectorAlignment: sectorAlignment,
-            allowedKinds: allowedKinds
-        )) ?? []
+        (try? carveChunk(buffer: buffer, chunkStart: baseOffset, maximumFileBytes: maximumFileBytes,
+                         sectorAlignment: sectorAlignment, allowedKinds: allowedKinds)) ?? []
     }
 
-    /// Reads exactly `count` bytes from `fd` at logical offset `offset`, retrying on EINTR.
-    /// Returns fewer than `count` bytes only if end of file is reached.
+    private static func checkCancellation(_ cancellation: (@Sendable () -> Bool)?) throws {
+        if Task.isCancelled || cancellation?() == true { throw RecoveryFailure.cancelled }
+    }
+
+    /// Read up to count bytes. Only EOF may return fewer. A scan requires all requested bytes.
     public static func preadFully(fd: Int32, offset: UInt64, count: Int) throws -> Data {
-        guard count > 0 else { return Data() }
-        var buffer = Data(count: count)
+        try read(fd: fd, offset: offset, count: count, requireFull: false, cancellation: nil)
+    }
+
+    private static func read(
+        fd: Int32, offset: UInt64, count: Int, requireFull: Bool, cancellation: (@Sendable () -> Bool)?
+    ) throws -> Data {
+        guard count >= 0 else { throw RecoveryFailure.io(EINVAL) }
+        guard let position = off_t(exactly: offset), count <= off_t.max - position,
+              UInt64(count) <= RecoveryLimits.maximumFileBytes else { throw RecoveryFailure.io(EOVERFLOW) }
+        var buffer = Data()
         var totalRead = 0
         while totalRead < count {
-            let toRead = count - totalRead
-            let bytes = buffer.withUnsafeMutableBytes { raw in
-                pread(fd, raw.baseAddress!.advanced(by: totalRead), toRead, off_t(offset + UInt64(totalRead)))
+            try checkCancellation(cancellation)
+            // Avoid a single untrusted allocation before a short read or bad descriptor.
+            let toRead = min(4_194_304, count - totalRead)
+            buffer.count = totalRead + toRead
+            let (bytes, error) = buffer.withUnsafeMutableBytes { raw in
+                let result = pread(fd, raw.baseAddress!.advanced(by: totalRead), toRead, position + off_t(totalRead))
+                return (result, errno)
             }
             if bytes < 0 {
-                if errno == EINTR { continue }
-                throw RecoveryFailure.io(errno)
+                if error == EINTR { continue }
+                throw RecoveryFailure.io(error)
             }
             if bytes == 0 {
-                buffer.removeSubrange(totalRead..<count)
+                if requireFull { throw RecoveryFailure.sourceChanged }
+                buffer.count = totalRead
                 break
             }
             totalRead += bytes
@@ -103,8 +100,8 @@ public enum ParallelFileCarver {
         return buffer
     }
 
-    /// Scans an in-memory chunk buffer, optionally reading contiguous sector runs from `fd`
-    /// via `pread` when candidate lengths exceed the chunk boundary up to `maximumFileBytes`.
+    /// A standalone chunk owns every start in the buffer. An optional descriptor supplies
+    /// contiguous bytes beyond its end, up to the file and caller's candidate limits.
     public static func carveChunk(
         buffer: Data,
         chunkStart: UInt64,
@@ -114,212 +111,102 @@ public enum ParallelFileCarver {
         sectorAlignment: Int = 512,
         allowedKinds: Set<CarvedFileKind>? = nil
     ) throws -> [CarvedCandidate] {
+        try scan(buffer: buffer, start: chunkStart, owned: buffer.count, fd: fd, totalBytes: totalBytes,
+                 maximumFileBytes: maximumFileBytes, alignment: sectorAlignment, allowedKinds: allowedKinds,
+                 cancellation: nil)
+    }
+
+    private static func scan(
+        buffer: Data, start: UInt64, owned: Int, fd: Int32, totalBytes: UInt64,
+        maximumFileBytes: UInt64, alignment: Int, allowedKinds: Set<CarvedFileKind>?,
+        cancellation: (@Sendable () -> Bool)?
+    ) throws -> [CarvedCandidate] {
+        guard alignment > 0 else { throw RecoveryFailure.io(EINVAL) }
+        let (end, overflow) = start.addingReportingOverflow(UInt64(buffer.count))
+        guard !overflow, totalBytes == 0 || end <= totalBytes else { throw RecoveryFailure.sourceUnsupported }
+        let limit = min(maximumFileBytes, RecoveryLimits.maximumFileBytes)
         var candidates: [CarvedCandidate] = []
-        let count = buffer.count
-        guard count >= 16 else { return candidates }
-
-        func isAllowed(_ kind: CarvedFileKind) -> Bool {
-            allowedKinds == nil || allowedKinds!.contains(kind)
-        }
-
         var offset = 0
-        while offset + 16 <= count {
-            let absoluteOffset = chunkStart + UInt64(offset)
-
-            // JPEG: SOI 0xFF 0xD8 0xFF
-            if isAllowed(.jpeg), offset + 4 <= count,
-               buffer[buffer.startIndex + offset] == 0xFF,
-               buffer[buffer.startIndex + offset + 1] == 0xD8,
-               buffer[buffer.startIndex + offset + 2] == 0xFF {
-                if let jpeg = carveJPEG(in: buffer, start: offset, maxBytes: maximumFileBytes) {
-                    candidates.append(CarvedCandidate(kind: .jpeg, offsetInSource: absoluteOffset,
-                                                     byteCount: UInt64(jpeg.count), data: jpeg))
-                    let advance = max(sectorAlignment, ((jpeg.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                    offset += advance
-                    continue
-                } else if fd >= 0 {
-                    let available = min(maximumFileBytes, totalBytes > absoluteOffset ? totalBytes - absoluteOffset : 0)
-                    if available > UInt64(count - offset),
-                       let extended = try? preadFully(fd: fd, offset: absoluteOffset, count: Int(available)) {
-                        if let jpeg = carveJPEG(in: extended, start: 0, maxBytes: maximumFileBytes) {
-                            candidates.append(CarvedCandidate(kind: .jpeg, offsetInSource: absoluteOffset,
-                                                             byteCount: UInt64(jpeg.count), data: jpeg))
-                            let advance = max(sectorAlignment, ((jpeg.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                            offset += advance
-                            continue
-                        }
-                    }
-                }
+        var lastCheck = 0
+        while offset < owned, buffer.count - offset >= 4 {
+            if offset == 0 || offset - lastCheck >= 262_144 {
+                try checkCancellation(cancellation)
+                lastCheck = offset
             }
-
-            // PNG: 89 50 4E 47 0D 0A 1A 0A
-            if isAllowed(.png), offset + 8 <= count,
-               buffer[buffer.startIndex + offset] == 0x89,
-               buffer[buffer.startIndex + offset + 1] == 0x50,
-               buffer[buffer.startIndex + offset + 2] == 0x4E,
-               buffer[buffer.startIndex + offset + 3] == 0x47,
-               buffer[buffer.startIndex + offset + 4] == 0x0D,
-               buffer[buffer.startIndex + offset + 5] == 0x0A,
-               buffer[buffer.startIndex + offset + 6] == 0x1A,
-               buffer[buffer.startIndex + offset + 7] == 0x0A {
-                if let png = carvePNG(in: buffer, start: offset, maxBytes: maximumFileBytes) {
-                    candidates.append(CarvedCandidate(kind: .png, offsetInSource: absoluteOffset,
-                                                     byteCount: UInt64(png.count), data: png))
-                    let advance = max(sectorAlignment, ((png.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                    offset += advance
-                    continue
-                } else if fd >= 0 {
-                    let available = min(maximumFileBytes, totalBytes > absoluteOffset ? totalBytes - absoluteOffset : 0)
-                    if available > UInt64(count - offset),
-                       let extended = try? preadFully(fd: fd, offset: absoluteOffset, count: Int(available)) {
-                        if let png = carvePNG(in: extended, start: 0, maxBytes: maximumFileBytes) {
-                            candidates.append(CarvedCandidate(kind: .png, offsetInSource: absoluteOffset,
-                                                             byteCount: UInt64(png.count), data: png))
-                            let advance = max(sectorAlignment, ((png.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                            offset += advance
-                            continue
-                        }
-                    }
-                }
+            let absolute = start + UInt64(offset)
+            var length = 1
+            if let kind = signature(in: buffer, offset: offset, allowed: allowedKinds),
+               let data = try recover(kind, buffer: buffer, offset: offset, absolute: absolute, fd: fd,
+                                      totalBytes: totalBytes, limit: limit, cancellation: cancellation) {
+                guard candidates.count < RecoveryLimits.maximumCandidateFiles else { throw RecoveryFailure.outputLimit }
+                length = data.count
+                candidates.append(CarvedCandidate(kind: kind, offsetInSource: absolute,
+                                                   byteCount: UInt64(length), data: data))
             }
-
-            // PDF: %PDF-
-            if isAllowed(.pdf), offset + 5 <= count,
-               buffer[buffer.startIndex + offset] == 0x25,
-               buffer[buffer.startIndex + offset + 1] == 0x50,
-               buffer[buffer.startIndex + offset + 2] == 0x44,
-               buffer[buffer.startIndex + offset + 3] == 0x46,
-               buffer[buffer.startIndex + offset + 4] == 0x2D {
-                if let pdf = carvePDF(in: buffer, start: offset, maxBytes: maximumFileBytes) {
-                    candidates.append(CarvedCandidate(kind: .pdf, offsetInSource: absoluteOffset,
-                                                     byteCount: UInt64(pdf.count), data: pdf))
-                    let advance = max(sectorAlignment, ((pdf.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                    offset += advance
-                    continue
-                } else if fd >= 0 {
-                    let available = min(maximumFileBytes, totalBytes > absoluteOffset ? totalBytes - absoluteOffset : 0)
-                    if available > UInt64(count - offset),
-                       let extended = try? preadFully(fd: fd, offset: absoluteOffset, count: Int(available)) {
-                        if let pdf = carvePDF(in: extended, start: 0, maxBytes: maximumFileBytes) {
-                            candidates.append(CarvedCandidate(kind: .pdf, offsetInSource: absoluteOffset,
-                                                             byteCount: UInt64(pdf.count), data: pdf))
-                            let advance = max(sectorAlignment, ((pdf.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                            offset += advance
-                            continue
-                        }
-                    }
-                }
-            }
-
-            // ZIP / DOCX: 50 4B 03 04
-            if isAllowed(.zip), offset + 4 <= count,
-               buffer[buffer.startIndex + offset] == 0x50,
-               buffer[buffer.startIndex + offset + 1] == 0x4B,
-               buffer[buffer.startIndex + offset + 2] == 0x03,
-               buffer[buffer.startIndex + offset + 3] == 0x04 {
-                if let zip = carveZIP(in: buffer, start: offset, maxBytes: maximumFileBytes) {
-                    candidates.append(CarvedCandidate(kind: .zip, offsetInSource: absoluteOffset,
-                                                     byteCount: UInt64(zip.count), data: zip))
-                    let advance = max(sectorAlignment, ((zip.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                    offset += advance
-                    continue
-                } else if fd >= 0 {
-                    let available = min(maximumFileBytes, totalBytes > absoluteOffset ? totalBytes - absoluteOffset : 0)
-                    if available > UInt64(count - offset),
-                       let extended = try? preadFully(fd: fd, offset: absoluteOffset, count: Int(available)) {
-                        if let zip = carveZIP(in: extended, start: 0, maxBytes: maximumFileBytes) {
-                            candidates.append(CarvedCandidate(kind: .zip, offsetInSource: absoluteOffset,
-                                                             byteCount: UInt64(zip.count), data: zip))
-                            let advance = max(sectorAlignment, ((zip.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                            offset += advance
-                            continue
-                        }
-                    }
-                }
-            }
-
-            // SQLite: "SQLite format 3\0"
-            if isAllowed(.sqlite), offset + 100 <= count {
-                let sqliteMagic: [UInt8] = [0x53, 0x51, 0x4C, 0x69, 0x74, 0x65, 0x20, 0x66, 0x6F, 0x72, 0x6D, 0x61, 0x74, 0x20, 0x33, 0x00]
-                var matches = true
-                for i in 0..<16 {
-                    if buffer[buffer.startIndex + offset + i] != sqliteMagic[i] {
-                        matches = false; break
-                    }
-                }
-                if matches {
-                    if let sqlite = carveSQLite(in: buffer, start: offset, maxBytes: maximumFileBytes) {
-                        candidates.append(CarvedCandidate(kind: .sqlite, offsetInSource: absoluteOffset,
-                                                         byteCount: UInt64(sqlite.count), data: sqlite))
-                        let advance = max(sectorAlignment, ((sqlite.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                        offset += advance
-                        continue
-                    } else if fd >= 0 {
-                        let rawPageSize = Int(buffer[buffer.startIndex + offset + 16]) << 8 | Int(buffer[buffer.startIndex + offset + 17])
-                        let pageSize = rawPageSize == 1 ? 65536 : rawPageSize
-                        if [512, 1024, 2048, 4096, 8192, 16384, 32768, 65536].contains(pageSize) {
-                            let pageCount = Int(buffer[buffer.startIndex + offset + 28]) << 24 |
-                                            Int(buffer[buffer.startIndex + offset + 29]) << 16 |
-                                            Int(buffer[buffer.startIndex + offset + 30]) << 8 |
-                                            Int(buffer[buffer.startIndex + offset + 31])
-                            if pageCount > 0 {
-                                let (totalDBBytes, overflow) = UInt64(pageCount).multipliedReportingOverflow(by: UInt64(pageSize))
-                                if !overflow, totalDBBytes <= maximumFileBytes, absoluteOffset + totalDBBytes <= totalBytes {
-                                    if let dbData = try? preadFully(fd: fd, offset: absoluteOffset, count: Int(totalDBBytes)) {
-                                        candidates.append(CarvedCandidate(kind: .sqlite, offsetInSource: absoluteOffset,
-                                                                         byteCount: totalDBBytes, data: dbData))
-                                        let advance = max(sectorAlignment, ((Int(totalDBBytes) + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                                        offset += advance
-                                        continue
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // MP4 / MOV: ftyp at offset 4..7
-            if isAllowed(.mp4), offset + 12 <= count,
-               buffer[buffer.startIndex + offset + 4] == 0x66,
-               buffer[buffer.startIndex + offset + 5] == 0x74,
-               buffer[buffer.startIndex + offset + 6] == 0x79,
-               buffer[buffer.startIndex + offset + 7] == 0x70 {
-                if let mp4 = carveMP4(in: buffer, start: offset, maxBytes: maximumFileBytes) {
-                    candidates.append(CarvedCandidate(kind: .mp4, offsetInSource: absoluteOffset,
-                                                     byteCount: UInt64(mp4.count), data: mp4))
-                    let advance = max(sectorAlignment, ((mp4.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                    offset += advance
-                    continue
-                } else if fd >= 0 {
-                    let available = min(maximumFileBytes, totalBytes > absoluteOffset ? totalBytes - absoluteOffset : 0)
-                    if available > UInt64(count - offset),
-                       let extended = try? preadFully(fd: fd, offset: absoluteOffset, count: Int(available)) {
-                        if let mp4 = carveMP4(in: extended, start: 0, maxBytes: maximumFileBytes) {
-                            candidates.append(CarvedCandidate(kind: .mp4, offsetInSource: absoluteOffset,
-                                                             byteCount: UInt64(mp4.count), data: mp4))
-                            let advance = max(sectorAlignment, ((mp4.count + sectorAlignment - 1) / sectorAlignment) * sectorAlignment)
-                            offset += advance
-                            continue
-                        }
-                    }
-                }
-            }
-
-            offset += sectorAlignment
+            // Advance by whole sectors only after proving the next offset is representable.
+            let sectors = (length - 1) / alignment + 1
+            guard sectors <= (owned - offset - 1) / alignment else { break }
+            offset += sectors * alignment
         }
-
         return candidates
     }
 
-    private struct ChunkRange: Sendable {
-        let index: Int
-        let start: UInt64
-        let length: Int
+    private static let sqliteMagic = Data("SQLite format 3\0".utf8)
+    private static let pngMagic = Data([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+    private static func signature(in buffer: Data, offset: Int, allowed: Set<CarvedFileKind>?) -> CarvedFileKind? {
+        func accepts(_ kind: CarvedFileKind) -> Bool { allowed?.contains(kind) ?? true }
+        let i = buffer.startIndex + offset
+        switch buffer[i] {
+        case 0xff where accepts(.jpeg) && buffer[i + 1] == 0xd8 && buffer[i + 2] == 0xff: return .jpeg
+        case 0x89 where accepts(.png) && buffer[i...].starts(with: pngMagic): return .png
+        case 0x25 where accepts(.pdf) && buffer[i...].starts(with: "%PDF-".utf8): return .pdf
+        case 0x50 where accepts(.zip) && buffer[i...].starts(with: [0x50, 0x4b, 3, 4]): return .zip
+        case 0x53 where accepts(.sqlite) && buffer[i...].starts(with: sqliteMagic): return .sqlite
+        default: break
+        }
+        if accepts(.mp4), buffer.count - offset >= 12, buffer[i + 4] == 0x66,
+           buffer[i + 5] == 0x74, buffer[i + 6] == 0x79, buffer[i + 7] == 0x70 { return .mp4 }
+        return nil
     }
 
-    /// Streams an open file descriptor in 4 MiB chunks with 64 KiB boundary overlap, carving candidates concurrently.
-    /// Deduplicates candidate starts via `Set<UInt64>` and handles large files spanning beyond chunk boundaries.
+    private static func recover(
+        _ kind: CarvedFileKind, buffer: Data, offset: Int, absolute: UInt64, fd: Int32,
+        totalBytes: UInt64, limit: UInt64, cancellation: (@Sendable () -> Bool)?
+    ) throws -> Data? {
+        func parse(_ source: Data, at start: Int) -> Data? {
+            switch kind {
+            case .jpeg: carveJPEG(in: source, start: start, maxBytes: limit)
+            case .png: carvePNG(in: source, start: start, maxBytes: limit)
+            case .pdf: carvePDF(in: source, start: start, maxBytes: limit)
+            case .zip: carveZIP(in: source, start: start, maxBytes: limit)
+            case .sqlite: carveSQLite(in: source, start: start, maxBytes: limit)
+            case .mp4: carveMP4(in: source, start: start, maxBytes: limit)
+            }
+        }
+
+        if let complete = parse(buffer, at: offset) { return complete }
+        guard fd >= 0, totalBytes > absolute else { return nil }
+        var length = min(limit, totalBytes - absolute)
+        if kind == .sqlite {
+            guard let bytes = sqliteLength(in: buffer, start: offset), bytes <= length else { return nil }
+            length = bytes
+        }
+        let prefixLength = buffer.count - offset
+        guard length > UInt64(prefixLength) else { return nil }
+        let extended = try read(fd: fd, offset: absolute, count: Int(length), requireFull: true,
+                                cancellation: cancellation)
+        guard extended.prefix(prefixLength).elementsEqual(buffer[(buffer.startIndex + offset)...]) else {
+            throw RecoveryFailure.sourceChanged
+        }
+        return parse(extended, at: 0)
+    }
+
+    // Bound per-task input buffers independently of caller-supplied geometry.
+    private static let maximumChunkSize = 64 * 1024 * 1024
+
+    /// Read an ordinary image in parallel. A chunk owns a disjoint, sector-aligned range
+    /// of possible starts. Overlap supplies lookahead only and never counts toward progress.
     public static func carveStream(
         fromDescriptor fd: Int32,
         totalBytes: UInt64,
@@ -334,117 +221,79 @@ public enum ParallelFileCarver {
         bufferResults: Bool = true,
         onCandidate: (@Sendable (CarvedCandidate) throws -> Void)? = nil
     ) async throws -> [CarvedCandidate] {
+        try checkCancellation(cancellation)
         guard totalBytes > 0 else { return [] }
+        guard totalBytes <= RecoveryLimits.maximumImageBytes else { throw RecoveryFailure.sourceUnsupported }
+        guard chunkSize > 0, overlapSize >= 0, sectorAlignment > 0,
+              chunkSize <= maximumChunkSize, sectorAlignment <= maximumChunkSize / 2 else { throw RecoveryFailure.io(EINVAL) }
+        var info = stat()
+        guard fstat(fd, &info) == 0 else { throw RecoveryFailure.io(errno) }
+        guard info.st_mode & S_IFMT == S_IFREG else { throw RecoveryFailure.sourceUnsupported }
+        guard info.st_size >= totalBytes else { throw RecoveryFailure.sourceChanged }
 
-        let effectiveChunkSize = max(sectorAlignment * 2, chunkSize)
-        let effectiveOverlap = min(effectiveChunkSize / 2, max(0, overlapSize))
-        let step = effectiveChunkSize - effectiveOverlap
-        guard step > 0 else { return [] }
-
-        var chunkRanges: [ChunkRange] = []
-        var currentStart: UInt64 = 0
-        var index = 0
-        while currentStart < totalBytes {
-            let length = Int(min(UInt64(effectiveChunkSize), totalBytes - currentStart))
-            chunkRanges.append(ChunkRange(index: index, start: currentStart, length: length))
-            currentStart += UInt64(step)
-            index += 1
+        let width = max(2 * sectorAlignment, chunkSize)
+        let overlap = min(width / 2, overlapSize)
+        let step = (width - overlap) / sectorAlignment * sectorAlignment
+        // The last owned sector must expose a complete SQLite header, even with zero overlap.
+        let window = max(width, step + max(0, 100 - sectorAlignment))
+        var nextStart: UInt64 = 0
+        var scanned: UInt64 = 0
+        var results: [CarvedCandidate] = []
+        func report() {
+            progress?(RecoveryProgress(jobID: jobID, imageBytes: totalBytes, bytesRead: scanned,
+                                       phase: "Scanning file signatures", candidatesFound: results.count))
         }
-
-        progress?(RecoveryProgress(jobID: jobID, imageBytes: totalBytes, bytesRead: 0, phase: "Scanning file signatures", candidatesFound: 0))
-
-        var discoveredOffsets = Set<UInt64>()
-        var allCandidates: [CarvedCandidate] = []
-        var bytesScanned: UInt64 = 0
-
-        let concurrency = min(8, max(2, ProcessInfo.processInfo.activeProcessorCount))
-        let totalChunks = chunkRanges.count
-        var nextChunkIndex = 0
-
-        try await withThrowingTaskGroup(of: (Int, [CarvedCandidate], Int).self) { group in
+        report()
+        try await withThrowingTaskGroup(of: (Int, [CarvedCandidate]).self) { group in
             func submitNext() {
-                if nextChunkIndex < totalChunks {
-                    let chunk = chunkRanges[nextChunkIndex]
-                    nextChunkIndex += 1
-                    group.addTask {
-                        if Task.isCancelled || (cancellation?() == true) {
-                            throw RecoveryFailure.cancelled
-                        }
-                        let data = try preadFully(fd: fd, offset: chunk.start, count: chunk.length)
-                        if Task.isCancelled || (cancellation?() == true) {
-                            throw RecoveryFailure.cancelled
-                        }
-                        let candidates = try carveChunk(
-                            buffer: data,
-                            chunkStart: chunk.start,
-                            fd: fd,
-                            totalBytes: totalBytes,
-                            maximumFileBytes: maximumFileBytes,
-                            sectorAlignment: sectorAlignment,
-                            allowedKinds: allowedKinds
-                        )
-                        return (chunk.index, candidates, data.count)
-                    }
+                guard nextStart < totalBytes else { return }
+                let start = nextStart
+                let remaining = totalBytes - start
+                let length = Int(min(UInt64(window), remaining))
+                let owned = UInt64(length) == remaining ? length : step
+                nextStart += UInt64(owned)
+                group.addTask {
+                    let bytes = try read(fd: fd, offset: start, count: length, requireFull: true,
+                                         cancellation: cancellation)
+                    let hits = try scan(buffer: bytes, start: start, owned: owned, fd: fd, totalBytes: totalBytes,
+                                        maximumFileBytes: maximumFileBytes, alignment: sectorAlignment,
+                                        allowedKinds: allowedKinds, cancellation: cancellation)
+                    return (owned, hits)
                 }
             }
 
-            for _ in 0..<concurrency {
-                submitNext()
-            }
-
-            while let result = try await group.next() {
-                if Task.isCancelled || (cancellation?() == true) {
-                    group.cancelAll()
-                    throw RecoveryFailure.cancelled
+            for _ in 0..<min(8, max(2, ProcessInfo.processInfo.activeProcessorCount)) { submitNext() }
+            while let (owned, hits) = try await group.next() {
+                try checkCancellation(cancellation)
+                for candidate in hits {
+                    try checkCancellation(cancellation)
+                    guard results.count < RecoveryLimits.maximumCandidateFiles else { throw RecoveryFailure.outputLimit }
+                    try onCandidate?(candidate)
+                    results.append(bufferResults ? candidate : CarvedCandidate(
+                        kind: candidate.kind, offsetInSource: candidate.offsetInSource,
+                        byteCount: candidate.byteCount, data: Data()))
                 }
-
-                let (_, chunkCandidates, chunkBytes) = result
-                bytesScanned += UInt64(chunkBytes)
-
-                for candidate in chunkCandidates {
-                    if !discoveredOffsets.contains(candidate.offsetInSource) {
-                        discoveredOffsets.insert(candidate.offsetInSource)
-                        if bufferResults {
-                            allCandidates.append(candidate)
-                        } else {
-                            allCandidates.append(CarvedCandidate(
-                                kind: candidate.kind,
-                                offsetInSource: candidate.offsetInSource,
-                                byteCount: candidate.byteCount,
-                                data: Data()
-                            ))
-                        }
-                        try onCandidate?(candidate)
-                    }
-                }
-
-                let currentRead = min(totalBytes, bytesScanned)
-                progress?(RecoveryProgress(
-                    jobID: jobID,
-                    imageBytes: totalBytes,
-                    bytesRead: currentRead,
-                    phase: "Scanning file signatures",
-                    candidatesFound: discoveredOffsets.count
-                ))
-
+                try checkCancellation(cancellation)
+                scanned += UInt64(owned)
+                report()
                 submitNext()
             }
         }
-
-        allCandidates.sort { $0.offsetInSource < $1.offsetInSource }
-        return allCandidates
+        try checkCancellation(cancellation)
+        results.sort { $0.offsetInSource < $1.offsetInSource }
+        return results
     }
 
     // MARK: - Format Handlers
 
     /// Carves a JPEG: SOI `0xFF 0xD8 0xFF`, scans until EOI `0xFF 0xD9`.
     public static func carveJPEG(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
-        guard start + 4 <= buffer.count else { return nil }
+        guard start >= 0, start <= buffer.count - 4 else { return nil }
         guard buffer[buffer.startIndex + start] == 0xFF,
               buffer[buffer.startIndex + start + 1] == 0xD8,
               buffer[buffer.startIndex + start + 2] == 0xFF else { return nil }
 
-        let limit = min(buffer.count, start + Int(min(maxBytes, UInt64(Int.max))))
+        let limit = start + Int(min(maxBytes, UInt64(buffer.count - start)))
         var idx = start + 3
 
         while idx + 1 < limit {
@@ -460,13 +309,10 @@ public enum ParallelFileCarver {
 
     /// Carves a PNG: Magic `89 50 4E 47 0D 0A 1A 0A`, walks chunks until `IEND` + CRC.
     public static func carvePNG(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
-        guard start + 8 <= buffer.count else { return nil }
-        let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
-        for i in 0..<8 {
-            guard buffer[buffer.startIndex + start + i] == signature[i] else { return nil }
-        }
+        guard start >= 0, start <= buffer.count - 8 else { return nil }
+        guard buffer[(buffer.startIndex + start)...].starts(with: pngMagic) else { return nil }
 
-        let limit = min(buffer.count, start + Int(min(maxBytes, UInt64(Int.max))))
+        let limit = start + Int(min(maxBytes, UInt64(buffer.count - start)))
         var offset = start + 8
 
         while offset + 8 <= limit {
@@ -474,12 +320,13 @@ public enum ParallelFileCarver {
                            Int(buffer[buffer.startIndex + offset + 1]) << 16 |
                            Int(buffer[buffer.startIndex + offset + 2]) << 8 |
                            Int(buffer[buffer.startIndex + offset + 3])
-            guard chunkLen >= 0, offset + 8 + chunkLen + 4 <= limit else { return nil }
+            guard chunkLen <= limit - offset - 12 else { return nil }
 
             let chunkType = String(decoding: buffer.subdata(in: (buffer.startIndex + offset + 4)..<(buffer.startIndex + offset + 8)), as: UTF8.self)
             offset += 8 + chunkLen + 4 // Header (8) + Data (chunkLen) + CRC (4)
 
             if chunkType == "IEND" {
+                guard chunkLen == 0 else { return nil }
                 let totalLength = offset - start
                 return buffer.subdata(in: (buffer.startIndex + start)..<(buffer.startIndex + start + totalLength))
             }
@@ -489,18 +336,21 @@ public enum ParallelFileCarver {
 
     /// Carves a PDF: Starts with `%PDF-` (`25 50 44 46 2D`), scans for `%%EOF`.
     public static func carvePDF(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
-        guard start + 5 <= buffer.count else { return nil }
+        guard start >= 0, start <= buffer.count - 5 else { return nil }
         guard buffer[buffer.startIndex + start] == 0x25,     // %
               buffer[buffer.startIndex + start + 1] == 0x50, // P
               buffer[buffer.startIndex + start + 2] == 0x44, // D
               buffer[buffer.startIndex + start + 3] == 0x46, // F
               buffer[buffer.startIndex + start + 4] == 0x2D else { return nil } // -
 
-        let limit = min(buffer.count, start + Int(min(maxBytes, UInt64(Int.max))))
+        let limit = start + Int(min(maxBytes, UInt64(buffer.count - start)))
         var lastEOF: Int?
         var idx = start + 5
 
         while idx + 5 <= limit {
+            // Preserve incremental updates in one document, without merging the next PDF.
+            if lastEOF != nil, buffer[buffer.startIndex + idx] == 0x25,
+               buffer[(buffer.startIndex + idx)...].starts(with: "%PDF-".utf8) { break }
             if buffer[buffer.startIndex + idx] == 0x25 &&     // %
                buffer[buffer.startIndex + idx + 1] == 0x25 && // %
                buffer[buffer.startIndex + idx + 2] == 0x45 && // E
@@ -527,13 +377,13 @@ public enum ParallelFileCarver {
 
     /// Carves a ZIP archive: Header `50 4B 03 04`, finds End of Central Directory `50 4B 05 06`.
     public static func carveZIP(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
-        guard start + 4 <= buffer.count else { return nil }
+        guard start >= 0, start <= buffer.count - 4 else { return nil }
         guard buffer[buffer.startIndex + start] == 0x50,     // P
               buffer[buffer.startIndex + start + 1] == 0x4B, // K
               buffer[buffer.startIndex + start + 2] == 0x03,
               buffer[buffer.startIndex + start + 3] == 0x04 else { return nil }
 
-        let limit = min(buffer.count, start + Int(min(maxBytes, UInt64(Int.max))))
+        let limit = start + Int(min(maxBytes, UInt64(buffer.count - start)))
         var idx = start + 4
 
         while idx + 22 <= limit {
@@ -554,11 +404,15 @@ public enum ParallelFileCarver {
 
     /// Carves SQLite 3: Header `SQLite format 3\000` (16 bytes). Reads page size and page count.
     public static func carveSQLite(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
-        guard start + 100 <= buffer.count else { return nil }
-        let signature = Array("SQLite format 3\0".utf8)
-        for i in 0..<16 {
-            guard buffer[buffer.startIndex + start + i] == signature[i] else { return nil }
-        }
+        guard let length = sqliteLength(in: buffer, start: start),
+              length <= maxBytes, length <= UInt64(buffer.count - start) else { return nil }
+        let first = buffer.startIndex + start
+        return buffer.subdata(in: first..<(first + Int(length)))
+    }
+
+    private static func sqliteLength(in buffer: Data, start: Int) -> UInt64? {
+        guard start >= 0, start <= buffer.count - 100,
+              buffer[(buffer.startIndex + start)...].starts(with: sqliteMagic) else { return nil }
 
         // Page size at offset 16 (2 bytes, big-endian)
         let rawPageSize = Int(buffer[buffer.startIndex + start + 16]) << 8 | Int(buffer[buffer.startIndex + start + 17])
@@ -572,22 +426,20 @@ public enum ParallelFileCarver {
                         Int(buffer[buffer.startIndex + start + 31])
         guard pageCount > 0 else { return nil }
 
-        let (totalBytes, overflow) = UInt64(pageCount).multipliedReportingOverflow(by: UInt64(pageSize))
-        guard !overflow, totalBytes <= maxBytes, start + Int(totalBytes) <= buffer.count else { return nil }
-
-        return buffer.subdata(in: (buffer.startIndex + start)..<(buffer.startIndex + start + Int(totalBytes)))
+        // The page count is 32 bits and page size is at most 2^16 bytes.
+        return UInt64(pageCount) * UInt64(pageSize)
     }
 
     /// Carves an MP4 / MOV file: 4-byte box size + `ftyp` (offset 4..7). Walks top-level boxes.
     public static func carveMP4(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
-        guard start + 12 <= buffer.count else { return nil }
+        guard start >= 0, start <= buffer.count - 12 else { return nil }
         guard buffer[buffer.startIndex + start + 4] == 0x66 && // f
               buffer[buffer.startIndex + start + 5] == 0x74 && // t
               buffer[buffer.startIndex + start + 6] == 0x79 && // y
               buffer[buffer.startIndex + start + 7] == 0x70 else { return nil } // p
 
-        let limit = min(buffer.count, start + Int(min(maxBytes, UInt64(Int.max))))
-        let maxLimit = start + Int(min(maxBytes, UInt64(Int.max)))
+        let limit = start + Int(min(maxBytes, UInt64(buffer.count - start)))
+        let canExtend = UInt64(buffer.count - start) < maxBytes
         var offset = start
         var totalLength = 0
         var hasMoov = false
@@ -607,6 +459,7 @@ public enum ParallelFileCarver {
             guard typeBytes.allSatisfy({ (32...126).contains($0) }) else { break }
             let boxType = String(decoding: typeBytes, as: UTF8.self)
 
+            let mediaBox = boxType == "moov" || boxType == "mdat" || boxType == "moof"
             var boxSize = rawBoxSize
             if boxSize == 1 {
                 if offset + 16 <= limit {
@@ -614,20 +467,21 @@ public enum ParallelFileCarver {
                     for i in 0..<8 {
                         largeSize = (largeSize << 8) | UInt64(buffer[buffer.startIndex + offset + 8 + i])
                     }
-                    guard largeSize >= 16, largeSize <= UInt64(Int.max) else { break }
+                    guard largeSize >= 16, largeSize <= UInt64(Int.max) else { return nil }
                     boxSize = Int(largeSize)
-                } else if limit < maxLimit {
-                    return nil
                 } else {
-                    break
+                    return nil
                 }
             }
 
-            let boxEnd = UInt64(offset - start) + UInt64(boxSize)
-            guard boxEnd <= maxBytes else { break }
+            // A declared media box beyond the candidate limit is not a complete file.
+            guard UInt64(boxSize) <= maxBytes - UInt64(offset - start) else {
+                if mediaBox { return nil }
+                break
+            }
 
-            if offset + boxSize > limit {
-                if limit < maxLimit {
+            if boxSize > limit - offset {
+                if canExtend {
                     // Box extends beyond available buffer, but fits within maxBytes.
                     // Signal incomplete container to allow preadFully to fetch extended stream.
                     return nil
@@ -643,15 +497,15 @@ public enum ParallelFileCarver {
             if boxType == "moof" { hasMoof = true }
 
             // After a terminal media/metadata box, inspect the next boundary
-            if boxType == "moov" || boxType == "mdat" || boxType == "moof" {
+            if mediaBox {
                 if offset >= limit {
-                    if limit < maxLimit && (!hasMoov || (!hasMdat && !hasMoof)) {
+                    if canExtend && (!hasMoov || (!hasMdat && !hasMoof)) {
                         return nil
                     }
                     break
                 }
                 if offset + 8 > limit {
-                    if limit < maxLimit && (!hasMoov || (!hasMdat && !hasMoof)) {
+                    if canExtend && (!hasMoov || (!hasMdat && !hasMoof)) {
                         return nil
                     }
                     break
