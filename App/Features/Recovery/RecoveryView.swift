@@ -27,7 +27,7 @@ struct RecoveryView: View {
                 FileSignatureFilterCard(selectedSignatures: $selectedSignatures)
 
                 // PartitionDoctor Card
-                PartitionDoctorCard(sourceImage: model.sourceImage)
+                PartitionDoctorCard(model: model)
 
                 // Scan Action Bar
                 HStack(spacing: 12) {
@@ -119,7 +119,7 @@ private struct RecoveryHeaderCard: View {
                                 style: providerAvailable ? .emerald : .amber
                             )
                         }
-                        Text("Scan flat disk images for orphaned file candidates and analyze GPT/MBR partition tables. Recovery operates in read-only mode and never mutates the source.")
+                        Text("Scanning and partition checks are read-only. Repair writes to the selected image only after you confirm.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -145,7 +145,7 @@ private struct RecoverySourcePicker: View {
     @Bindable var model: RecoveryModel
 
     var body: some View {
-        BentoCard(title: "Read-Only Disk Image", subtitle: "Flat byte-for-byte image file", systemImage: "opticaldisc") {
+        BentoCard(title: "Disk Image", subtitle: "Flat byte-for-byte image file", systemImage: "opticaldisc") {
             VStack(alignment: .leading, spacing: 10) {
                 if let source = model.sourceImage {
                     HStack(spacing: 8) {
@@ -311,325 +311,124 @@ private struct FileSignatureFilterCard: View {
 
 // MARK: - PartitionDoctor Card
 
-struct PartitionDoctorCard: View {
-    let sourceImage: URL?
-    var deviceName: String? = nil
-    var allowRepair: Bool = true
+private struct PartitionDoctorCard: View {
+    let model: RecoveryModel
+    @State private var pendingRepair: PartitionReviewModel.Confirmation?
 
-    @State private var analysis: PartitionDoctor.GPTAnalysis?
-    @State private var isAnalyzing = false
-    @State private var isRepairing = false
-    @State private var statusMessage: String?
-    @State private var isErrorMessage = false
+    private var review: PartitionReviewModel { model.partitionReview }
 
     private var badgeTitle: String {
-        guard sourceImage != nil else { return "Standby" }
-        if isAnalyzing { return "Analyzing…" }
-        guard let analysis else { return "No Table" }
-        if analysis.isRepairable { return "Repairable" }
-        if analysis.isSynchronized { return "Synchronized" }
-        return "Corrupted"
+        if review.isAnalyzing { return "Inspecting…" }
+        if review.isRepairing { return "Repair in progress" }
+        if review.hasError { return "Check image" }
+        guard let result = review.analysis else { return "No review" }
+        if result.isRepairable { return "Repair available" }
+        if result.isSynchronized && result.mbrStatus == .validProtective { return "Copies match" }
+        return "Review required"
     }
 
     private var badgeStyle: StatusBadgeStyle {
-        guard sourceImage != nil else { return .neutral }
-        if isAnalyzing { return .blue }
-        guard let analysis else { return .neutral }
-        if analysis.isRepairable { return .amber }
-        if analysis.isSynchronized { return .emerald }
-        return .amber
+        if review.isBusy { return .blue }
+        if review.hasError { return .red }
+        guard let result = review.analysis else { return .neutral }
+        return result.isSynchronized && result.mbrStatus == .validProtective ? .emerald : .amber
     }
 
     var body: some View {
         BentoCard(
-            title: "PartitionDoctor Diagnostic",
-            subtitle: deviceName.map { "\($0) · MBR / GPT Header & Backup Integrity" } ?? "MBR / GPT Header & Backup Table Integrity",
-            systemImage: "stethoscope",
-            badge: badgeTitle,
-            badgeStyle: badgeStyle
+            title: "Partition table", subtitle: "Protective MBR and both GPT copies in the selected image",
+            systemImage: "stethoscope", badge: badgeTitle, badgeStyle: badgeStyle
         ) {
-            VStack(alignment: .leading, spacing: 14) {
-                if let sourceImage {
-                    if isAnalyzing {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text("Inspecting LBA 0 (MBR), Primary GPT, and Backup GPT tables…")
-                                .font(.caption)
+            VStack(alignment: .leading, spacing: 12) {
+                if review.isBusy {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(review.isRepairing ? "Writing and checking the repaired copy…" : "Checking the image’s partition tables…")
+                    }
+                } else if let result = review.analysis {
+                    status(result)
+                    if let confirmation = review.confirmation {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(result.primaryValid
+                                 ? "The primary table can rebuild the backup copy."
+                                 : "The backup table can restore the primary copy.")
+                            Text("Repair changes the selected image in place. Keep a separate, untouched copy first.")
+                                .font(.callout)
                                 .foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 4)
-                    } else if let analysis {
-                        // 1. Live Status Badge Pills
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 220), spacing: 8)], spacing: 8) {
-                            StatusBadgePill(
-                                title: "MBR: \(analysis.mbrStatus.rawValue)",
-                                style: analysis.mbrStatus == .validProtective ? .emerald : (analysis.mbrStatus == .hybrid ? .amber : .neutral)
-                            )
-                            StatusBadgePill(
-                                title: analysis.primaryValid ? "Primary: Valid (CRC OK)" : "Primary: Corrupted",
-                                style: analysis.primaryValid ? .emerald : .red
-                            )
-                            StatusBadgePill(
-                                title: analysis.backupValid ? "Backup: Valid (CRC OK)" : "Backup: Corrupted",
-                                style: analysis.backupValid ? .emerald : .red
-                            )
-                            StatusBadgePill(
-                                title: analysis.isSynchronized ? "Synchronized" : "Desynchronized",
-                                style: analysis.isSynchronized ? .emerald : .amber
-                            )
-                        }
-
-                        // 2. Dual Table Telemetry
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    Circle().fill(analysis.primaryValid ? Color.green : Color.red).frame(width: 8, height: 8)
-                                    Text("Primary GPT (LBA 1)")
-                                        .font(.caption.bold())
-                                }
-                                Text("Signature: \(analysis.primaryHeader?.signature ?? "EFI PART (Corrupt)")")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                Text("Header CRC32: \(analysis.primaryHeader != nil ? "Valid" : "Invalid")")
-                                    .font(.caption2)
-                                    .foregroundStyle(analysis.primaryValid ? Color.secondary : Color.red)
-                                if let primary = analysis.primaryHeader {
-                                    Text("Entries CRC: \(String(format: "0x%08X", primary.entriesCRC))")
-                                        .font(.caption2)
-                                        .monospaced()
-                                        .foregroundStyle(.secondary)
-                                }
+                            Button(result.primaryValid ? "Rebuild Backup GPT…" : "Restore Primary GPT…") {
+                                pendingRepair = confirmation
                             }
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    Circle().fill(analysis.backupValid ? Color.green : Color.red).frame(width: 8, height: 8)
-                                    Text("Backup GPT (LBA End)")
-                                        .font(.caption.bold())
-                                }
-                                Text("Signature: \(analysis.backupHeader?.signature ?? "EFI PART (Corrupt)")")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                Text("Header CRC32: \(analysis.backupValid ? "Valid" : "Invalid")")
-                                    .font(.caption2)
-                                    .foregroundStyle(analysis.backupValid ? Color.secondary : Color.red)
-                                if let backup = analysis.backupHeader {
-                                    Text("Entries CRC: \(String(format: "0x%08X", backup.entriesCRC))")
-                                        .font(.caption2)
-                                        .monospaced()
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .disabled(!model.canReviewPartitionTable)
+                            .accessibilityIdentifier("recovery.partition-repair")
                         }
-
-                        // 3. Partition Table List
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Partition Records (\(analysis.entries.count))")
-                                .font(.caption.bold())
-                                .foregroundStyle(.secondary)
-
-                            if analysis.entries.isEmpty {
-                                Text("No active GPT partition records found in parsed tables.")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                ForEach(Array(analysis.entries.enumerated()), id: \.offset) { _, entry in
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "internaldrive")
-                                            .font(.caption)
-                                            .foregroundStyle(.blue)
-                                        Text(entry.name.isEmpty ? "Basic Data Partition" : entry.name)
-                                            .font(.caption.weight(.medium))
-                                            .lineLimit(1)
-                                        Spacer()
-                                        Text("LBA \(entry.startingLBA)–\(entry.endingLBA)")
-                                            .font(.caption2)
-                                            .monospacedDigit()
-                                            .foregroundStyle(.secondary)
-                                        Text(ByteCountFormatter.string(fromByteCount: Int64(entry.sectorCount * 512), countStyle: .file))
-                                            .font(.caption2.bold())
-                                            .monospacedDigit()
-                                    }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Color.primary.opacity(0.02), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                                }
-                            }
-                        }
-
-                        // 4. Interactive 1-Click Repair Action
-                        if analysis.isRepairable {
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack(alignment: .top, spacing: 8) {
-                                    Image(systemName: "wrench.and.screwdriver.fill")
-                                        .foregroundStyle(.orange)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("Partition Table Desynchronization Detected")
-                                            .font(.caption.bold())
-                                            .foregroundStyle(.orange)
-                                        Text(
-                                            !analysis.primaryValid && analysis.backupValid
-                                                ? "Primary GPT header is corrupted. The backup partition table at LBA End is intact and can restore primary partition geometries."
-                                                : "Backup GPT header is corrupted or missing. The primary partition table at LBA 1 is intact and can rebuild the backup table."
-                                        )
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                    }
-                                }
-
-                                HStack(spacing: 12) {
-                                    if allowRepair {
-                                        Button {
-                                            Task { await performRepair() }
-                                        } label: {
-                                            Label(
-                                                !analysis.primaryValid && analysis.backupValid
-                                                    ? "1-Click Restore Primary GPT from Backup"
-                                                    : "1-Click Rebuild Backup GPT from Primary",
-                                                systemImage: "bolt.shield.fill"
-                                            )
-                                        }
-                                        .buttonStyle(.borderedProminent)
-                                        .tint(.orange)
-                                        .disabled(isRepairing)
-                                        .accessibilityIdentifier("recovery.partition-repair")
-
-                                        if isRepairing {
-                                            HStack(spacing: 6) {
-                                                ProgressView().controlSize(.small)
-                                                Text("Writing in-place sector repair and verifying CRC32…")
-                                                    .font(.caption2)
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                        }
-                                    } else {
-                                        HStack(spacing: 6) {
-                                            Image(systemName: "lock.shield.fill")
-                                                .foregroundStyle(.orange)
-                                            Text("Protected disk: in-place repair disabled to protect system storage.")
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(Color.orange.opacity(0.3), lineWidth: 1)
-                            )
-                        }
-
-                        // 5. Status / Confirmation Message
-                        if let statusMessage {
-                            HStack(spacing: 6) {
-                                Image(systemName: isErrorMessage ? "xmark.circle.fill" : "checkmark.circle.fill")
-                                    .foregroundStyle(isErrorMessage ? Color.red : Color.green)
-                                Text(statusMessage)
-                                    .font(.caption)
-                                    .foregroundStyle(isErrorMessage ? Color.red : Color.green)
-                            }
-                            .accessibilityIdentifier("recovery.partition-repair-status")
-                        }
-
-                        // Re-verify Action
-                        HStack {
-                            Spacer()
-                            Button {
-                                Task { await analyzeTarget() }
-                            } label: {
-                                Label("Re-verify Partition Table", systemImage: "arrow.clockwise")
-                                    .font(.caption2)
-                            }
-                            .buttonStyle(.borderless)
-                            .disabled(isAnalyzing || isRepairing)
-                        }
-                    } else {
-                        Text("PartitionDoctor could not read a recognized GPT or MBR structure from this source.")
-                            .font(.caption)
+                    } else if !result.isSynchronized || result.mbrStatus != .validProtective {
+                        Text("These records do not establish a safe repair. You can still scan the image for files.")
+                            .font(.callout)
                             .foregroundStyle(.secondary)
                     }
-                } else {
-                    // Standby State
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Select a disk image above to run dynamic PartitionDoctor diagnostics.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-
-                        HStack(spacing: 12) {
-                            HStack(spacing: 6) {
-                                Circle().fill(Color.secondary.opacity(0.4)).frame(width: 8, height: 8)
-                                Text("LBA 0 MBR: Standby")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            HStack(spacing: 6) {
-                                Circle().fill(Color.secondary.opacity(0.4)).frame(width: 8, height: 8)
-                                Text("Primary GPT: Standby")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            HStack(spacing: 6) {
-                                Circle().fill(Color.secondary.opacity(0.4)).frame(width: 8, height: 8)
-                                Text("Backup GPT: Standby")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(8)
-                        .background(Color.primary.opacity(0.02), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
+                } else if review.message == nil {
+                    Text("Choose a flat disk image to inspect its partition table. Only image files are supported.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                if let message = review.message {
+                    Label(message, systemImage: review.hasError ? "exclamationmark.triangle" : "checkmark.circle")
+                        .foregroundStyle(review.hasError ? Color.red : Color.green)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("recovery.partition-repair-status")
+                }
+                if review.image != nil && !review.isBusy {
+                    Button("Check Partition Table Again", systemImage: "arrow.clockwise", action: model.analyzePartitionTable)
+                        .buttonStyle(.borderless)
+                        .disabled(!model.canReviewPartitionTable)
+                        .accessibilityIdentifier("recovery.partition-recheck")
                 }
             }
         }
-        .task(id: sourceImage) {
-            await analyzeTarget()
+        .alert(item: $pendingRepair) { approval in
+            Alert(title: Text("Repair “\(approval.image.lastPathComponent)”?"),
+                  message: Text("This writes the partition table in \(approval.image.path). There is no undo. Continue only if you have an untouched copy."),
+                  primaryButton: .destructive(Text("Repair Image")) { model.repairPartitionTable(approval) },
+                  secondaryButton: .cancel())
         }
     }
 
-    private func analyzeTarget() async {
-        guard let sourceImage else {
-            analysis = nil
-            statusMessage = nil
-            return
+    @ViewBuilder
+    private func status(_ result: PartitionDoctor.GPTAnalysis) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent("MBR", value: result.mbrStatus.rawValue)
+            LabeledContent("Primary GPT", value: result.primaryValid ? "Valid" : "Not verified")
+            LabeledContent("Backup GPT", value: result.backupValid ? "Valid" : "Not verified")
+            if result.primaryValid && result.backupValid && !result.isSynchronized {
+                Text("Both GPT copies are readable, but their contents differ.")
+                    .foregroundStyle(.orange)
+            }
         }
-        isAnalyzing = true
-        statusMessage = nil
-        isErrorMessage = false
-        do {
-            let result = try PartitionDoctor.analyze(fileURL: sourceImage)
-            analysis = result
-        } catch {
-            analysis = nil
-            statusMessage = "Partition analysis: \(error.localizedDescription)"
-            isErrorMessage = true
+        .font(.callout)
+        TechnicalTelemetryDisclosure(title: "Partition details") {
+            VStack(alignment: .leading, spacing: 6) {
+                if let primary = result.primaryHeader {
+                    LabeledContent("Primary header", value: "LBA \(primary.currentLBA)")
+                    LabeledContent("Primary table", value: "LBA \(primary.partitionEntriesLBA)")
+                }
+                if let backup = result.backupHeader {
+                    LabeledContent("Backup header", value: "LBA \(backup.currentLBA)")
+                    LabeledContent("Backup table", value: "LBA \(backup.partitionEntriesLBA)")
+                }
+                LabeledContent("Partition records", value: result.entries.count.formatted())
+                ForEach(Array(result.entries.enumerated()), id: \.offset) { index, entry in
+                    LabeledContent {
+                        Text("LBA \(entry.startingLBA)–\(entry.endingLBA)").monospacedDigit()
+                    } label: {
+                        Text(entry.name.isEmpty ? "Partition \(index + 1)" : entry.name)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+            }
+            .font(.caption)
+            .textSelection(.enabled)
         }
-        isAnalyzing = false
-    }
-
-    private func performRepair() async {
-        guard let sourceImage, let current = analysis, current.isRepairable else { return }
-        isRepairing = true
-        statusMessage = nil
-        isErrorMessage = false
-        do {
-            let updated = try PartitionDoctor.repair(fileURL: sourceImage)
-            analysis = updated
-            statusMessage = "Partition table successfully repaired in-place and verified (CRC32 OK)."
-            isErrorMessage = false
-        } catch {
-            statusMessage = "Partition repair failed: \(error.localizedDescription)"
-            isErrorMessage = true
-        }
-        isRepairing = false
     }
 }
 

@@ -275,17 +275,17 @@ final class AppSession: Equatable {
         existingMounts = ExistingMounts(transfers: transferModel, fixture: selectedFixture)
         existingMounts.otherOperationPending = { [weak self] in
             guard let self else { return true }
-            return bootMedia.blocksDiskOperations || bitlocker.blocksDiskOperations || backups.isRunning || recovery.isRunning || operations.isBusy || operations.hasUnresolvedOperation || ejectReview != nil ||
+            return bootMedia.blocksDiskOperations || bitlocker.blocksDiskOperations || backups.isRunning || recovery.blocksDiskOperations || operations.isBusy || operations.hasUnresolvedOperation || ejectReview != nil ||
                 volumeOperation != nil || pendingEjectRecovery != nil || pendingVolumeRecovery != nil
         }
         transferModel.existingMountBlocksCopy = { [weak self] in
             guard let self else { return true }
-            return bootMedia.blocksDiskOperations || existingMounts.blocksCopy || bitlocker.blocksCopy || backups.isRunning || recovery.isRunning ||
+            return bootMedia.blocksDiskOperations || existingMounts.blocksCopy || bitlocker.blocksCopy || backups.isRunning || recovery.blocksDiskOperations ||
                 operations.isBusy || ejectReview != nil || volumeOperation != nil || pendingEjectRecovery != nil || pendingVolumeRecovery != nil
         }
         backups.otherTransferBlocksBackup = { [weak self] in
             guard let self else { return true }
-            return transfers.isRunning || recovery.isRunning
+            return transfers.isRunning || recovery.blocksDiskOperations
         }
         recovery.otherTransferBlocksRecovery = { [weak self] in
             guard let self else { return true }
@@ -303,13 +303,13 @@ final class AppSession: Equatable {
         }
         bitlocker.otherOperationPending = { [weak self] in
             guard let self else { return true }
-            return bootMedia.blocksDiskOperations || recovery.isRunning || backups.isRunning || transfers.isRunning || operations.isBusy || operations.hasUnresolvedOperation ||
+            return bootMedia.blocksDiskOperations || recovery.blocksDiskOperations || backups.isRunning || transfers.isRunning || operations.isBusy || operations.hasUnresolvedOperation ||
                 existingMounts.blocksDiskOperations || ejectReview != nil || volumeOperation != nil ||
                 pendingEjectRecovery != nil || pendingVolumeRecovery != nil
         }
         bootMedia.otherOperationPending = { [weak self] in
             guard let self else { return true }
-            return transfers.isRunning || backups.isRunning || recovery.isRunning || toolDevices.isInspectingHealth ||
+            return transfers.isRunning || backups.isRunning || recovery.blocksDiskOperations || toolDevices.isInspectingHealth ||
                 operations.isBusy || operations.hasUnresolvedOperation || existingMounts.blocksDiskOperations ||
                 bitlocker.blocksDiskOperations || formatReview != nil || ejectReview != nil || volumeOperation != nil ||
                 pendingEjectRecovery != nil || pendingVolumeRecovery != nil
@@ -320,7 +320,7 @@ final class AppSession: Equatable {
         }
         operations.otherFileJobRunning = { [weak self] in
             guard let self else { return true }
-            return bootMedia.blocksDiskOperations || backups.isRunning || recovery.isRunning
+            return bootMedia.blocksDiskOperations || backups.isRunning || recovery.blocksDiskOperations
         }
         operations.nativeOperationPending = { [weak self] in
             guard let self else { return true }
@@ -691,7 +691,7 @@ final class AppSession: Equatable {
                   EligibilityPolicy.evaluate(target: identity, scope: .wholeDisk, in: snapshot).isEligible else { return false }
         }
         return !transfers.diskOperationBlocksCopy && !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations &&
-            !transfers.isRunning && !backups.isRunning && !recovery.isRunning && !bootMedia.blocksDiskOperations && ejectReview == nil && volumeOperation == nil &&
+            !transfers.isRunning && !backups.isRunning && !recovery.blocksDiskOperations && !bootMedia.blocksDiskOperations && ejectReview == nil && volumeOperation == nil &&
             pendingEjectRecovery == nil && pendingVolumeRecovery == nil
     }
 
@@ -701,7 +701,7 @@ final class AppSession: Equatable {
     }
 
     func canEjectDevice(_ deviceID: String) -> Bool {
-        guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.isRunning && !bootMedia.blocksDiskOperations else { return false }
+        guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.blocksDiskOperations && !bootMedia.blocksDiskOperations else { return false }
         guard DiskEjector.unavailableReason.isEmpty else { return false }
         guard !isFixture, ejectReview?.isRunning != true, pendingEjectRecovery == nil,
               volumeOperation == nil, pendingVolumeRecovery == nil,
@@ -786,7 +786,7 @@ final class AppSession: Equatable {
     }
 
     func canMountSelectedVolume(access: MountAccessMode) -> Bool {
-        guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.isRunning && !bootMedia.blocksDiskOperations else { return false }
+        guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.blocksDiskOperations && !bootMedia.blocksDiskOperations else { return false }
         guard DiskMountService.unavailableReason.isEmpty else { return false }
         guard !isFixture, ejectReview == nil, volumeOperation?.isRunning != true,
               pendingEjectRecovery == nil, pendingVolumeRecovery == nil,
@@ -798,7 +798,7 @@ final class AppSession: Equatable {
     }
 
     var canUnmountSelectedVolume: Bool {
-        guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.isRunning && !bootMedia.blocksDiskOperations else { return false }
+        guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.blocksDiskOperations && !bootMedia.blocksDiskOperations else { return false }
         guard DiskMountService.unavailableReason.isEmpty else { return false }
         guard !isFixture, ejectReview == nil, volumeOperation?.isRunning != true,
               pendingEjectRecovery == nil, pendingVolumeRecovery == nil,
@@ -822,7 +822,7 @@ final class AppSession: Equatable {
             return mount.disk == node.identity
         }) { [weak self] in
             guard let self else { return .refused("The app session ended before the request began.") }
-            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.isRunning && !bootMedia.blocksDiskOperations else {
+            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.blocksDiskOperations && !bootMedia.blocksDiskOperations else {
                 return .refused(String(localized: "A helper-owned operation must finish or be reconciled before a native disk request can begin."))
             }
             guard currentCatalog?.disk(id: node.id)?.identity == node.identity,
@@ -835,7 +835,7 @@ final class AppSession: Equatable {
             if transfers.activeMount?.disk == node.identity {
                 await transfers.cancelAndWait()
             }
-            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.isRunning && !bootMedia.blocksDiskOperations else {
+            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.blocksDiskOperations && !bootMedia.blocksDiskOperations else {
                 transfers.blockedVolumes.remove(node.identity)
                 backups.blockedVolumes.remove(node.identity)
                 recovery.blockedVolumes.remove(node.identity)
@@ -882,7 +882,7 @@ final class AppSession: Equatable {
             self?.transfers.activePhysicalDisk == identity
         }) { [weak self] in
             guard let self else { return .refused("The app session ended before ejection began.") }
-            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.isRunning && !bootMedia.blocksDiskOperations else {
+            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.blocksDiskOperations && !bootMedia.blocksDiskOperations else {
                 return .refused(String(localized: "A helper-owned operation must finish or be reconciled before native eject can begin."))
             }
             guard currentCatalog?.disk(id: identity.attachmentID)?.identity == identity,
@@ -895,7 +895,7 @@ final class AppSession: Equatable {
             if transfers.activePhysicalDisk == identity {
                 await transfers.cancelAndWait()
             }
-            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.isRunning && !bootMedia.blocksDiskOperations else {
+            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backups.isRunning && !recovery.blocksDiskOperations && !bootMedia.blocksDiskOperations else {
                 transfers.blockedPhysicalDisks.remove(identity)
                 backups.blockedPhysicalDisks.remove(identity)
                 recovery.blockedPhysicalDisks.remove(identity)

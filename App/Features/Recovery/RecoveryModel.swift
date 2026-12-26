@@ -21,10 +21,8 @@ final class RecoveryModel: Equatable {
     private(set) var activePhysicalDisk: DiskIdentity?
     private(set) var message: LocalizedStringResource?
     private(set) var isCapturingOutput = false
-    private(set) var partitionAnalysis: PartitionDoctor.GPTAnalysis?
-    private(set) var isAnalyzingPartition = false
-    private(set) var isRepairingPartition = false
-    private(set) var partitionRepairMessage: String?
+    let partitionReview: PartitionReviewModel
+    var blocksDiskOperations: Bool { isRunning || partitionReview.isBusy }
     private var selectedOutput: RecoveryOutputFolder?
     @ObservationIgnored private var outputTask: Task<Void, Never>?
     @ObservationIgnored private var scopedOutput: URL?
@@ -54,6 +52,7 @@ final class RecoveryModel: Equatable {
          fixtureProgressHandled: (@MainActor @Sendable (Bool) -> Void)? = nil) {
         coordinator = RecoveryCoordinator(mountRegistry: registry)
         self.isFixture = isFixture
+        partitionReview = PartitionReviewModel(isFixture: isFixture)
         let admitted = isFixture && fixtureName.map { RecoveryHistoryModel.fixtureNames.contains($0) } == true
         recoveryHistory = admitted ? history ?? RecoveryHistoryModel(isFixture: true) : RecoveryHistoryModel(isFixture: isFixture)
         self.fixtureSelection = admitted ? fixtureSelection : nil
@@ -64,8 +63,8 @@ final class RecoveryModel: Equatable {
     }
     nonisolated static func == (lhs: RecoveryModel, rhs: RecoveryModel) -> Bool { lhs === rhs }
 
-    var canChooseImage: Bool { !isFixture && acceptingJobs && !isRunning && !isCapturingOutput }
-    var canChooseOutput: Bool { !isFixture && acceptingJobs && !isRunning && !isCapturingOutput }
+    var canChooseImage: Bool { !isFixture && acceptingJobs && !blocksDiskOperations && !isCapturingOutput }
+    var canChooseOutput: Bool { !isFixture && acceptingJobs && !blocksDiskOperations && !isCapturingOutput }
 
     func requestImagePicker() { setImagePickerPresented(true) }
 
@@ -84,7 +83,7 @@ final class RecoveryModel: Equatable {
             $0.mount.accessMode == mount.accessMode }
     }
     var canStart: Bool {
-        guard (!isFixture || fixtureResult != nil), acceptingJobs, !isRunning, providerAvailable,
+        guard (!isFixture || fixtureResult != nil), acceptingJobs, !blocksDiskOperations, providerAvailable,
               !diskOperationBlocksCopy, !existingMountBlocksCopy(), !otherTransferBlocksRecovery(),
               !isCapturingOutput, let sourceImage, destinationDirectory != nil, let output = selectedOutput else { return false }
         guard !isFixture || Self.validFixtureSelection(sourceImage, output) else { return false }
@@ -109,46 +108,33 @@ final class RecoveryModel: Equatable {
     }
 
     func acceptImage(_ result: Result<[URL], any Error>) {
-        guard acceptingJobs, !isFixture, !isRunning else { return }
+        guard canChooseImage else { return }
         if case .success(let values) = result, values.count == 1, let url = values.first, url.isFileURL {
             sourceImage = url
             receipt = nil
             message = nil
-            Task { [weak self] in
-                await self?.analyzePartitionTable()
-            }
+            partitionReview.analyze(url)
         } else { message = "The disk image was not selected." }
     }
 
-    func analyzePartitionTable() async {
-        guard let sourceImage else {
-            partitionAnalysis = nil
-            return
-        }
-        isAnalyzingPartition = true
-        partitionRepairMessage = nil
-        do {
-            let analysis = try PartitionDoctor.analyze(fileURL: sourceImage)
-            partitionAnalysis = analysis
-        } catch {
-            partitionAnalysis = nil
-            partitionRepairMessage = "Partition analysis: \(error.localizedDescription)"
-        }
-        isAnalyzingPartition = false
+    var canReviewPartitionTable: Bool {
+        canChooseImage && !isChoosingImage && !isChoosingDirectory && sourceImage != nil &&
+        sourceImage == partitionReview.image && !diskOperationBlocksCopy &&
+        !existingMountBlocksCopy() && !otherTransferBlocksRecovery()
     }
 
-    func repairPartitionTable() async {
-        guard let sourceImage, let analysis = partitionAnalysis, analysis.isRepairable else { return }
-        isRepairingPartition = true
-        partitionRepairMessage = nil
-        do {
-            let updated = try PartitionDoctor.repair(fileURL: sourceImage)
-            partitionAnalysis = updated
-            partitionRepairMessage = "Partition table successfully repaired in-place and verified (CRC32 OK)."
-        } catch {
-            partitionRepairMessage = "Partition repair failed: \(error.localizedDescription)"
-        }
-        isRepairingPartition = false
+    func analyzePartitionTable() {
+        guard canReviewPartitionTable, let sourceImage else { return }
+        partitionReview.analyze(sourceImage)
+    }
+
+    func repairPartitionTable(_ approval: PartitionReviewModel.Confirmation) {
+        guard canReviewPartitionTable, approval.image == sourceImage,
+              partitionReview.repair(approval) else { return }
+        // A receipt from an earlier scan cannot describe a modified image.
+        receipt = nil
+        progress = nil
+        message = nil
     }
 
     func acceptDirectory(_ result: Result<[URL], any Error>) {
@@ -194,7 +180,6 @@ final class RecoveryModel: Equatable {
                 sourceImage = selection.0
                 destinationDirectory = selection.1.directory
                 selectedOutput = selection.1
-                await analyzePartitionTable()
             } catch {
                 if acceptingJobs { message = Self.message(for: error) }
             }
@@ -292,6 +277,7 @@ final class RecoveryModel: Equatable {
     func stop() async {
         beginClosing(); outputTask?.cancel(); await outputTask?.value
         await cancelAndWait()
+        await partitionReview.waitForCompletion()
         if let scopedOutput { scopedOutput.stopAccessingSecurityScopedResource(); self.scopedOutput = nil }
         await recoveryHistory.stop()
     }
@@ -301,6 +287,7 @@ final class RecoveryModel: Equatable {
         isChoosingDirectory = false
         guard acceptingJobs else { return }
         acceptingJobs = false
+        partitionReview.beginClosing()
         recoveryHistory.beginClosing(runID: activeJobID)
     }
 
