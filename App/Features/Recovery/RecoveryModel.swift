@@ -14,7 +14,9 @@ final class RecoveryModel: Equatable {
     private(set) var providerAvailable = false
     private(set) var isCheckingProvider = false
     private(set) var progress: RecoveryProgress?
-    private(set) var receipt: RecoveryReceipt?
+    private(set) var receipt: RecoveryReceipt? {
+        didSet { gallery.bind(receipt) }
+    }
     private(set) var isRunning = false
     private(set) var isCancelling = false
     private(set) var activeMount: MountIdentity?
@@ -22,7 +24,13 @@ final class RecoveryModel: Equatable {
     private(set) var message: LocalizedStringResource?
     private(set) var isCapturingOutput = false
     let partitionReview: PartitionReviewModel
-    var blocksDiskOperations: Bool { isRunning || partitionReview.isBusy }
+    let gallery: RecoveryGalleryModel
+    var blocksDiskOperations: Bool { isRunning || partitionReview.isBusy || gallery.isBusy }
+    private var canReadResults: Bool {
+        acceptingJobs && !isFixture && !isRunning && !partitionReview.isBusy && !diskOperationBlocksCopy &&
+            !existingMountBlocksCopy() && !otherTransferBlocksRecovery() && receipt != nil
+    }
+    var canRevealResults: Bool { canReadResults && !gallery.isBusy }
     private var selectedOutput: RecoveryOutputFolder?
     @ObservationIgnored private var outputTask: Task<Void, Never>?
     @ObservationIgnored private var scopedOutput: URL?
@@ -50,7 +58,9 @@ final class RecoveryModel: Equatable {
          fixtureSelection: (@MainActor @Sendable () async throws -> (URL, RecoveryOutputFolder))? = nil,
          fixtureResult: (@MainActor @Sendable (UUID, @escaping @Sendable (RecoveryProgress) -> Void) async throws -> RecoveryReceipt)? = nil,
          fixtureProgressHandled: (@MainActor @Sendable (Bool) -> Void)? = nil) {
-        coordinator = RecoveryCoordinator(mountRegistry: registry)
+        let coordinator = RecoveryCoordinator(mountRegistry: registry)
+        self.coordinator = coordinator
+        gallery = RecoveryGalleryModel(isFixture: isFixture) { try await coordinator.validatedDirectory(for: $0) }
         self.isFixture = isFixture
         partitionReview = PartitionReviewModel(isFixture: isFixture)
         let admitted = isFixture && fixtureName.map { RecoveryHistoryModel.fixtureNames.contains($0) } == true
@@ -58,6 +68,7 @@ final class RecoveryModel: Equatable {
         self.fixtureSelection = admitted ? fixtureSelection : nil
         self.fixtureResult = admitted ? fixtureResult : nil
         self.fixtureProgressHandled = admitted ? fixtureProgressHandled : nil
+        gallery.permitted = { [weak self] in self?.canReadResults == true }
         if admitted { providerAvailable = fixtureSelection != nil && fixtureResult != nil }
         if isFixture { message = "Fixture preview: recovery does not read images or start a provider." }
     }
@@ -192,8 +203,8 @@ final class RecoveryModel: Equatable {
             output.mount.ownerUserID == getuid()
     }
 
-    func start(signatures: Set<String>? = nil) {
-        guard canStart, let sourceImage, let destinationDirectory else { return }
+    func start(signatures: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
+        guard signatures?.isEmpty != true, canStart, let sourceImage, let destinationDirectory else { return }
         let jobID = UUID()
         let historyRequest = RecoveryHistoryRecord.request(runID: jobID, isSimulation: isFixture)
         activeJobID = jobID
@@ -201,7 +212,6 @@ final class RecoveryModel: Equatable {
         activityObserver(ActivityAdapters.requested(.recovery, runID: jobID,
             observed: ActivityObservation(sessionID: ActivityAdapters.observation.sessionID, date: historyRequest.requested.date)))
         recoveryHistory.observe(historyRequest)
-        let allowedKinds = Self.mapSignatures(signatures)
         task = Task { [weak self] in
             guard let self else { return }
             var activityResult: ActivityRecord?
@@ -236,7 +246,7 @@ final class RecoveryModel: Equatable {
                     let output = try await coordinator.captureOutputFolder(destinationDirectory)
                     try Task.checkCancellation()
                     try checkCompetingAdmission(output)
-                    let request = RecoveryRequest(id: jobID, sourceImage: sourceImage, output: output, allowedKinds: allowedKinds)
+                    let request = RecoveryRequest(id: jobID, sourceImage: sourceImage, output: output, allowedKinds: signatures)
                     result = try await coordinator.run(request, progress: delivery)
                 }
                 guard activeJobID == jobID, isRunning else { return }
@@ -278,6 +288,7 @@ final class RecoveryModel: Equatable {
         beginClosing(); outputTask?.cancel(); await outputTask?.value
         await cancelAndWait()
         await partitionReview.waitForCompletion()
+        await gallery.waitForCompletion()
         if let scopedOutput { scopedOutput.stopAccessingSecurityScopedResource(); self.scopedOutput = nil }
         await recoveryHistory.stop()
     }
@@ -288,21 +299,27 @@ final class RecoveryModel: Equatable {
         guard acceptingJobs else { return }
         acceptingJobs = false
         partitionReview.beginClosing()
+        gallery.beginClosing()
         recoveryHistory.beginClosing(runID: activeJobID)
     }
 
-    func revealResults() async {
-        guard acceptingJobs, !isFixture, !isRunning, let receipt else { return }
+    func revealResults(jobID: UUID) async {
+        guard canRevealResults, let receipt, receipt.jobID == jobID else { return }
         do {
             let directory = try await coordinator.validatedDirectory(for: receipt)
+            guard !Task.isCancelled, canRevealResults, self.receipt?.jobID == receipt.jobID,
+                  directory == receipt.directory else { return }
             guard NSWorkspace.shared.open(directory) else { throw RecoveryFailure.destinationChanged }
-        } catch { message = "The recovery directory changed or is no longer on the recorded mount. Reconnect and inspect the destination before opening it." }
+        } catch {
+            guard !Task.isCancelled, acceptingJobs, self.receipt?.jobID == receipt.jobID else { return }
+            message = "The recovery folder changed or is no longer on the recorded volume. Reconnect it and check the destination."
+        }
     }
 
     private static func message(for error: any Error) -> LocalizedStringResource {
         if error is CancellationError { return "Recovery cancelled. Any completed candidates remain in its output directory." }
         return switch error as? RecoveryFailure {
-        case .providerUnavailable: "The qualified recovery provider is not installed. Install the matching complete TernDrive build before scanning."
+        case .providerUnavailable, .privilegedProcess: "The built-in scanner requires the ordinary signed-in user. Reopen TernDrive without elevated privileges."
         case .sourceUnsupported: "Choose a regular flat disk image (.img, .dd, or .raw). Physical devices and compressed or encrypted DMG images are not supported here."
         case .sourceChanged: "The source image changed. Recovery stopped without modifying it."
         case .sameFilesystem: "Choose a destination on a different filesystem from the source image."
@@ -314,22 +331,5 @@ final class RecoveryModel: Equatable {
         case .outputLimit: "Recovery reached its bounded output limit. Review the candidates already written."
         default: "Recovery could not finish. Review any partial results. Recovery only opens source images read-only."
         }
-    }
-
-    private static func mapSignatures(_ strings: Set<String>?) -> Set<ParallelFileCarver.CarvedFileKind>? {
-        guard let strings, !strings.isEmpty else { return nil }
-        var kinds = Set<ParallelFileCarver.CarvedFileKind>()
-        for s in strings {
-            switch s.uppercased() {
-            case "JPEG", "JPG": kinds.insert(.jpeg)
-            case "PNG": kinds.insert(.png)
-            case "PDF": kinds.insert(.pdf)
-            case "ZIP", "DOCX", "XLSX", "PPTX": kinds.insert(.zip)
-            case "SQLITE", "SQLITE3", "DB": kinds.insert(.sqlite)
-            case "MP4", "MOV": kinds.insert(.mp4)
-            default: break
-            }
-        }
-        return kinds.isEmpty ? nil : kinds
     }
 }

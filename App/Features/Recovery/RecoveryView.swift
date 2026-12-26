@@ -4,12 +4,46 @@ import RecoveryKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+private typealias RecoveryKind = ParallelFileCarver.CarvedFileKind
+
+private extension ParallelFileCarver.CarvedFileKind {
+    var recoveryTitle: String {
+        switch self {
+        case .jpeg: "JPEG"
+        case .png: "PNG"
+        case .pdf: "PDF"
+        case .mp4: "MP4 / MOV"
+        case .zip: "ZIP / Office"
+        case .sqlite: "SQLite"
+        }
+    }
+
+    var recoveryIcon: String {
+        switch self {
+        case .jpeg, .png: "photo.fill"
+        case .pdf: "doc.richtext.fill"
+        case .mp4: "film.fill"
+        case .zip: "doc.zipper"
+        case .sqlite: "cylinder.split.1x2.fill"
+        }
+    }
+
+    var recoveryBadge: StatusBadgeStyle {
+        switch self {
+        case .jpeg, .png: .emerald
+        case .pdf: .red
+        case .mp4: .blue
+        case .zip, .sqlite: .amber
+        }
+    }
+}
+
 struct RecoveryView: View {
     @Bindable var model: RecoveryModel
     var historicalKey: ActivityRecordKey?
 
     // Signature Filters
-    @State private var selectedSignatures: Set<String> = ["JPEG", "PNG", "PDF", "MP4", "ZIP", "DOCX", "SQLite"]
+    @State private var selectedSignatures = Set(RecoveryKind.allCases)
 
     var body: some View {
         ScrollView {
@@ -25,6 +59,7 @@ struct RecoveryView: View {
 
                 // File Signature Filters Card
                 FileSignatureFilterCard(selectedSignatures: $selectedSignatures)
+                    .disabled(model.isRunning)
 
                 // PartitionDoctor Card
                 PartitionDoctorCard(model: model)
@@ -38,10 +73,10 @@ struct RecoveryView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
-                    .disabled(!model.canStart)
+                    .disabled(!model.canStart || selectedSignatures.isEmpty)
                     .accessibilityIdentifier("recovery.start")
 
-                    Button("Refresh Provider Status") {
+                    Button("Check Scanner") {
                         Task { await model.refreshAvailability() }
                     }
                     .buttonStyle(.bordered)
@@ -61,10 +96,9 @@ struct RecoveryView: View {
                 }
 
                 // Scan Results Panel
-                if let receipt = model.receipt {
-                    RecoveryResultPanel(receipt: receipt) {
-                        Task { await model.revealResults() }
-                    }
+                if let receipt = model.receipt, !model.isRunning {
+                    RecoveryResultPanel(receipt: receipt, model: model)
+                        .id(receipt.jobID)
                 }
 
                 if let message = model.message {
@@ -115,7 +149,7 @@ private struct RecoveryHeaderCard: View {
                                 .fontWeight(.bold)
                             Spacer()
                             StatusBadgePill(
-                                title: providerAvailable ? "Provider Ready" : "Provider Unavailable",
+                                title: providerAvailable ? "Scanner Ready" : "Scanner Unavailable",
                                 style: providerAvailable ? .emerald : .amber
                             )
                         }
@@ -128,7 +162,7 @@ private struct RecoveryHeaderCard: View {
                 HStack(spacing: 8) {
                     Image(systemName: providerAvailable ? "checkmark.circle.fill" : "info.circle.fill")
                         .foregroundStyle(providerAvailable ? Color.green : Color.orange)
-                    Text(providerAvailable ? "Clean-room parallel file carver and PartitionDoctor ready" : "Qualified recovery provider unavailable")
+                    Text(providerAvailable ? "The built-in scanner is available." : "The built-in scanner is unavailable in this session.")
                         .font(.caption)
                         .fontWeight(.medium)
                 }
@@ -255,23 +289,21 @@ private struct RecoveryDestinationPicker: View {
 // MARK: - File Signature Filter Card
 
 private struct FileSignatureFilterCard: View {
-    @Binding var selectedSignatures: Set<String>
-
-    private let signatures = ["JPEG", "PNG", "PDF", "MP4", "ZIP", "DOCX", "SQLite"]
+    @Binding var selectedSignatures: Set<RecoveryKind>
 
     var body: some View {
         BentoCard(
-            title: "Carver File Signatures",
-            subtitle: "Select targeted file headers and trailers",
+            title: "File Types",
+            subtitle: "Select the formats to look for",
             systemImage: "doc.badge.gearshape"
         ) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("ParallelFileCarver scans sector chunks for genuine file signatures. Select file types to extract:")
+                Text("ZIP and modern Office files share a signature. A match can still be incomplete.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
-                    ForEach(signatures, id: \.self) { sig in
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 122), spacing: 8)], spacing: 8) {
+                    ForEach(RecoveryKind.allCases, id: \.self) { sig in
                         Button {
                             if selectedSignatures.contains(sig) {
                                 if selectedSignatures.count > 1 {
@@ -285,7 +317,7 @@ private struct FileSignatureFilterCard: View {
                                 Image(systemName: selectedSignatures.contains(sig) ? "checkmark.circle.fill" : "circle")
                                     .font(.caption2)
                                     .foregroundStyle(selectedSignatures.contains(sig) ? Color.blue : Color.secondary)
-                                Text(sig)
+                                Text(sig.recoveryTitle)
                                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                                     .foregroundStyle(selectedSignatures.contains(sig) ? Color.primary : Color.secondary)
                             }
@@ -302,6 +334,9 @@ private struct FileSignatureFilterCard: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(sig.recoveryTitle)
+                        .accessibilityValue(selectedSignatures.contains(sig) ? "Selected" : "Not selected")
+                        .accessibilityIdentifier("recovery.type.\(sig.rawValue)")
                     }
                 }
             }
@@ -502,384 +537,178 @@ private struct RecoveryProgressPanel: View {
 
 // MARK: - Result Panel & Carved Candidates Gallery
 
-public struct CarvedCandidateItem: Identifiable, Hashable, Sendable {
-    public let id: String
-    public let url: URL
-    public let fileName: String
-    public let kind: String
-    public let byteCount: Int64
-    public let offsetHex: String
-
-    public init(id: String, url: URL, fileName: String, kind: String, byteCount: Int64, offsetHex: String) {
-        self.id = id
-        self.url = url
-        self.fileName = fileName
-        self.kind = kind
-        self.byteCount = byteCount
-        self.offsetHex = offsetHex
-    }
-}
-
 private struct RecoveryResultPanel: View {
     let receipt: RecoveryReceipt
-    let reveal: () -> Void
+    let model: RecoveryModel
 
-    @State private var candidates: [CarvedCandidateItem] = []
-    @State private var selectedCandidateID: String? = nil
-    @State private var quickLookURL: URL? = nil
-    @State private var isScanningCandidates: Bool = false
-
-    private var candidateURLs: [URL] {
-        candidates.map(\.url)
+    private var gallery: RecoveryGalleryModel { model.gallery }
+    private var complete: Bool {
+        receipt.scanCompleted && !receipt.cancelled && receipt.sourceObservationUnchanged && receipt.issue == nil
     }
 
-    private var selectedCandidate: CarvedCandidateItem? {
-        candidates.first { $0.id == selectedCandidateID } ?? candidates.first
+    private var previewURL: Binding<URL?> {
+        let shown = gallery.previewURL
+        return Binding(
+            get: { gallery.previewURL },
+            set: { value in
+                if value == nil, gallery.previewURL == shown { gallery.dismissPreview() }
+            }
+        )
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             BentoCard(
-                title: receipt.scanCompleted ? "Scan Complete" : "Partial Recovery Scan",
-                subtitle: "\(receipt.candidateFiles) candidate files carved",
-                systemImage: receipt.scanCompleted ? "checkmark.circle.fill" : "exclamationmark.triangle",
-                badge: receipt.scanCompleted ? "Complete" : "Partial",
-                badgeStyle: receipt.scanCompleted ? .emerald : .amber
+                title: complete ? "Scan Complete" : "Partial Recovery Scan",
+                subtitle: "\(receipt.candidateFiles) candidate files",
+                systemImage: complete ? "checkmark.circle.fill" : "exclamationmark.triangle",
+                badge: complete ? "Complete" : "Partial",
+                badgeStyle: complete ? .emerald : .amber
             ) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("\(receipt.candidateFiles) candidate files · \(Int64(clamping: receipt.candidateBytes), format: .byteCount(style: .file)) extracted")
+                    Text("\(Int64(clamping: receipt.candidateBytes), format: .byteCount(style: .file)) extracted")
                         .font(.headline)
-
-                    Text("Candidates require verification. A completed carving pass does not guarantee that every original file was recovered without fragmentation.")
+                    Text("Check each file before use. The scan can miss fragments and cannot recover the original file names or folders.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-
-                    if receipt.cancelled {
-                        Text("The scan was cancelled. Completed candidates remain in the output folder.")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                    }
                     if !receipt.sourceObservationUnchanged {
                         Text("The source could not be confirmed unchanged. Treat these results as incomplete.")
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
                     if let issue = receipt.issue {
-                        Text(issue)
+                        Text(issue).font(.caption).foregroundStyle(.secondary)
+                    } else if receipt.cancelled {
+                        Text("The scan was cancelled. Completed files remain in the output folder.")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    HStack(spacing: 12) {
+                        Button("Open Recovery Folder", systemImage: "folder") {
+                            Task { await model.revealResults(jobID: receipt.jobID) }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!model.canRevealResults)
+                        .accessibilityIdentifier("recovery.open-results")
+
+                        if complete && !gallery.candidates.isEmpty {
+                            Button("Quick Look Preview", systemImage: "eye", action: gallery.previewSelection)
+                                .buttonStyle(.bordered)
+                                .keyboardShortcut(.space, modifiers: [])
+                                .disabled(!gallery.canPreview)
+                                .accessibilityIdentifier("recovery.quicklook-button")
+                        }
+                    }
+                }
+            }
+
+            if complete && receipt.candidateFiles > 0 {
+                CarvedCandidateGalleryCard(receipt: receipt, gallery: gallery)
+            }
+        }
+        .quickLookPreview(previewURL)
+        .onAppear {
+            if complete && receipt.candidateFiles > 0 { gallery.show(jobID: receipt.jobID) }
+        }
+        .onDisappear { gallery.hide(jobID: receipt.jobID) }
+    }
+}
+
+private struct CarvedCandidateGalleryCard: View {
+    let receipt: RecoveryReceipt
+    let gallery: RecoveryGalleryModel
+
+    var body: some View {
+        BentoCard(
+            title: "Recovered Files",
+            subtitle: gallery.isLoading ? "Checking output files…" :
+                "Showing \(gallery.candidates.count) of \(receipt.candidateFiles) candidates",
+            systemImage: "photo.stack",
+            badge: "Up to 200",
+            badgeStyle: gallery.candidates.isEmpty ? .neutral : .blue
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                if gallery.isLoading {
+                    ProgressView("Checking the recorded files…").controlSize(.small)
+                } else if let message = gallery.message {
+                    Text(message).font(.callout).foregroundStyle(.secondary)
+                    Button("Check Again") { gallery.show(jobID: receipt.jobID) }
+                        .disabled(gallery.isBusy)
+                } else if !gallery.candidates.isEmpty {
+                    HStack {
+                        Text("Select a file, then press Space for Quick Look. Previews use a private temporary copy up to 16 MiB.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if gallery.isPreparingPreview { ProgressView().controlSize(.small) }
+                        Button("Quick Look", systemImage: "eye", action: gallery.previewSelection)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(!gallery.canPreview)
+                            .accessibilityIdentifier("recovery.gallery.preview-action")
+                    }
+                    if gallery.selected?.canPreview == false {
+                        Text("This file exceeds the preview limit. Open the recovery folder to inspect it.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
 
-                    HStack(spacing: 12) {
-                        Button("Open Recovery Folder", systemImage: "folder", action: reveal)
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityIdentifier("recovery.open-results")
-
-                        if !candidates.isEmpty {
-                            Button {
-                                if let selected = selectedCandidate {
-                                    quickLookURL = selected.url
-                                }
-                            } label: {
-                                Label("Quick Look Preview", systemImage: "eye")
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 12)], spacing: 12) {
+                        ForEach(gallery.candidates) { candidate in
+                            RecoveryCandidateCard(item: candidate, isSelected: gallery.selected == candidate) {
+                                gallery.select(candidate)
                             }
-                            .buttonStyle(.bordered)
-                            .keyboardShortcut(.space, modifiers: [])
-                            .accessibilityIdentifier("recovery.quicklook-button")
+                            .disabled(gallery.isBusy)
                         }
-
-                        Spacer()
                     }
-                }
-            }
-
-            // Gallery Card for Carved Candidate Files
-            CarvedCandidateGalleryCard(
-                candidates: candidates,
-                isScanning: isScanningCandidates,
-                selectedCandidateID: $selectedCandidateID,
-                quickLookURL: $quickLookURL,
-                candidateURLs: candidateURLs,
-                selectedCandidate: selectedCandidate
-            )
-        }
-        .task(id: receipt.jobID) {
-            isScanningCandidates = true
-            let scanned = await scanCarvedCandidates(in: receipt.directory)
-            candidates = scanned
-            if selectedCandidateID == nil {
-                selectedCandidateID = scanned.first?.id
-            }
-            isScanningCandidates = false
-        }
-    }
-}
-
-// MARK: - Carved Candidate Gallery Card
-
-private struct CarvedCandidateGalleryCard: View {
-    let candidates: [CarvedCandidateItem]
-    let isScanning: Bool
-    @Binding var selectedCandidateID: String?
-    @Binding var quickLookURL: URL?
-    let candidateURLs: [URL]
-    let selectedCandidate: CarvedCandidateItem?
-
-    var body: some View {
-        BentoCard(
-            title: "Carved Candidates Gallery",
-            subtitle: isScanning ? "Scanning candidate files…" : "\(candidates.count) carved candidate files ready for inspection",
-            systemImage: "photo.stack",
-            badge: "\(candidates.count) items",
-            badgeStyle: candidates.isEmpty ? .neutral : .blue
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    Text("Select a candidate and press Space, or click any card for live Quick Look preview.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    Spacer()
-
-                    Button {
-                        if let selected = selectedCandidate {
-                            quickLookURL = selected.url
-                        }
-                    } label: {
-                        Label("Quick Look", systemImage: "eye")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(candidates.isEmpty)
-                    .accessibilityIdentifier("recovery.gallery.preview-action")
-                }
-
-                if isScanning && candidates.isEmpty {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text("Discovering carved candidate files…")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 12)
-                } else if candidates.isEmpty {
-                    Text("No candidate files discovered under the recovery output directory.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 12)
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 190), spacing: 12)], spacing: 12) {
-                        ForEach(candidates) { candidate in
-                            CarvedThumbnailCard(
-                                item: candidate,
-                                isSelected: selectedCandidateID == candidate.id,
-                                onSelect: {
-                                    selectedCandidateID = candidate.id
-                                    quickLookURL = candidate.url
-                                }
-                            )
-                        }
-                    }
-                    .padding(.top, 4)
+                    Text("No verified previews available for this scan.").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .quickLookPreview($quickLookURL, in: candidateURLs)
         .accessibilityIdentifier("recovery.gallery")
     }
 }
 
-// MARK: - Carved Thumbnail Card
-
-private struct CarvedThumbnailCard: View {
-    let item: CarvedCandidateItem
+private struct RecoveryCandidateCard: View {
+    let item: RecoveryGallery.Candidate
     let isSelected: Bool
     let onSelect: () -> Void
-
-    @State private var thumbnailImage: NSImage? = nil
 
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(0.04))
-                        .frame(height: 74)
-
-                    if let thumbnailImage {
-                        Image(nsImage: thumbnailImage)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxHeight: 68)
-                            .cornerRadius(6)
-                    } else {
-                        VStack(spacing: 4) {
-                            Image(systemName: iconForKind(item.kind))
-                                .font(.system(size: 26))
-                                .foregroundStyle(iconColorForKind(item.kind))
-                            Text(item.offsetHex)
-                                .font(.system(size: 9, design: .monospaced))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                VStack(spacing: 5) {
+                    Image(systemName: item.kind.recoveryIcon)
+                        .font(.system(size: 26))
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    Text(item.offsetHex).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.fileName)
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .foregroundStyle(.primary)
-
-                    HStack(spacing: 4) {
-                        StatusBadgePill(title: item.kind, style: badgeStyleForKind(item.kind))
-                        Spacer()
-                        Text(ByteCountFormatter.string(fromByteCount: item.byteCount, countStyle: .file))
-                            .font(.system(size: 9, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                    }
+                .frame(maxWidth: .infinity, minHeight: 72)
+                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+                Text(item.fileName)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                HStack(spacing: 4) {
+                    StatusBadgePill(title: item.kind.rawValue.uppercased(), style: item.kind.recoveryBadge)
+                    Spacer()
+                    Text(item.byteCount, format: .byteCount(style: .file))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding(10)
-            .background(
-                isSelected ? Color.blue.opacity(0.12) : Color.white.opacity(0.03),
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(
-                        isSelected
-                            ? LinearGradient(colors: [Color.blue, Color.cyan], startPoint: .topLeading, endPoint: .bottomTrailing)
-                            : LinearGradient(colors: [Color.white.opacity(0.25), Color.white.opacity(0.06), Color.clear, Color.white.opacity(0.05)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                        lineWidth: isSelected ? 1.5 : 1
-                    )
-            )
+            .background(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.03),
+                        in: RoundedRectangle(cornerRadius: 10))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.10), lineWidth: isSelected ? 1.5 : 1)
+            }
         }
         .buttonStyle(.plain)
+        .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityIdentifier("recovery.candidate.\(item.offsetHex)")
-        .task {
-            if ["JPEG", "JPG", "PNG"].contains(item.kind.uppercased()),
-               let image = NSImage(contentsOf: item.url) {
-                thumbnailImage = image
-            }
-        }
     }
 }
-
-// MARK: - Candidate Gallery Helpers
-
-private func badgeStyleForKind(_ kind: String) -> StatusBadgeStyle {
-    switch kind.uppercased() {
-    case "JPEG", "JPG", "PNG":
-        return .emerald
-    case "PDF":
-        return .red
-    case "MP4", "MOV":
-        return .blue
-    case "ZIP", "DOCX", "XLSX", "SQLITE":
-        return .amber
-    default:
-        return .neutral
-    }
-}
-
-private func iconForKind(_ kind: String) -> String {
-    switch kind.uppercased() {
-    case "JPEG", "JPG", "PNG":
-        return "photo.fill"
-    case "PDF":
-        return "doc.richtext.fill"
-    case "MP4", "MOV":
-        return "film.fill"
-    case "ZIP":
-        return "doc.zipper"
-    case "DOCX", "XLSX":
-        return "doc.text.fill"
-    case "SQLITE":
-        return "cylinder.split.1x2.fill"
-    default:
-        return "doc.fill"
-    }
-}
-
-private func iconColorForKind(_ kind: String) -> Color {
-    switch kind.uppercased() {
-    case "JPEG", "JPG", "PNG":
-        return .green
-    case "PDF":
-        return .red
-    case "MP4", "MOV":
-        return .blue
-    case "ZIP", "DOCX", "XLSX", "SQLITE":
-        return .orange
-    default:
-        return .secondary
-    }
-}
-
-public func scanCarvedCandidates(in directory: URL, limit: Int = 200) async -> [CarvedCandidateItem] {
-    await Task.detached(priority: .userInitiated) {
-        let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: directory.path) else { return [] }
-
-        var results: [CarvedCandidateItem] = []
-        let options: FileManager.DirectoryEnumerationOptions = [.skipsHiddenFiles, .skipsPackageDescendants]
-
-        guard let enumerator = fileManager.enumerator(
-            at: directory,
-            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
-            options: options
-        ) else {
-            return []
-        }
-
-        while let fileURL = enumerator.nextObject() as? URL {
-            guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-                  values.isRegularFile == true else {
-                continue
-            }
-
-            let fileName = fileURL.lastPathComponent
-            guard fileName.hasPrefix("rec_") || !fileURL.pathExtension.isEmpty else {
-                continue
-            }
-
-            let byteCount = Int64(values.fileSize ?? 0)
-            let ext = fileURL.pathExtension.uppercased()
-            let kind = ext.isEmpty ? "FILE" : ext
-
-            let offsetHex: String
-            if fileName.hasPrefix("rec_") {
-                let stripped = fileName.dropFirst(4)
-                if let dotIndex = stripped.firstIndex(of: ".") {
-                    offsetHex = String(stripped[..<dotIndex])
-                } else {
-                    offsetHex = String(stripped)
-                }
-            } else {
-                offsetHex = String(format: "%08llx", results.count)
-            }
-
-            results.append(
-                CarvedCandidateItem(
-                    id: fileURL.path,
-                    url: fileURL,
-                    fileName: fileName,
-                    kind: kind,
-                    byteCount: byteCount,
-                    offsetHex: offsetHex
-                )
-            )
-
-            if results.count >= limit {
-                break
-            }
-        }
-        return results
-    }.value
-}
-

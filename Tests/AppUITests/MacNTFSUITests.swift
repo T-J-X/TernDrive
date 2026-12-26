@@ -1032,7 +1032,10 @@ final class MacNTFSUITests: XCTestCase {
         XCTAssertFalse(app.buttons["recovery.start"].isEnabled)
         XCTAssertFalse(app.buttons["recovery.choose-destination"].isEnabled)
         XCTAssertTrue(app.staticTexts["Fixture preview: recovery does not read images or start a provider."].exists)
-        XCTAssertTrue(app.staticTexts["Qualified recovery provider unavailable"].exists)
+        XCTAssertTrue(app.staticTexts["The built-in scanner is unavailable in this session."].exists)
+        XCTAssertFalse(app.buttons["recovery.open-results"].exists)
+        XCTAssertFalse(app.buttons["recovery.quicklook-button"].exists)
+        XCTAssertFalse(app.buttons["recovery.partition-repair"].exists)
     }
 
     func testBootMediaFixtureRequiresQualifiedToolsAndFreshEraseReview() {

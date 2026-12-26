@@ -35,17 +35,22 @@ def stage(folder):
         for source in (CORE / "Sources" / module).glob("*.swift"):
             if source.name not in {"DiskArbitrationEjectBackend.swift", "HelperDiskArbitrationOperations.swift"}:
                 shutil.copyfile(source, folder / "Sources" / module / source.name)
-    for name in ["PartitionDoctor.swift"]:
+    for name in [
+        "PartitionDoctor.swift", "ParallelFileCarver.swift", "RecoveryTypes.swift",
+        "RecoveryImageSource.swift", "RecoveryCandidateWriter.swift", "RecoveryGallery.swift",
+    ]:
         shutil.copyfile(CORE / "Sources/RecoveryKit" / name, folder / "Sources/RecoveryKit" / name)
     for name in [
         "Composition/UpdateManager.swift",
         "Features/Devices/DeviceDetailModel.swift",
         "Features/Recovery/PartitionReviewModel.swift",
+        "Features/Recovery/RecoveryGalleryModel.swift",
     ]:
         shutil.copyfile(ROOT / "App" / name, folder / "Sources/TernDrive" / Path(name).name)
     tests = folder / "Tests/AppModelChecks"
     tests.mkdir(parents=True)
-    for name in ["UpdateStreamChecks.swift", "DeviceInspectionChecks.swift", "PartitionReviewChecks.swift"]:
+    for name in ["UpdateStreamChecks.swift", "DeviceInspectionChecks.swift", "PartitionReviewChecks.swift",
+                 "RecoveryGalleryChecks.swift"]:
         shutil.copyfile(ROOT / "Tests/AppPresentationTests" / name, tests / name)
     shutil.copyfile(CORE / "Tests/RecoveryKitTests/SyntheticGPTFixture.swift", tests / "SyntheticGPTFixture.swift")
 
