@@ -26,9 +26,9 @@ struct BootSourceChecks {
         BootMediaInspection(
             sourceByteCount: bytes, sourceSHA256: digest, volumeLabel: "Test",
             isLinuxHybrid: raw, isWindowsInstaller: windows, windowsImages: [],
-            bootArchitectures: [], extractedByteCount: raw ? 0 : bytes,
+            bootArchitectures: raw || !efi ? [] : [.amd64], extractedByteCount: raw ? 0 : bytes,
             largestFileByteCount: raw ? 0 : bytes, requiresWIMSplit: false, fileCount: raw ? 0 : 10,
-            supportsBIOSBoot: bios, supportsUEFIBoot: efi, isUEFIBootableISO: !raw && !windows
+            supportsBIOSBoot: bios, supportsUEFIBoot: efi && !raw, isUEFIBootableISO: !raw && !windows
         )
     }
 
@@ -99,11 +99,19 @@ struct BootSourceChecks {
                                scheme: .gpt, targetBytes: Self.target))
     }
 
-    @Test func biosOnlyWindowsMediaCannotOfferGPTOrUseAnotherTargetsPreparedImage() async throws {
+    @Test func biosOnlyWindowsMediaCanOnlyShowMetadata() async throws {
         let review = try await BootSourceAssessment.inspect(Self.source, using: {
             _ in Self.qualified(windows: true, efi: false, bios: true)
-        })
+        }, reader: Self.preview)
+        #expect(review.preview?.reason == .unsupportedMedia)
+        #expect(review.inspection == nil)
         #expect(review.kind(for: .gpt) == nil)
+        #expect(review.kind(for: .mbr) == nil)
+    }
+
+    @Test func windowsUEFIOnMBRRequiresTheSameTargetAndScheme() async throws {
+        let review = try await BootSourceAssessment.inspect(Self.source, using: { _ in Self.qualified(windows: true) })
+        #expect(review.kind(for: .gpt) == .windowsUEFIGPT)
         #expect(review.kind(for: .mbr) == .windowsMBR)
         let image = BootImageDescriptor(kind: .windowsMBR, logicalByteCount: Self.target,
             ranges: [.init(offset: 0, byteCount: Self.bytes, sha256: Self.other)], sourceISOHash: Self.identity)
@@ -119,7 +127,7 @@ struct WindowsSetupSelectionChecks {
         let editor = WindowsSetupOptionsModel()
         editor.isEnabled = true
         editor.updateImages([WindowsSetupImage(index: 1, name: "Fixture", architecture: .amd64)],
-                            mediaIdentity: "fixture-a", supportsBIOSBoot: true)
+                            mediaIdentity: "fixture-a")
         editor.selectedImageIndex = 1
         editor.eraseWindowsTarget = true
         editor.targetDiskIndex = "3"
@@ -129,12 +137,27 @@ struct WindowsSetupSelectionChecks {
         editor.clearSource()
         #expect(editor.images.isEmpty)
         #expect(editor.selectedImageIndex == nil)
-        #expect(!editor.allowsBIOSInstallation)
         #expect(editor.targetLayout == .uefiGPT)
         #expect(editor.targetDiskIndex.isEmpty && !editor.eraseWindowsTarget)
         #expect(editor.eraseConfirmation.isEmpty)
         #expect(editor.explicitProductKey.isEmpty)
         #expect(throws: WindowsSetupFailure.invalidImage) { try editor.makeAnswerFile() }
+    }
+
+    @Test func extractedMediaCannotRequestBIOSInstallation() throws {
+        let editor = WindowsSetupOptionsModel()
+        editor.isEnabled = true
+        editor.updateImages([WindowsSetupImage(index: 1, name: "Fixture", architecture: .amd64)],
+                            mediaIdentity: "fixture-a")
+        editor.selectedImageIndex = 1
+        editor.eraseWindowsTarget = true
+        editor.targetDiskIndex = "3"
+        editor.targetLayout = .biosMBR
+        editor.eraseConfirmation = "ERASE DISK 3"
+        #expect(throws: WindowsSetupEditorFailure.biosBootUnavailable) { try editor.makeAnswerFile() }
+        editor.updateImages(editor.images, mediaIdentity: "fixture-b")
+        #expect(editor.targetLayout == .uefiGPT)
+        #expect(!editor.eraseWindowsTarget && editor.targetDiskIndex.isEmpty && editor.eraseConfirmation.isEmpty)
     }
 
     @Test func mixedArchitecturesRequireSelection() throws {

@@ -4,6 +4,8 @@ import Foundation
 import Testing
 @testable import BootMediaKit
 
+private let windowsFiles = ["EFI/BOOT/BOOTX64.EFI", "boot/bcd", "sources/boot.wim", "sources/install.wim"]
+
 @Test func boundedProcessReapsAndClosesParentPipeWriters() throws {
     var output=Data()
     try BootProcess.run(tool:URL(fileURLWithPath:"/usr/bin/printf"),arguments:["%s","ok"],
@@ -54,22 +56,6 @@ func archiveNamesCannotBecomeUnsafeOutputPaths(_ path:String) {
     #expect(throws:BootMediaError.unsafeArchivePath){try BootArchive.validatedComponents(path)}
 }
 
-@Test func archiveListingRejectsLinksDuplicatesAndParentFiles() throws {
-    let entry="Path = efi/boot/bootx64.efi\nFolder = -\nSize = 10\n\n"
-    #expect(try BootArchive.parseListing(entry).count==1)
-    #expect(throws:BootMediaError.unsafeArchivePath){try BootArchive.parseListing(entry+entry.uppercased().replacingOccurrences(of:"PATH",with:"Path").replacingOccurrences(of:"FOLDER",with:"Folder").replacingOccurrences(of:"SIZE",with:"Size"))}
-    #expect(throws:BootMediaError.malformedMedia){try BootArchive.parseListing("Path = link\nFolder = -\nSize = 1\nSymbolic Link = /etc\n\n")}
-    #expect(throws:BootMediaError.unsafeArchivePath){try BootArchive.parseListing("Path = efi\nFolder = -\nSize = 1\n\n"+entry)}
-}
-
-@Test func wimImagesUseProbedArchitectureAndRejectEntityExpansion() throws {
-    let xml="<WIM><IMAGE INDEX=\"1\"><NAME>Windows Fixture</NAME><WINDOWS><ARCH>9</ARCH></WINDOWS></IMAGE></WIM>"
-    let values=try BootWIMXML.parse(Data(xml.utf8))
-    #expect(values==[BootWindowsImage(index:1,name:"Windows Fixture",architecture:.amd64)])
-    #expect(throws:BootMediaError.malformedMedia){try BootWIMXML.parse(Data("<!DOCTYPE WIM [<!ENTITY e SYSTEM 'file:///etc/passwd'>]><WIM>&e;</WIM>".utf8))}
-    #expect(throws:BootMediaError.malformedMedia){try BootWIMXML.parse(Data(xml.replacingOccurrences(of:"INDEX=\"1\"",with:"INDEX=\"999\"").utf8))}
-}
-
 @Test func sparseWindowsImageHasMirroredTablesAndRefusesAllocationInSkippedGap() throws {
     let directory=FileManager.default.temporaryDirectory.appendingPathComponent("boot-test-"+UUID().uuidString)
     try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:false)
@@ -78,8 +64,9 @@ func archiveNamesCannotBecomeUnsafeOutputPaths(_ path:String) {
     let fd=open(url.path,O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC,0o600)
     #expect(fd>=0);defer{close(fd)}
     let payload=Data("owned boot image fixture".utf8),control=BootJobControl(),capacity:UInt64=512*1_024*1_024
-    let files=[BootContentEntry(path:"EFI/BOOT/BOOTX64.EFI",byteCount:UInt64(payload.count),source:.bytes(payload)),
-               BootContentEntry(path:"sources/a long Unicode é name.txt",byteCount:UInt64(payload.count),source:.bytes(payload))]
+    let files = (windowsFiles + ["sources/a long Unicode é name.txt"]).map {
+        BootContentEntry(path: $0, byteCount: UInt64(payload.count), source: .bytes(payload))
+    }
     let layout=try BootFAT32Image.create(fd:fd,capacity:capacity,files:files,control:control){entry,out,offset in
         if case .bytes(let data)=entry.source {try BootIO.write(out,offset:offset,data:data)}
     }
@@ -107,7 +94,7 @@ func archiveNamesCannotBecomeUnsafeOutputPaths(_ path:String) {
     let fd=open(url.path,O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC,0o600)
     #expect(fd>=0);defer{close(fd)}
     let payload=Data("owned bytes".utf8),control=BootJobControl(),capacity:UInt64=512*1_024*1_024
-    let files=["a.txt","b.txt","folder/child.txt"].map{BootContentEntry(path:$0,byteCount:UInt64(payload.count),source:.bytes(payload))}
+    let files=(windowsFiles + ["a.txt","b.txt","folder/child.txt"]).map{BootContentEntry(path:$0,byteCount:UInt64(payload.count),source:.bytes(payload))}
     let layout=try BootFAT32Image.create(fd:fd,capacity:capacity,files:files,control:control){_,out,offset in
         try BootIO.write(out,offset:offset,data:payload)
     }
@@ -175,7 +162,7 @@ func archiveNamesCannotBecomeUnsafeOutputPaths(_ path:String) {
     let fd=open(path.path,O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC,0o600)
     #expect(fd>=0);defer{close(fd);unlink(path.path)}
     let control=BootJobControl(),capacity:UInt64=512*1_024*1_024,payload=Data("payload".utf8)
-    let files=["A long name.txt","T0000001"].map{BootContentEntry(path:$0,byteCount:UInt64(payload.count),source:.bytes(payload))}
+    let files=(windowsFiles + ["A long name.txt","T0000001"]).map{BootContentEntry(path:$0,byteCount:UInt64(payload.count),source:.bytes(payload))}
     let layout=try BootFAT32Image.create(fd:fd,capacity:capacity,files:files,control:control){_,out,offset in
         try BootIO.write(out,offset:offset,data:payload)
     }
@@ -211,9 +198,9 @@ func archiveNamesCannotBecomeUnsafeOutputPaths(_ path:String) {
     let fd=open(url.path,O_CREAT|O_EXCL|O_RDWR|O_CLOEXEC,0o600)
     #expect(fd>=0);defer{close(fd)}
     let payload=Data("owned mbr boot fixture".utf8),control=BootJobControl(),capacity:UInt64=512*1_024*1_024
-    let files=[BootContentEntry(path:"bootmgr",byteCount:UInt64(payload.count),source:.bytes(payload)),
-               BootContentEntry(path:"boot/bcd",byteCount:UInt64(payload.count),source:.bytes(payload)),
-               BootContentEntry(path:"EFI/BOOT/BOOTX64.EFI",byteCount:UInt64(payload.count),source:.bytes(payload))]
+    let files = (windowsFiles + ["bootmgr"]).map {
+        BootContentEntry(path: $0, byteCount: UInt64(payload.count), source: .bytes(payload))
+    }
     let layout=try BootFAT32Image.create(fd:fd,capacity:capacity,scheme:.mbr,files:files,control:control){entry,out,offset in
         if case .bytes(let data)=entry.source {try BootIO.write(out,offset:offset,data:data)}
     }

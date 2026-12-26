@@ -116,10 +116,7 @@ private struct WindowsSetupInstallationOptions: View {
                     Text("This controls the destination disk on the PC where you boot this USB. Windows disk numbers can change between machines or connections. The selected disk will lose all partitions and data without another destination prompt.")
                         .foregroundStyle(.red)
                     TextField("Windows target disk number", text: $model.targetDiskIndex, prompt: Text("No default"))
-                    Picker("PC firmware and disk layout", selection: $model.targetLayout) {
-                        Text("UEFI · GPT").tag(WindowsInstallLayout.uefiGPT)
-                        if model.allowsBIOSInstallation { Text("Legacy BIOS · MBR").tag(WindowsInstallLayout.biosMBR) }
-                    }
+                    LabeledContent("Windows target layout", value: "UEFI · GPT")
                     TextField("Type ERASE DISK followed by that disk number", text: $model.eraseConfirmation,
                               prompt: Text("ERASE DISK <number>"))
                 } else {

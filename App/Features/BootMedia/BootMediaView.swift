@@ -100,7 +100,7 @@ private struct BootMediaHeader: View {
                                 .fontWeight(.bold)
                             Spacer()
                         }
-                        Text("Create Windows 11 installation media with UEFI FAT32 WIM-splitting, unattended provisioning, or extract hybrid Linux ISOs.")
+                        Text("Prepare UEFI media from installer files or copy a hybrid image with its existing layout.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -314,13 +314,7 @@ private struct BootMediaStep1Card: View {
                             if inspection.isWindowsInstaller {
                                 StatusBadgePill(title: "Windows Installer", style: .blue, icon: "desktopcomputer")
 
-                                if inspection.supportsBIOSBoot && inspection.supportsUEFIBoot {
-                                    StatusBadgePill(title: "UEFI + BIOS (Hybrid)", style: .emerald, icon: "gearshape.2")
-                                } else if inspection.supportsUEFIBoot {
-                                    StatusBadgePill(title: "UEFI Only", style: .blue, icon: "cpu")
-                                } else if inspection.supportsBIOSBoot {
-                                    StatusBadgePill(title: "BIOS Only", style: .amber, icon: "gearshape")
-                                }
+                                StatusBadgePill(title: "UEFI loader found", style: .blue, icon: "cpu")
 
                                 if inspection.requiresWIMSplit {
                                     StatusBadgePill(title: "Split for FAT32", style: .amber, icon: "scissors")
@@ -417,14 +411,8 @@ private struct BootMediaStep2Card: View {
                             .foregroundStyle(.secondary)
 
                         Picker("USB Partition Scheme", selection: $model.usbPartitionScheme) {
-                            if model.inspection?.supportsUEFIBoot != false {
-                                Text("GPT · UEFI").tag(BootPartitionScheme.gpt)
-                            }
-                            if model.inspection?.isWindowsInstaller == true && model.inspection?.supportsBIOSBoot == true {
-                                Text("MBR · Legacy BIOS").tag(BootPartitionScheme.mbr)
-                            } else {
-                                Text("MBR · UEFI Loader Only").tag(BootPartitionScheme.mbr)
-                            }
+                            Text("GPT · UEFI").tag(BootPartitionScheme.gpt)
+                            Text("MBR · UEFI").tag(BootPartitionScheme.mbr)
                         }
                         .disabled(model.inspection == nil || !model.canEditInputs || model.isRefreshing)
                         .accessibilityIdentifier("boot-media.partition-scheme")
@@ -512,6 +500,12 @@ private struct BootMediaReview: View {
                     Text(reviewOutputDescription(plan.image.kind))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if plan.image.kind.partitionScheme != nil {
+                        Text("File checks cannot confirm that your computer will start from this USB. Legacy BIOS startup is unavailable.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -566,11 +560,11 @@ private struct BootMediaReview: View {
 
     private func reviewOutputDescription(_ kind: BootImageKind) -> LocalizedStringResource {
         switch kind {
-        case .windowsUEFIGPT: "Output: Windows UEFI installer with GPT and FAT32."
-        case .windowsMBR: "Output: Windows BIOS / UEFI-CSM installer with MBR and FAT32."
-        case .isoFAT32GPT: "Output: UEFI bootable ISO files in a GPT FAT32 partition."
-        case .isoFAT32MBR: "Output: UEFI bootable ISO files in an MBR FAT32 partition."
-        case .linuxHybrid: "Output: Linux hybrid image with its embedded layout."
+        case .windowsUEFIGPT: "Windows installer files on GPT and FAT32 for UEFI startup."
+        case .windowsMBR: "Windows installer files on MBR and FAT32. Requires UEFI startup."
+        case .isoFAT32GPT: "ISO files on GPT and FAT32 for UEFI startup."
+        case .isoFAT32MBR: "ISO files on MBR and FAT32. Requires UEFI startup."
+        case .linuxHybrid: "The hybrid image keeps its original disk layout. Firmware support is unverified."
         }
     }
 }

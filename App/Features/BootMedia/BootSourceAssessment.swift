@@ -78,10 +78,13 @@ struct BootSourceAssessment: Sendable {
             guard result.fileCount == 0, result.extractedByteCount == 0, result.windowsImages.isEmpty,
                   !result.requiresWIMSplit else { throw BootMediaError.malformedMedia }
         } else {
+            if result.isWindowsInstaller && !result.supportsUEFIBoot && result.supportsBIOSBoot {
+                throw BootMediaError.unsupportedMedia
+            }
             guard result.fileCount > 0, result.extractedByteCount > 0,
                   result.largestFileByteCount <= result.extractedByteCount,
                   result.extractedByteCount <= 137_438_953_472,
-                  result.supportsUEFIBoot || (result.isWindowsInstaller && result.supportsBIOSBoot),
+                  result.supportsFAT32Preparation,
                   result.isWindowsInstaller || (result.windowsImages.isEmpty && !result.requiresWIMSplit)
             else { throw BootMediaError.malformedMedia }
         }
@@ -90,7 +93,7 @@ struct BootSourceAssessment: Sendable {
     func kind(for scheme: BootPartitionScheme) -> BootImageKind? {
         guard let inspection else { return nil }
         if inspection.isLinuxHybrid { return .linuxHybrid }
-        if scheme == .gpt && !inspection.supportsUEFIBoot { return nil }
+        guard inspection.supportsFAT32Preparation else { return nil }
         if inspection.isWindowsInstaller { return scheme == .mbr ? .windowsMBR : .windowsUEFIGPT }
         return scheme == .mbr ? .isoFAT32MBR : .isoFAT32GPT
     }

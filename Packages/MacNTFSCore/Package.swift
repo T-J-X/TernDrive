@@ -22,7 +22,6 @@ let package = Package(
         .target(name: "BitLockerAccess", dependencies: ["DiskDomain"]),
         .target(name: "WindowsSetupKit"),
         .target(name: "BootMediaKit", exclude: [
-            "BootArchive.swift", "BootFAT32Image.swift", "BootImageValidator.swift",
             "BootMediaIO.swift", "BootMediaService.swift",
         ]),
         .target(name: "RecoveryKit", dependencies: ["DiskDomain", "TransferKit"], exclude: ["RecoveryProvider.swift"]),

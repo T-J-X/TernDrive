@@ -202,3 +202,43 @@ public enum BootMediaError: Error, Equatable, Sendable, LocalizedError {
         }
     }
 }
+
+/// FAT32 extraction copies ordinary files. The partition scheme never adds
+/// BIOS bootstrap code or preserves an ISO's El Torito boot images.
+extension BootMediaInspection {
+    public var supportsFAT32Preparation: Bool {
+        !isLinuxHybrid && isWindowsInstaller != isUEFIBootableISO && supportsUEFIBoot &&
+            !bootArchitectures.isEmpty && !bootArchitectures.contains(.unknown) &&
+            Set(bootArchitectures).count == bootArchitectures.count
+    }
+}
+
+/// Structural file requirements only. These names are not proof of authentic
+/// binaries or a successful firmware boot. Callers supply nonempty files only.
+enum BootFirmwareFiles {
+    static func architectures(in files: Set<String>) -> [BootMediaArchitecture] {
+        let names: [(String, BootMediaArchitecture)] = [
+            ("efi/boot/bootx64.efi", .amd64), ("efi/boot/bootia32.efi", .x86), ("efi/boot/bootaa64.efi", .arm64),
+        ]
+        return names.compactMap { files.contains($0.0) ? $0.1 : nil }
+    }
+
+    static func supportsWindows(in files: Set<String>, prepared: Bool) -> Bool {
+        let installers = prepared ? ["sources/install.wim", "sources/install.esd", "sources/install.swm"] :
+            ["sources/install.wim", "sources/install.esd"]
+        return !architectures(in: files).isEmpty && files.contains("boot/bcd") && files.contains("sources/boot.wim") &&
+            installers.count(where: files.contains) == 1
+    }
+
+    static func admits(_ kind: BootImageKind, files: Set<String>) -> Bool {
+        switch kind {
+        case .windowsUEFIGPT, .windowsMBR:
+            supportsWindows(in: files, prepared: true)
+        case .isoFAT32GPT, .isoFAT32MBR:
+            !architectures(in: files).isEmpty &&
+                files.isDisjoint(with: ["sources/install.wim", "sources/install.esd", "sources/install.swm"])
+        case .linuxHybrid:
+            false
+        }
+    }
+}

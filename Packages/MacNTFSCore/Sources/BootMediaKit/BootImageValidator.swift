@@ -1,10 +1,15 @@
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import Foundation
 
 /// Read-only parsing for helper admission. Call on a dedicated I/O queue,
 /// retain this exact descriptor through the operation, and independently bind
 /// its owner plus the physical target to the authenticated plan. No paths open.
 public enum BootImageValidator {
+    #if os(macOS)
     public static func validate(fd:Int32,descriptor:BootImageDescriptor,
                                 targetByteCount:UInt64,logicalSectorSize:UInt32) throws {
         try descriptor.validate()
@@ -17,12 +22,9 @@ public enum BootImageValidator {
             guard try BootMediaService.isHybrid(fd:fd,bytes:descriptor.logicalByteCount) else {throw BootMediaError.unsupportedMedia}
             let header=try BootIO.read(fd,offset:512,count:512)
             if header.prefix(8)==Data("EFI PART".utf8) {try validateLinuxGPT(fd:fd,bytes:descriptor.logicalByteCount,primary:header)}
-        case .windowsUEFIGPT, .isoFAT32GPT:
-            guard targetByteCount==descriptor.logicalByteCount else {throw BootMediaError.invalidLayout}
-            try validateWindows(fd:fd,descriptor:descriptor,scheme:.gpt)
-        case .windowsMBR, .isoFAT32MBR:
-            guard targetByteCount==descriptor.logicalByteCount else {throw BootMediaError.invalidLayout}
-            try validateWindows(fd:fd,descriptor:descriptor,scheme:.mbr)
+        case .windowsUEFIGPT, .windowsMBR, .isoFAT32GPT, .isoFAT32MBR:
+            guard targetByteCount == descriptor.logicalByteCount else { throw BootMediaError.invalidLayout }
+            try validateFATLayout(fd: fd, descriptor: descriptor)
         }
         for range in descriptor.ranges {
             guard try BootIO.hash(fd,offset:range.offset,count:range.byteCount,control:control)==range.sha256 else {
@@ -31,6 +33,8 @@ public enum BootImageValidator {
         }
         try BootIO.unchanged(fd,seal)
     }
+
+    #endif
 
     private static func checkedHeader(_ data:Data) throws {
         guard data.count==512,data.prefix(8)==Data("EFI PART".utf8),data.bootLE(8,4)==0x10000,
@@ -63,7 +67,14 @@ public enum BootImageValidator {
               try BootIO.read(fd,offset:backupTable*512,count:table.count)==table else {throw BootMediaError.invalidLayout}
     }
 
-    private static func validateWindows(fd:Int32,descriptor:BootImageDescriptor,scheme:BootPartitionScheme) throws {
+    /// The builder checks the finished image and the helper runs the same
+    /// checks on the retained read-only file before independently hashing it.
+    static func validateFATLayout(fd: Int32, descriptor: BootImageDescriptor) throws {
+        try descriptor.validate()
+        guard let scheme = descriptor.kind.partitionScheme,
+              UInt64(try BootIO.seal(fd).size) == descriptor.logicalByteCount else {
+            throw BootMediaError.invalidLayout
+        }
         let bytes=descriptor.logicalByteCount,sectors=bytes/512,prefix=descriptor.ranges[0].byteCount
         guard bytes>=512*1_024*1_024 else {throw BootMediaError.invalidLayout}
         let partition:UInt64=2048
@@ -149,10 +160,7 @@ public enum BootImageValidator {
         }
         guard chainStart==allocated+2 else {throw BootMediaError.invalidLayout}
         let paths=try validateDirectoryTopology(fd:fd,dataOffset:dataOffset,clusterBytes:clusterBytes,chains:chains)
-        if descriptor.kind == .isoFAT32GPT || descriptor.kind == .isoFAT32MBR {
-            let uefiLoaders=["efi/boot/bootx64.efi","efi/boot/bootia32.efi","efi/boot/bootaa64.efi"]
-            guard uefiLoaders.contains(where:paths.contains) else {throw BootMediaError.invalidLayout}
-        }
+        guard BootFirmwareFiles.admits(descriptor.kind, files: paths) else { throw BootMediaError.invalidLayout }
     }
 
     /// A zero FAT entry alone does not stop a reader from reading a dirent's
@@ -229,7 +237,6 @@ public enum BootImageValidator {
                 guard BootFAT32Image.canonicalAlias(shortName).map({Data($0.utf8)})==alias else {throw BootMediaError.invalidLayout}
                 aliasNames.append((shortName.lowercased(),name.lowercased()))
                 let path=current.path.isEmpty ? name.lowercased():current.path+"/"+name.lowercased()
-                paths.insert(path)
                 expectedOrdinal=nil;units.removeAll(keepingCapacity:true)
                 totalEntries+=1
                 guard totalEntries<=30_000 else {throw BootMediaError.invalidLayout}
@@ -240,6 +247,8 @@ public enum BootImageValidator {
                     guard start==0 else {throw BootMediaError.invalidLayout}
                 } else {
                     guard claim(start)==(bytes+clusterBytes-1)/clusterBytes else {throw BootMediaError.invalidLayout}
+                    // A directory or empty file at a loader path cannot establish boot support.
+                    paths.insert(path)
                 }
             }
             guard ended,current.start==2 || dots==2,

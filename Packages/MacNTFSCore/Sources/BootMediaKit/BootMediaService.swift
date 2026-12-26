@@ -116,16 +116,12 @@ public actor BootMediaService {
             let files=archive.entries.filter{!$0.isDirectory}
             let byName=Dictionary(uniqueKeysWithValues:files.map{($0.path.lowercased(),$0)})
             let install=byName["sources/install.wim"] ?? byName["sources/install.esd"]
-            var architectures:[BootMediaArchitecture]=[]
-            for (name,architecture):(String,BootMediaArchitecture) in [("efi/boot/bootx64.efi",.amd64),("efi/boot/bootia32.efi",.x86),("efi/boot/bootaa64.efi",.arm64)] {
-                if byName[name] != nil { architectures.append(architecture) }
-            }
-            let supportsBIOSBoot = byName["bootmgr"] != nil && byName["boot/bcd"] != nil
-            let hasUEFILoader = !architectures.isEmpty
-            let windowsUEFI = hasUEFILoader && byName["boot/bcd"] != nil
-            let supportsUEFIBoot = windowsUEFI || (install == nil && hasUEFILoader)
-            let windows=install != nil && byName["sources/boot.wim"] != nil && byName["boot/bcd"] != nil && (windowsUEFI || supportsBIOSBoot)
-            let genericUEFIISO = !windows && install == nil && supportsUEFIBoot
+            let nonempty = Set(files.filter { $0.byteCount > 0 }.map { $0.path.lowercased() })
+            let architectures = BootFirmwareFiles.architectures(in: nonempty)
+            let supportsBIOSBoot = nonempty.contains("bootmgr") && nonempty.contains("boot/bcd")
+            let supportsUEFIBoot = !architectures.isEmpty
+            let windows = install != nil && BootFirmwareFiles.supportsWindows(in: nonempty, prepared: false)
+            let genericUEFIISO = install == nil && BootFirmwareFiles.admits(.isoFAT32GPT, files: nonempty)
             if windows {try Self.refuseExistingAnswers(archive.entries)}
             let images=try windows ? BootArchive.windowsImages(fd:fd,tool:tools.sevenZip,type:archive.type,entry:install!,control:control):[]
             guard windows || genericUEFIISO else {throw BootMediaError.unsupportedMedia}
@@ -166,7 +162,7 @@ public actor BootMediaService {
                                progress:@escaping @Sendable(BootMediaProgress)->Void={_ in}) async throws -> PreparedBootImage {
         let tools=toolchain
         return try await perform { control in
-            guard inspection.isWindowsInstaller else {throw BootMediaError.unsupportedMedia}
+            guard inspection.isWindowsInstaller, inspection.supportsFAT32Preparation else {throw BootMediaError.unsupportedMedia}
             if let answerFile {
                 guard !answerFile.isEmpty,answerFile.count<=256*1_024 else {throw BootMediaError.invalidAnswerFile}
             }
@@ -178,10 +174,11 @@ public actor BootMediaService {
             let archive=try Self.archive(fd:fd,tools:tools,control:control)
             try Self.refuseExistingAnswers(archive.entries)
             var files=archive.entries.filter{!$0.isDirectory}.map{BootContentEntry(path:$0.path,byteCount:$0.byteCount,source:.archive($0.path))}
-            let hasUEFI = files.contains(where:{$0.path.lowercased().hasPrefix("efi/boot/boot") && $0.path.lowercased().hasSuffix(".efi")})
-            let hasBIOS = files.contains(where:{$0.path.lowercased()=="bootmgr"}) && files.contains(where:{$0.path.lowercased()=="boot/bcd"})
-            guard files.contains(where:{$0.path.lowercased()=="sources/boot.wim"}),
-                  (scheme == .gpt ? hasUEFI : (hasBIOS || hasUEFI)) else {throw BootMediaError.sourceChanged}
+            let nonempty = Set(files.filter { $0.byteCount > 0 }.map { $0.path.lowercased() })
+            guard BootFirmwareFiles.supportsWindows(in: nonempty, prepared: false),
+                  BootFirmwareFiles.architectures(in: nonempty) == inspection.bootArchitectures else {
+                throw BootMediaError.sourceChanged
+            }
             let temp=FileManager.default.temporaryDirectory
             let oversized=files.filter{$0.byteCount>UInt32.max}
             let splitBytes=oversized.reduce(UInt64(0)){$0+$1.byteCount}
@@ -298,7 +295,7 @@ public actor BootMediaService {
                 descriptor=BootImageDescriptor(kind:.windowsMBR,logicalByteCount:targetByteCount,
                     ranges:[BootImageRange(offset:0,byteCount:layout.prefixByteCount,sha256:prefixHash)],sourceISOHash:inspection.sourceSHA256)
             }
-            try descriptor.validate()
+            try BootImageValidator.validateFATLayout(fd: imageFD, descriptor: descriptor)
             for entry in files {if case .file(let url,let seal)=entry.source {
                 try BootIO.unlinkRegular(directory:stageFD,name:url.lastPathComponent,expected:seal)
             }}
@@ -318,7 +315,7 @@ public actor BootMediaService {
                                progress:@escaping @Sendable(BootMediaProgress)->Void={_ in}) async throws -> PreparedBootImage {
         let tools=toolchain
         return try await perform { control in
-            guard inspection.isUEFIBootableISO,inspection.supportsUEFIBoot else {throw BootMediaError.unsupportedMedia}
+            guard inspection.isUEFIBootableISO,inspection.supportsFAT32Preparation else {throw BootMediaError.unsupportedMedia}
             try tools.validate(control:control)
             let fd=try BootIO.openSource(source);defer{close(fd)}
             let seal=try BootIO.seal(fd)
@@ -326,12 +323,12 @@ public actor BootMediaService {
                   try BootIO.hash(fd,count:UInt64(seal.size),control:control)==inspection.sourceSHA256 else {throw BootMediaError.sourceChanged}
             let archive=try Self.archive(fd:fd,tools:tools,control:control)
             let entries=archive.entries.filter{!$0.isDirectory}
-            let names=Set(entries.map{$0.path.lowercased()})
-            guard ["efi/boot/bootx64.efi","efi/boot/bootia32.efi","efi/boot/bootaa64.efi"].contains(where:names.contains),
-                  !entries.contains(where:{$0.path.lowercased().split(separator:"/").last == "autounattend.xml" ||
-                                           $0.path.lowercased().split(separator:"/").last == "unattend.xml"}) else {
+            let names = Set(entries.filter { $0.byteCount > 0 }.map { $0.path.lowercased() })
+            guard BootFirmwareFiles.admits(.isoFAT32GPT, files: names),
+                  BootFirmwareFiles.architectures(in: names) == inspection.bootArchitectures else {
                 throw BootMediaError.sourceChanged
             }
+            try Self.refuseExistingAnswers(entries)
             guard entries.allSatisfy({$0.byteCount<=UInt32.max}) else {throw BootMediaError.fileTooLarge}
             let total=entries.reduce(UInt64(0)){$0+$1.byteCount}
             guard total==inspection.extractedByteCount,total<=128*1_024*1_024*1_024 else {throw BootMediaError.sourceChanged}
@@ -378,7 +375,7 @@ public actor BootMediaService {
                 ranges=[BootImageRange(offset:0,byteCount:layout.prefixByteCount,sha256:try BootIO.hash(imageFD,count:layout.prefixByteCount,control:control))]
             }
             let descriptor=BootImageDescriptor(kind:kind,logicalByteCount:targetByteCount,ranges:ranges,sourceISOHash:inspection.sourceSHA256)
-            try descriptor.validate()
+            try BootImageValidator.validateFATLayout(fd: imageFD, descriptor: descriptor)
             var finalDirectory=stat()
             guard lstat(directory.path,&finalDirectory)==0,finalDirectory.st_dev==directoryStat.st_dev,
                   finalDirectory.st_ino==directoryStat.st_ino,finalDirectory.st_mode&S_IFMT==S_IFDIR else {throw BootMediaError.sourceChanged}
@@ -406,7 +403,7 @@ public actor BootMediaService {
 
     private static func refuseExistingAnswers(_ entries:[BootArchiveEntry]) throws {
         guard !entries.contains(where:{ entry in
-            let name=entry.path.split(separator:"/").last?.lowercased()
+            let name=entry.path.unicodeScalars.split(separator:"/").last.map { String($0).lowercased() }
             return name=="autounattend.xml" || name=="unattend.xml"
         }) else {throw BootMediaError.invalidAnswerFile}
     }

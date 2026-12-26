@@ -34,7 +34,6 @@ final class WindowsSetupOptionsModel: Equatable, CustomStringConvertible, Custom
     var localPasswordNeverExpires = false
     private(set) var localPassword = ""
     private(set) var passwordInputRejected = false
-    private(set) var allowsBIOSInstallation = false
     var acceptsRecoverablePassword = false
     var productKeyMode: WindowsSetupProductKeyMode = .askDuringSetup
     var explicitProductKey = ""
@@ -52,7 +51,6 @@ final class WindowsSetupOptionsModel: Equatable, CustomStringConvertible, Custom
         mediaIdentity = nil
         images = []
         selectedImageIndex = nil
-        allowsBIOSInstallation = false
         eraseWindowsTarget = false
         targetDiskIndex = ""
         targetLayout = .uefiGPT
@@ -60,15 +58,11 @@ final class WindowsSetupOptionsModel: Equatable, CustomStringConvertible, Custom
     }
 
     /// Only the inspected ISO's actual edition list may populate this picker.
-    func updateImages(_ values: [WindowsSetupImage], mediaIdentity: String, supportsBIOSBoot: Bool = false) {
-        guard values != images || self.mediaIdentity != mediaIdentity || allowsBIOSInstallation != supportsBIOSBoot else { return }
+    func updateImages(_ values: [WindowsSetupImage], mediaIdentity: String) {
+        guard values != images || self.mediaIdentity != mediaIdentity else { return }
+        clearSource()
         self.mediaIdentity = mediaIdentity
-        allowsBIOSInstallation = supportsBIOSBoot
-        if !supportsBIOSBoot { targetLayout = .uefiGPT }
         images = values
-        selectedImageIndex = nil
-        clearCredentials()
-        eraseConfirmation = ""
     }
 
     func makeAnswerFile() throws -> WindowsAnswerFile? {
@@ -111,7 +105,7 @@ final class WindowsSetupOptionsModel: Equatable, CustomStringConvertible, Custom
         }
         if eraseWindowsTarget {
             guard selectedImage != nil else { throw WindowsSetupFailure.invalidImage }
-            guard targetLayout == .uefiGPT || allowsBIOSInstallation else { throw WindowsSetupEditorFailure.biosBootUnavailable }
+            guard targetLayout == .uefiGPT else { throw WindowsSetupEditorFailure.biosBootUnavailable }
             guard !targetDiskIndex.isEmpty, targetDiskIndex.utf8.allSatisfy({ (48...57).contains($0) }),
                   let index = Int(targetDiskIndex) else { throw WindowsSetupFailure.invalidTargetDisk }
             selected.destination = .eraseReviewedDisk(try WindowsEraseTarget(diskIndex: index, layout: targetLayout,

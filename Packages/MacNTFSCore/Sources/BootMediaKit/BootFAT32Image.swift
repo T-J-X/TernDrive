@@ -1,4 +1,8 @@
+#if os(Linux)
+import Glibc
+#else
 import Darwin
+#endif
 import Foundation
 
 struct BootContentEntry: Sendable {
@@ -21,6 +25,14 @@ enum BootFAT32Image {
 
     static func create(fd:Int32, capacity:UInt64, scheme:BootPartitionScheme = .gpt, files:[BootContentEntry], control:BootJobControl,
                        writeContent:(BootContentEntry,Int32,UInt64)throws->Void) throws -> Layout {
+        // This writer may only initialize a new, private staging file.
+        var file = stat()
+        let flags = fcntl(fd, F_GETFL)
+        guard flags >= 0, flags & O_ACCMODE == O_RDWR, flags & O_APPEND == 0,
+              fstat(fd, &file) == 0, file.st_mode & S_IFMT == S_IFREG, file.st_nlink == 1,
+              file.st_uid == getuid(), file.st_mode & 0o077 == 0, file.st_size == 0 else {
+            throw BootMediaError.invalidLayout
+        }
         guard capacity>=512*1_024*1_024, capacity<=2*1_024*1_024*1_024*1_024,
               capacity%512==0, files.count<=20_000 else { throw BootMediaError.invalidLayout }
         var payload:UInt64=0
@@ -163,7 +175,7 @@ enum BootFAT32Image {
             table.replaceSubrange(0..<16,with:Data([0xa2,0xa0,0xd0,0xeb,0xe5,0xb9,0x33,0x44,0x87,0xc0,0x68,0xb6,0xb7,0x26,0x99,0xc7]))
             table.replaceSubrange(16..<32,with:guid())
             table.bootPut(start,at:32,count:8);table.bootPut(sectors-34,at:40,count:8)
-            for (i,c) in "TernDrive Windows".utf16.enumerated() { table.bootPut(UInt64(c),at:56+i*2,count:2) }
+            for (i,c) in "TernDrive UEFI".utf16.enumerated() { table.bootPut(UInt64(c),at:56+i*2,count:2) }
             let diskGUID=guid(), tableCRC=crc32(table)
             func header(current:UInt64,backup:UInt64,tableLBA:UInt64)->Data {
                 var h=Data(count:512);h.replaceSubrange(0..<8,with:Data("EFI PART".utf8))

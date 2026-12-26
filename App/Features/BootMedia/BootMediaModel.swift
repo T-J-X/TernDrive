@@ -204,17 +204,12 @@ final class BootMediaModel: Equatable {
             guard !Task.isCancelled, !self.stopping, self.source == source else { throw BootMediaError.cancelled }
             self.assessment = assessment
             guard let inspected = assessment.inspection else { return }
-            if !inspected.supportsUEFIBoot && inspected.supportsBIOSBoot {
-                self.usbPartitionScheme = .mbr
-            } else if !inspected.supportsBIOSBoot {
-                self.usbPartitionScheme = .gpt
-            }
+            self.usbPartitionScheme = .gpt
             let images = inspected.windowsImages.compactMap { image -> WindowsSetupImage? in
                 guard let architecture = WindowsSetupArchitecture(rawValue: image.architecture.rawValue) else { return nil }
                 return WindowsSetupImage(index: image.index, name: image.name, architecture: architecture)
             }
-            self.windowsSetup.updateImages(images, mediaIdentity: inspected.sourceSHA256,
-                                           supportsBIOSBoot: inspected.supportsBIOSBoot)
+            self.windowsSetup.updateImages(images, mediaIdentity: inspected.sourceSHA256)
         }
     }
 

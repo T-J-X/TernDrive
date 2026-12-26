@@ -1,14 +1,21 @@
 import Foundation
+#if os(Linux)
+import FoundationXML
+#endif
 
 struct BootArchiveEntry: Sendable {
     let path:String, isDirectory:Bool, byteCount:UInt64
 }
 
 enum BootArchive {
+    private static let reserved = Set(["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
+        + (1...9).flatMap { ["COM\($0)", "LPT\($0)"] }
+        + ["COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³"])
+
     static func validatedComponents(_ path:String) throws -> [String] {
-        guard !path.isEmpty,path.utf8.count<=1_024,!path.hasPrefix("/"),!path.hasPrefix("@"),!path.contains("\\"),
-              path==path.precomposedStringWithCanonicalMapping else { throw BootMediaError.unsafeArchivePath }
-        let parts=path.split(separator:"/",omittingEmptySubsequences:false).map(String.init)
+        guard !path.isEmpty,path.utf8.count<=1_024,path.utf8.first != 47,path.utf8.first != 64,!path.utf8.contains(92),
+              path.utf8.elementsEqual(path.precomposedStringWithCanonicalMapping.utf8) else { throw BootMediaError.unsafeArchivePath }
+        let parts=path.unicodeScalars.split(separator:"/",omittingEmptySubsequences:false).map(String.init)
         guard parts.count<=32 else { throw BootMediaError.unsafeArchivePath }
         for part in parts {
             guard !part.isEmpty,part != ".",part != "..",part.utf16.count<=255,
@@ -16,15 +23,16 @@ enum BootArchive {
                   !part.unicodeScalars.contains(where:{$0.value<32 || $0.value==127 || "\"*:<>?|".unicodeScalars.contains($0)}) else {
                 throw BootMediaError.unsafeArchivePath
             }
-            let stem=part.split(separator:".").first?.uppercased() ?? ""
-            guard !["CON","PRN","AUX","NUL","COM1","COM2","COM3","COM4","COM5","COM6","COM7","COM8","COM9",
-                    "LPT1","LPT2","LPT3","LPT4","LPT5","LPT6","LPT7","LPT8","LPT9"].contains(stem) else {
+            var stem = String(part.unicodeScalars.prefix { $0 != "." }).uppercased()
+            while stem.last == " " { stem.removeLast() }
+            guard !reserved.contains(stem) else {
                 throw BootMediaError.unsafeArchivePath
             }
         }
         return parts
     }
 
+    #if os(macOS)
     static func listing(fd:Int32,tool:URL,type:String,control:BootJobControl) throws -> [BootArchiveEntry] {
         var output=Data()
         try BootProcess.run(tool:tool,arguments:["l","-t"+type,"-slt","-ba","-sccUTF-8","--","/dev/fd/3"],
@@ -32,6 +40,7 @@ enum BootArchive {
         guard let text=String(data:output,encoding:.utf8) else { throw BootMediaError.malformedMedia }
         return try parseListing(text)
     }
+    #endif
 
     static func parseListing(_ text:String) throws -> [BootArchiveEntry] {
         var entries:[BootArchiveEntry]=[], known=Set<String>(), fields:[String:String]=[:]
@@ -63,7 +72,7 @@ enum BootArchive {
         guard !entries.isEmpty else { throw BootMediaError.unsupportedMedia }
         let files=Set(entries.filter{!$0.isDirectory}.map{$0.path.lowercased()})
         for entry in entries {
-            let parts=entry.path.lowercased().split(separator:"/")
+            let parts=entry.path.lowercased().unicodeScalars.split(separator:"/").map(String.init)
             for length in 1..<parts.count {
                 guard !files.contains(parts.prefix(length).joined(separator:"/")) else { throw BootMediaError.unsafeArchivePath }
             }
@@ -71,6 +80,7 @@ enum BootArchive {
         return entries
     }
 
+    #if os(macOS)
     static func stream(fd:Int32,tool:URL,type:String,entry:BootArchiveEntry,control:BootJobControl,
                        consume:(Data)throws->Void) throws {
         var count:UInt64=0
@@ -108,17 +118,25 @@ enum BootArchive {
         guard images.count==Int(header.bootLE(44,4)) else { throw BootMediaError.malformedMedia }
         return images
     }
+    #endif
 }
 
 enum BootWIMXML {
     static func parse(_ data:Data) throws -> [BootWindowsImage] {
-        guard data.count<=2*1_024*1_024,
-              let text=String(data:data,encoding:.utf16) ?? String(data:data,encoding:.utf8),
-              !text.uppercased().contains("<!DOCTYPE"),!text.uppercased().contains("<!ENTITY") else {
+        guard !data.isEmpty, data.count <= 2 * 1_024 * 1_024 else { throw BootMediaError.malformedMedia }
+        // Guessing UTF-16 first can turn a valid UTF-8 declaration into
+        // unrelated scalars, while XMLParser still honors the original bytes.
+        let encoding: String.Encoding
+        if data.starts(with: [0xff, 0xfe]) || data.starts(with: [0xfe, 0xff]) { encoding = .utf16 }
+        else if data.starts(with: [60, 0]) { encoding = .utf16LittleEndian }
+        else if data.starts(with: [0, 60]) { encoding = .utf16BigEndian }
+        else { encoding = .utf8 }
+        guard let text = String(data: data, encoding: encoding), !text.utf8.contains(0),
+              !text.contains("<!DOCTYPE"), !text.contains("<!ENTITY") else {
             throw BootMediaError.malformedMedia
         }
         let delegate=Parser(),parser=XMLParser(data:data)
-        parser.shouldResolveExternalEntities=false;parser.delegate=delegate
+        parser.shouldResolveExternalEntities=false;parser.externalEntityResolvingPolicy = .never;parser.delegate=delegate
         guard parser.parse(),!delegate.invalid,!delegate.images.isEmpty,delegate.stack.isEmpty else {
             throw BootMediaError.malformedMedia
         }
@@ -127,6 +145,7 @@ enum BootWIMXML {
     private final class Parser:NSObject,XMLParserDelegate {
         var stack:[String]=[],images:[BootWindowsImage]=[],index:Int?,name="",architecture=BootMediaArchitecture.unknown
         var text="",invalid=false,seen=Set<Int>()
+        var sawName = false, sawArchitecture = false
         func parser(_ parser:XMLParser,didStartElement elementName:String,namespaceURI:String?,qualifiedName:String?,attributes:[String:String]) {
             stack.append(elementName);text=""
             if stack.count>24 {invalid=true;parser.abortParsing()}
@@ -135,6 +154,14 @@ enum BootWIMXML {
                     invalid=true;parser.abortParsing();return
                 }
                 index=value;name="";architecture = .unknown
+                sawName = false
+                sawArchitecture = false
+            } else if stack == ["WIM", "IMAGE", "NAME"] {
+                guard !sawName else { invalid = true; parser.abortParsing(); return }
+                sawName = true
+            } else if stack == ["WIM", "IMAGE", "WINDOWS", "ARCH"] {
+                guard !sawArchitecture else { invalid = true; parser.abortParsing(); return }
+                sawArchitecture = true
             }
         }
         func parser(_ parser:XMLParser,foundCharacters string:String) {
