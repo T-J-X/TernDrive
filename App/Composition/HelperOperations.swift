@@ -919,8 +919,9 @@ final class HelperOperations: Equatable {
         run {
             let destination = try await self.checkedCopyDestination(for: receipt)
             guard destination.mount == receipt.status?.mount else { throw HelperFailure.targetChanged }
-            guard NSWorkspace.shared.open(URL(fileURLWithPath: destination.mount.mountPath, isDirectory: true)) else {
-                throw FinderVolumeSelectionFailure.unavailable
+            if !NSWorkspace.shared.open(URL(fileURLWithPath: destination.mount.mountPath, isDirectory: true)) {
+                // Finder failure says nothing about the just-verified device.
+                self.message = "Finder could not open this volume. Check that it is still connected."
             }
         }
     }
