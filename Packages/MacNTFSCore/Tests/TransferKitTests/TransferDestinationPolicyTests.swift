@@ -51,7 +51,7 @@ struct TransferDestinationPolicyTests {
     }
 
     @Test func windowsNamesApplyToEachComponent() throws {
-        for name in ["CON.\u{301}txt", "nul.txt", "CoM¹.log", "LPT²", "COM9.bin", "CONOUT$", "trail ", "trail.",
+        for name in ["CON.\u{301}txt", "nul.txt", "PRN .txt", "CoM¹.log", "LPT²", "COM9.bin", "CONOUT$", "trail ", "trail.",
                      "foo\\bar", "a:b", "*", "a\nb"] {
             #expect(throws: TransferFailure.invalidName) {
                 try TransferDestinationPolicy.fat32.validate(name: name, relativePath: name, byteCount: 1)

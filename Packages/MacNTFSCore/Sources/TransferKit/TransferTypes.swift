@@ -94,7 +94,8 @@ public struct TransferDestinationPolicy: Sendable, Equatable {
         }
         if windowsCompatibleNames {
             for name in parts {
-                let stem = String(name.unicodeScalars.prefix { $0 != "." }).uppercased()
+                var stem = String(name.unicodeScalars.prefix { $0 != "." }).uppercased()
+                while stem.last == " " { stem.removeLast() }
                 guard name.rangeOfCharacter(from: Self.forbidden) == nil, name.unicodeScalars.last != ".",
                       name.unicodeScalars.last != " ", !Self.reserved.contains(stem), name.utf16.count <= 255 else {
                     throw TransferFailure.invalidName
