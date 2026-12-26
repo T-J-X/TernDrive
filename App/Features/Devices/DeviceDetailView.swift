@@ -1,171 +1,14 @@
 import DiskDiscovery
 import DiskDomain
-import Observation
-import RecoveryKit
 import SwiftUI
-
-/// Model that probes selected volumes asynchronously using pure Swift clean-room FATBootSectorProbe.
-/// Zero external tool / subprocess dependencies (no diskutil, no 7zz).
-@MainActor
-@Observable
-public final class DeviceDetailModel: Equatable {
-    nonisolated public static func == (lhs: DeviceDetailModel, rhs: DeviceDetailModel) -> Bool {
-        lhs === rhs
-    }
-
-    public private(set) var probedVolume: FATBootSectorProbe.ProbedVolume?
-    public private(set) var isProbing: Bool = false
-    public private(set) var probeError: String?
-    public private(set) var isElevatedHelperRequired: Bool = false
-    public private(set) var lastProbedTarget: String?
-
-    public init() {}
-
-    /// Asynchronously inspects the selected device and volume using clean-room FATBootSectorProbe.
-    func probe(device: DevicePresentation, volume: VolumePresentation?) {
-        let locator: String
-        let kind: FilesystemKind?
-        if let volume {
-            locator = volume.id
-            kind = volume.filesystemKind
-        } else if device.volumes.count == 1, let first = device.volumes.first {
-            locator = first.id
-            kind = first.filesystemKind
-        } else {
-            locator = device.locator
-            kind = nil
-        }
-
-        // Only probe if filesystem is a FAT or exFAT variant
-        if let kind, !kind.isFATVariant {
-            self.probedVolume = nil
-            self.probeError = nil
-            self.isElevatedHelperRequired = false
-            self.isProbing = false
-            self.lastProbedTarget = locator
-            return
-        }
-
-        let partitionSize: UInt64 = device.sizeBytes.map { UInt64(max(0, $0)) } ?? 0
-        self.lastProbedTarget = locator
-        self.isProbing = true
-        self.probeError = nil
-        self.isElevatedHelperRequired = false
-
-        Task { [weak self] in
-            let result = await Self.performProbe(locator: locator, partitionSizeBytes: partitionSize)
-            guard let self, self.lastProbedTarget == locator else { return }
-            self.isProbing = false
-            switch result {
-            case .success(let probed):
-                self.probedVolume = probed
-                if probed == nil {
-                    self.probeError = "Boot sector signatures or BPB/VBR geometry could not be validated."
-                }
-            case .permissionDenied:
-                self.probedVolume = nil
-                self.isElevatedHelperRequired = true
-                self.probeError = "Direct character-device read requires elevated privileges. Volume identified from system catalog; attach as disk image or use helper for raw sector inspection."
-            case .failure(let message):
-                self.probedVolume = nil
-                self.probeError = message
-            }
-        }
-    }
-
-    /// Directly probes an in-memory boot sector (for fixtures and tests).
-    public func probe(bootSector: Data, partitionSizeBytes: UInt64 = 0) {
-        self.isProbing = false
-        self.lastProbedTarget = "memory"
-        self.probedVolume = FATBootSectorProbe.inspect(bootSector, partitionSizeBytes: partitionSizeBytes)
-        if self.probedVolume == nil {
-            self.probeError = "Boot sector signatures or BPB/VBR geometry could not be validated."
-        } else {
-            self.probeError = nil
-        }
-        self.isElevatedHelperRequired = false
-    }
-
-    /// Directly probes a file URL (for disk images or fixtures).
-    public func probe(fileURL: URL, partitionSizeBytes: UInt64 = 0) async {
-        self.isProbing = true
-        self.lastProbedTarget = fileURL.path
-        let result = await Self.performProbe(url: fileURL, partitionSizeBytes: partitionSizeBytes)
-        self.isProbing = false
-        switch result {
-        case .success(let probed):
-            self.probedVolume = probed
-            if probed == nil {
-                self.probeError = "Boot sector signatures or BPB/VBR geometry could not be validated."
-            } else {
-                self.probeError = nil
-            }
-        case .permissionDenied:
-            self.probedVolume = nil
-            self.isElevatedHelperRequired = true
-            self.probeError = "Direct character-device read requires elevated privileges. Volume identified from system catalog; attach as disk image or use helper for raw sector inspection."
-        case .failure(let message):
-            self.probedVolume = nil
-            self.probeError = message
-        }
-    }
-
-    private enum ProbeResult: Sendable {
-        case success(FATBootSectorProbe.ProbedVolume?)
-        case permissionDenied
-        case failure(String)
-    }
-
-    private static func performProbe(locator: String, partitionSizeBytes: UInt64) async -> ProbeResult {
-        await Task.detached {
-            let candidates: [String]
-            if locator.hasPrefix("/") {
-                candidates = [locator]
-            } else {
-                candidates = ["/dev/r\(locator)", "/dev/\(locator)"]
-            }
-
-            var lastErrno: Int32 = 0
-            for path in candidates {
-                let fd = open(path, O_RDONLY)
-                if fd >= 0 {
-                    defer { close(fd) }
-                    let probed = FATBootSectorProbe.inspect(fd: fd, partitionSizeBytes: partitionSizeBytes)
-                    return .success(probed)
-                } else {
-                    lastErrno = errno
-                }
-            }
-
-            if lastErrno == EACCES || lastErrno == EPERM {
-                return .permissionDenied
-            }
-            return .failure("Unable to access storage device at \(locator) (errno \(lastErrno)).")
-        }.value
-    }
-
-    private static func performProbe(url: URL, partitionSizeBytes: UInt64) async -> ProbeResult {
-        await Task.detached {
-            let fd = open(url.path, O_RDONLY)
-            if fd >= 0 {
-                defer { close(fd) }
-                let probed = FATBootSectorProbe.inspect(fd: fd, partitionSizeBytes: partitionSizeBytes)
-                return .success(probed)
-            }
-            let err = errno
-            if err == EACCES || err == EPERM {
-                return .permissionDenied
-            }
-            return .failure("Unable to access file at \(url.path) (errno \(err)).")
-        }.value
-    }
-}
 
 struct DeviceDetailView: View {
     let device: DevicePresentation
     let volume: VolumePresentation?
-    var model: DeviceDetailModel? = nil
     let isFixture: Bool
+    let inspection: FATInspectionRequest?
+    let readHeader: @MainActor (FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume?
+    let openRecovery: () -> Void
     let canEject: Bool
     let canReviewFormat: Bool
     let reviewFormat: () -> Void
@@ -188,10 +31,12 @@ struct DeviceDetailView: View {
     let finderMessage: LocalizedStringResource?
     let selectVolume: (String) -> Void
 
-    @State private var internalModel = DeviceDetailModel()
+    @State private var detailModel = DeviceDetailModel()
+    @State private var inspectingVolumeID: String?
 
-    private var detailModel: DeviceDetailModel {
-        model ?? internalModel
+    private var activeInspection: FATInspectionRequest? {
+        guard !isFixture, let volume, volume.id == inspectingVolumeID else { return nil }
+        return inspection
     }
 
     private var statusTitle: String {
@@ -234,20 +79,6 @@ struct DeviceDetailView: View {
         }
     }
 
-    private var telemetryTargetVolume: VolumePresentation? {
-        if let volume { return volume }
-        if device.volumes.count == 1 { return device.volumes.first }
-        return nil
-    }
-
-    private var shouldShowFATTelemetry: Bool {
-        if detailModel.probedVolume != nil { return true }
-        if let vol = telemetryTargetVolume {
-            return vol.filesystemKind.isFATVariant
-        }
-        return false
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
@@ -282,7 +113,7 @@ struct DeviceDetailView: View {
                 // Adaptive 2-Column Bento Grid
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320, maximum: 540), spacing: 16)], alignment: .leading, spacing: 16) {
                     // Card 1: Capability & Operations
-                    BentoCard(title: "File Operations & Transfer", systemImage: "doc.on.doc", badge: volume != nil ? "Volume Active" : nil, badgeStyle: .blue) {
+                    BentoCard(title: "File Operations & Transfer", systemImage: "doc.on.doc", badge: volume != nil ? "Volume selected" : nil, badgeStyle: .blue) {
                         VStack(alignment: .leading, spacing: 12) {
                             if volume != nil {
                                 Text(copyReadiness.message)
@@ -340,7 +171,8 @@ struct DeviceDetailView: View {
                     }
 
                     // Card 3: Operation Availability & Safety Policy
-                    BentoCard(title: "Safety & Admission Policy", systemImage: "lock.shield", badge: device.isProtected ? "Protected" : "Eligible", badgeStyle: device.isProtected ? .amber : .emerald) {
+                    BentoCard(title: "Safety & Admission Policy", systemImage: "lock.shield", badge: device.isProtected ? "Protected" : (device.restriction == nil ? "External" : "Restricted"),
+                              badgeStyle: device.isProtected || device.restriction != nil ? .amber : .neutral) {
                         VStack(alignment: .leading, spacing: 8) {
                             if let restriction = device.restriction {
                                 Text(restriction)
@@ -353,7 +185,7 @@ struct DeviceDetailView: View {
                             if let nativeOperationUnavailableReason {
                                 Text(nativeOperationUnavailableReason)
                                     .font(.callout)
-                                Text("You can copy to an already mounted native volume. For an NTFS mount created by TernDrive, open Disk Operations for its copy, Finder, and eject controls.")
+                                Text("Check copy availability for the selected volume. For an NTFS mount created by TernDrive, open Disk Operations for its copy, Finder, and eject controls.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             } else {
@@ -421,17 +253,32 @@ struct DeviceDetailView: View {
                     }
                 }
 
-                // PartitionDoctor Live Diagnostic Card
                 if volume == nil {
-                    let deviceURL: URL? = device.locator.hasPrefix("/") ? URL(fileURLWithPath: device.locator) : URL(fileURLWithPath: "/dev/\(device.locator)")
-                    PartitionDoctorCard(sourceImage: deviceURL, deviceName: device.name, allowRepair: !device.isProtected)
-                        .accessibilityIdentifier("device.partition-doctor")
+                    BentoCard(title: "Partition table", systemImage: "externaldrive") {
+                        Text("To inspect or repair a partition table, open a copy of a disk image in Recover Files. This view never changes the drive.")
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Open Recover Files", action: openRecovery)
+                    }
+                    .accessibilityIdentifier("device.partition-doctor")
                 }
 
-                // Dedicated FAT / exFAT Boot Sector Telemetry Card
-                if shouldShowFATTelemetry, let targetVol = telemetryTargetVolume {
-                    FATBootSectorTelemetryCard(model: detailModel, volume: targetVol)
-                        .accessibilityIdentifier("device.fat-telemetry")
+                if let volume, volume.filesystemKind.isFATVariant {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !isFixture, inspection != nil {
+                            Toggle("Read the boot sector when this volume refreshes", isOn: Binding(
+                                get: { inspectingVolumeID == volume.id },
+                                set: { inspectingVolumeID = $0 ? volume.id : nil }
+                            ))
+                            .accessibilityIdentifier("device.fat-inspect")
+                        }
+                        FATBootSectorTelemetryCard(
+                            volume: volume, header: detailModel.value(for: activeInspection),
+                            isProbing: activeInspection != nil && detailModel.isProbing,
+                            requested: activeInspection != nil, isFixture: isFixture
+                        )
+                    }
+                    .accessibilityIdentifier("device.fat-telemetry")
                 }
 
                 // Progressive Technical Telemetry Disclosure
@@ -445,7 +292,7 @@ struct DeviceDetailView: View {
                         if let bytes = device.sizeBytes {
                             LabeledContent("Raw Capacity Metric", value: "\(bytes) bytes (\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)))")
                         }
-                        LabeledContent("Protection Enforcement", value: device.isProtected ? "Protected (Internal or macOS system disk)" : "External storage (Operations admitted)")
+                        LabeledContent("Protection Enforcement", value: device.isProtected ? "Protected storage" : "External storage (each operation requires checks)")
                         if let volume {
                             LabeledContent("Selected Volume ID", value: volume.id)
                             LabeledContent("Filesystem Enum Kind", value: String(describing: volume.filesystemKind))
@@ -465,8 +312,11 @@ struct DeviceDetailView: View {
         }
         .navigationTitle(volume?.name ?? device.name)
         .id(volume?.id ?? device.id)
-        .task(id: volume?.id ?? device.id) {
-            detailModel.probe(device: device, volume: volume)
+        .onChange(of: volume?.id) { inspectingVolumeID = nil }
+        .onDisappear { inspectingVolumeID = nil }
+        .task(id: activeInspection) {
+            guard !Task.isCancelled else { return }
+            await detailModel.probe(activeInspection, read: readHeader)
         }
         .accessibilityIdentifier("device.details")
     }
@@ -475,18 +325,29 @@ struct DeviceDetailView: View {
 // MARK: - FAT / exFAT Boot Sector Telemetry Card
 
 struct FATBootSectorTelemetryCard: View {
-    let model: DeviceDetailModel
     let volume: VolumePresentation
+    let header: FATBootSectorProbe.ProbedVolume?
+    let isProbing: Bool
+    let requested: Bool
+    let isFixture: Bool
+
+    private func flags(_ header: FATBootSectorProbe.ExFATGeometry) -> String {
+        var warnings: [String] = []
+        if header.hasMediaFailure { warnings.append("Media failure") }
+        if header.isDirty { warnings.append("Dirty volume") }
+        if header.hasUnknownFlags { warnings.append("Unknown flags") }
+        return warnings.isEmpty ? "No warning flags" : warnings.joined(separator: ", ")
+    }
 
     var body: some View {
-        if let probed = model.probedVolume {
+        if let probed = header {
             switch probed {
             case .fat32(let fat32):
                 BentoCard(
                     title: "FAT32 Boot Sector Telemetry",
-                    subtitle: "Clean-room native Swift BPB binary parser (Zero subprocesses)",
+                    subtitle: "Geometry from this partition’s boot sector.",
                     systemImage: "speedometer",
-                    badge: "FAT32 BPB Verified",
+                    badge: "Header read",
                     badgeStyle: .emerald
                 ) {
                     VStack(alignment: .leading, spacing: 14) {
@@ -513,9 +374,7 @@ struct FATBootSectorTelemetryCard: View {
                                 LabeledContent("FAT Copies", value: "\(fat32.numberOfFATs) tables (\(fat32.sectorsPerFAT.formatted()) sectors/table)")
                                 LabeledContent("Volume Serial", value: String(format: "%04X-%04X", fat32.volumeSerialNumber >> 16, fat32.volumeSerialNumber & 0xFFFF))
                                 LabeledContent("Volume Label", value: fat32.volumeLabel.isEmpty ? "NO NAME" : fat32.volumeLabel)
-                                LabeledContent("Volume State") {
-                                    StatusBadgePill(title: "Clean / Active", style: .emerald)
-                                }
+                                LabeledContent("Volume health", value: "Not assessed")
                             }
                         }
                         .font(.callout)
@@ -526,10 +385,10 @@ struct FATBootSectorTelemetryCard: View {
             case .exfat(let exfat):
                 BentoCard(
                     title: "exFAT Boot Sector Telemetry",
-                    subtitle: "Clean-room native Swift VBR binary parser (Zero subprocesses)",
+                    subtitle: "Boot-sector flags alone cannot confirm volume health.",
                     systemImage: "speedometer",
-                    badge: exfat.isClean ? "exFAT VBR Verified · Clean" : "exFAT VBR Verified · Active / Dirty",
-                    badgeStyle: exfat.isClean ? .emerald : .amber
+                    badge: exfat.isClean ? "Header read" : "Check flags",
+                    badgeStyle: exfat.hasMediaFailure ? .red : (exfat.isClean ? .neutral : .amber)
                 ) {
                     VStack(alignment: .leading, spacing: 14) {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 400), spacing: 16)], alignment: .leading, spacing: 12) {
@@ -543,13 +402,11 @@ struct FATBootSectorTelemetryCard: View {
                                 LabeledContent("Bytes Per Sector", value: "\(exfat.bytesPerSector) bytes (2^\(exfat.bytesPerSectorShift))")
                                 LabeledContent("Sectors Per Cluster", value: "\(exfat.sectorsPerCluster) sectors (2^\(exfat.sectorsPerClusterShift))")
                                 LabeledContent("Cluster Count", value: "\(exfat.clusterCount.formatted()) clusters")
-                                LabeledContent("Volume State") {
-                                    HStack(spacing: 6) {
-                                        Text(String(format: "0x%04X", exfat.volumeFlags))
-                                            .font(.caption.monospaced())
-                                        StatusBadgePill(title: exfat.isClean ? "Clean" : "Active / Dirty", style: exfat.isClean ? .emerald : .amber)
-                                    }
-                                }
+                                LabeledContent("Active FAT", value: "\(Int(exfat.activeFATIndex) + 1) of \(exfat.numberOfFATs)")
+                                LabeledContent("Volume flags", value: String(format: "0x%04X", exfat.volumeFlags))
+                                Text(flags(exfat))
+                                    .foregroundStyle(exfat.hasMediaFailure ? Color.red : (exfat.isClean ? Color.secondary : Color.orange))
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
 
                             VStack(alignment: .leading, spacing: 8) {
@@ -561,7 +418,7 @@ struct FATBootSectorTelemetryCard: View {
                                 LabeledContent("Cluster Heap Offset", value: "Sector \(exfat.clusterHeapOffsetSectors.formatted())")
                                 LabeledContent("Volume Serial", value: String(format: "%04X-%04X", exfat.volumeSerialNumber >> 16, exfat.volumeSerialNumber & 0xFFFF))
                                 LabeledContent("Revision & Tables", value: "v\(String(format: "%d.%02d", exfat.filesystemRevision >> 8, exfat.filesystemRevision & 0xFF)) · \(exfat.numberOfFATs) FAT")
-                                LabeledContent("Allocation Status", value: exfat.percentInUse == 0xFF ? "Not reported" : "\(exfat.percentInUse)% in use")
+                                LabeledContent("Allocation Status", value: exfat.reportedUsagePercent.map { "\($0)% in use" } ?? "Not reported")
                             }
                         }
                         .font(.callout)
@@ -572,9 +429,9 @@ struct FATBootSectorTelemetryCard: View {
             case .fat12(let bps, let cs, let clusters), .fat16(let bps, let cs, let clusters):
                 BentoCard(
                     title: "\(volume.filesystem) Boot Sector Telemetry",
-                    subtitle: "Clean-room native Swift BPB parser (Zero subprocesses)",
+                    subtitle: "Geometry from this partition’s boot sector.",
                     systemImage: "speedometer",
-                    badge: "BPB Verified",
+                    badge: "Header read",
                     badgeStyle: .emerald
                 ) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -588,10 +445,10 @@ struct FATBootSectorTelemetryCard: View {
                     .textSelection(.enabled)
                 }
             }
-        } else if model.isProbing {
+        } else if isProbing {
             BentoCard(
                 title: "\(volume.filesystem) Boot Sector Telemetry",
-                subtitle: "Clean-room native Swift BPB/VBR telemetry",
+                subtitle: "Read-only volume information.",
                 systemImage: "speedometer",
                 badge: "Probing",
                 badgeStyle: .blue
@@ -599,7 +456,7 @@ struct FATBootSectorTelemetryCard: View {
                 HStack(spacing: 12) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("Probing boot sector BPB/VBR via pure Swift parser…")
+                    Text("Reading the selected partition’s boot sector…")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -608,9 +465,9 @@ struct FATBootSectorTelemetryCard: View {
         } else {
             BentoCard(
                 title: "\(volume.filesystem) Boot Sector Telemetry",
-                subtitle: "Clean-room native Swift BPB/VBR telemetry",
+                subtitle: "Read-only volume information.",
                 systemImage: "speedometer",
-                badge: model.isElevatedHelperRequired ? "Elevated Privilege Required" : "Catalog Observation",
+                badge: "From catalog",
                 badgeStyle: .neutral
             ) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -629,7 +486,9 @@ struct FATBootSectorTelemetryCard: View {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "info.circle")
                             .foregroundStyle(.secondary)
-                        Text(model.probeError ?? "Direct character-device read requires elevated privileges. Volume identified from system catalog; attach as disk image or use helper for raw sector inspection.")
+                        Text(isFixture ? "The preview uses sample data and never opens a device." :
+                             (requested ? "A matching header could not be read. Only catalog information is shown." :
+                                "Boot-sector details require a current, eligible partition and read access."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -638,15 +497,3 @@ struct FATBootSectorTelemetryCard: View {
         }
     }
 }
-
-extension FilesystemKind {
-    var isFATVariant: Bool {
-        switch self {
-        case .fat12, .fat16, .fat32, .exfat:
-            return true
-        default:
-            return false
-        }
-    }
-}
-

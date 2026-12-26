@@ -578,6 +578,23 @@ final class AppSession: Equatable {
         return selectedDevice?.volumes.first { $0.id == id }
     }
 
+    /// Only an explicitly selected, current volume may supply a header.
+    /// Display identifiers are opaque and never become device paths.
+    var selectedFATInspection: FATInspectionRequest? {
+        guard !isFixture, !isClosing, let selected = selectedVolume, selected.filesystemKind.isFATVariant,
+              let currentCatalog, let node = currentCatalog.disks.first(where: {
+                  CatalogPresentation.selectionID($0.identity) == selected.id
+              }), node.volume?.filesystem == selected.filesystemKind else { return nil }
+        return FATInspectionRequest(target: node.identity, in: currentCatalog)
+    }
+
+    func inspectFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? {
+        guard selectedFATInspection == request, !Task.isCancelled else { return nil }
+        let result = await catalog.inspectFAT(request)
+        guard selectedFATInspection == request, !Task.isCancelled else { return nil }
+        return result
+    }
+
     func observeDevices() async {
         guard !isFixture else { return }
         let snapshots = await catalog.snapshots()
