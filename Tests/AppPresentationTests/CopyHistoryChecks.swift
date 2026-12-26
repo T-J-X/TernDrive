@@ -528,7 +528,7 @@ struct CopyHistoryChecks {
         let earlier = CopyWriteBarrier()
         await earlier.arm()
         let marker = CopyHistoryRecord.requested(id: UUID(), date: date, isSimulation: true)
-        let session = AppSession(arguments: ["fixture-check", "--fixture", "recoveryHistoryMissing"],
+        let session = AppSession(arguments: ["fixture-check", "--ui-testing-fixtures", "--fixture", "recoveryHistoryMissing"],
             recoveryFixtureEarlierQuit: { await earlier.observe(marker) })
         session.transfers.chooseSources()
         let sourcesBeforeQuit = session.transfers.sources
@@ -586,7 +586,7 @@ struct CopyHistoryChecks {
             store.fixtureBeforeSave = { await barrier.observe($0) }
             let archive = CopyHistoryModel(isFixture: false, store: store)
             let probe = CopyReplyProbe()
-            let session = AppSession(arguments: ["fixture-check", "--fixture", "copyHistoryMissing"],
+            let session = AppSession(arguments: ["fixture-check", "--ui-testing-fixtures", "--fixture", "copyHistoryMissing"],
                 copyHistoryFixtureModel: archive, copyFixtureBoundary: { try await probe.run($0) })
             let oldReceipt = receipt([item()])
             let oldRecord = record(oldReceipt)

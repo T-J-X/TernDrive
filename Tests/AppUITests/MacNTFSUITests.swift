@@ -97,7 +97,7 @@ final class MacNTFSUITests: XCTestCase {
             throw XCTSkip("Dedicated fixture-launch probe requires explicit runner opt-in.")
         }
         let app = XCUIApplication()
-        app.launchArguments = ["--ui-testing-fixtures", "--fixture", "selectionHappy", "--polish-fixture-launch-diagnostic",
+        app.launchArguments = ["--ui-testing-fixtures", "--fixture", "selectionHappy", "--polish-fixture-launch-diagnostic", "--show-fixture-controls",
                                "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let marker = app.staticTexts["fixture.launch-observation"]
@@ -234,6 +234,9 @@ final class MacNTFSUITests: XCTestCase {
     private func launch(_ fixture: String, locale: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-fixtures", "--fixture", fixture, "-ApplePersistenceIgnoreState", "YES"]
+        if ["journey", "readiness", "finder", "analysis"].contains(where: { fixture.hasPrefix($0) }) {
+            app.launchArguments.append("--show-fixture-controls")
+        }
         if let locale { app.launchArguments += ["-AppleLocale", locale, "-AppleLanguages", "(en)"] }
         app.launch()
         openMainWindowIfNeeded(app)

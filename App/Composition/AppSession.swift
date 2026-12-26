@@ -173,6 +173,7 @@ final class AppSession: Equatable {
     var ejectReview: EjectReviewModel?
     var volumeOperation: VolumeOperationModel?
     let fixture: String?
+    let fixtureControlsRequested: Bool
     private let historyUXFixtureEnabled: Bool
     private(set) var fixtureLaunchObservation: FixtureLaunchObservation?
     let activity: ActivityHistoryModel
@@ -228,13 +229,9 @@ final class AppSession: Equatable {
         let transferCoordinator = TransferCoordinator(
             receiptDirectory: URL.applicationSupportDirectory.appending(path: "TernDrive/TransferReceipts", directoryHint: .isDirectory),
             mountRegistry: registry)
-        let selectedFixture: String?
-        if arguments.contains("--ui-testing-fixtures"),
-           let index = arguments.firstIndex(of: "--fixture"), arguments.indices.contains(index + 1) {
-            selectedFixture = arguments[index + 1]
-        } else {
-            selectedFixture = nil
-        }
+        let launch = FixtureLaunch(arguments: arguments)
+        let selectedFixture = launch.name
+        fixtureControlsRequested = launch.showControls
         fixture = selectedFixture
         historyUXFixtureEnabled = arguments.contains("--polish-history-ux-fixture") &&
             selectedFixture.map { ["copyHistoryMissing", "backupHistoryMissing", "recoveryHistoryMissing"].contains($0) } == true

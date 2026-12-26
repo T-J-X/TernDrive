@@ -466,7 +466,7 @@ struct BackupRunBinding: Equatable, Sendable { let runID: UUID; let jobID: UUID 
     }
 
     @MainActor static func session(_ archive: BackupHistoryModel, _ probe: BackupReplyProbe, _ log: BackupOwnerLog) -> AppSession {
-        AppSession(arguments: ["--fixture", "backupHistoryVerified"], backupHistoryFixtureModel: archive,
+        AppSession(arguments: ["--ui-testing-fixtures", "--fixture", "backupHistoryVerified"], backupHistoryFixtureModel: archive,
             backupFixtureBoundary: { try await probe.run($0, $1, $2) }, backupProgressHandled: { log.progressHandled($0) })
     }
 

@@ -192,7 +192,7 @@ enum ActivityPresentationChecks {
         encoder.outputFormatting = [.sortedKeys]
         try require(ActivityPresentationFixture.record("activityUnexpected", observed: observation) == nil, "fixture seed default closed")
         for name in ActivityPresentationFixture.names.sorted() {
-            let session = AppSession(arguments: ["activity-presentation-private-checks", "--fixture", name])
+            let session = AppSession(arguments: ["activity-presentation-private-checks", "--ui-testing-fixtures", "--fixture", name])
             try require(session.isFixture && session.selection == .activity && session.activity.records.count == 1, "explicit fixture-only owner seed")
             let record = session.activity.records[0]
             try require(record.observerSessionID != session.activity.sessionID, "fixture historical observation, not current job")

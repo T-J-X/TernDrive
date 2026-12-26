@@ -64,7 +64,7 @@ enum HistoryUXChecks {
     }
 
     static func session(_ name: String, enabled: Bool = true) -> AppSession {
-        var arguments = ["history-ux-checks", "--fixture", name]
+        var arguments = ["history-ux-checks", "--ui-testing-fixtures", "--fixture", name]
         if enabled { arguments.append("--polish-history-ux-fixture") }
         return AppSession(arguments: arguments)
     }

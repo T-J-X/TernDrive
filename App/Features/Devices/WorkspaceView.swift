@@ -8,6 +8,11 @@ struct WorkspaceView: View {
     @State private var isDiagnosticsExpanded = false
     @State private var isHelperDiagnosticsPresented = false
 
+    init(session: AppSession) {
+        self.session = session
+        _isDiagnosticsExpanded = State(initialValue: session.fixtureControlsRequested)
+    }
+
     private var detailTitle: String {
         switch session.selection {
         case .activity: "Activity"
@@ -82,37 +87,29 @@ struct WorkspaceView: View {
         .modifier(HelperOperationPresentation(model: session.operations))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                if session.isFixture {
-                    if isDiagnosticsExpanded {
-                        ScrollView(.vertical) {
-                            DiagnosticsFixtureControls(session: session)
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 8)
-                        }
-                        .frame(maxHeight: 140)
-                        .background(.ultraThinMaterial)
-                        Divider()
-                    } else {
+                if session.isFixture && isDiagnosticsExpanded {
+                    ScrollView(.vertical) {
                         DiagnosticsFixtureControls(session: session)
-                            .frame(height: 0)
-                            .clipped()
-                            .allowsHitTesting(true)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
                     }
-                } else {
-                    if let issue = session.activity.writeIssue {
-                        Text(issue.message).foregroundStyle(.orange).padding(6)
-                            .font(.caption)
-                            .accessibilityIdentifier("activity.history-limited")
-                    }
-                    if let key = session.activity.focusedKey, session.selection == key.family.owningSelection {
-                        ActivityOwnerFocus(key: key)
-                    }
-                    if let message = session.finderMessage {
-                        Text(message).foregroundStyle(.red).textSelection(.enabled)
-                            .padding(6)
-                            .font(.caption)
-                            .accessibilityIdentifier("workspace.finder-error")
-                    }
+                    .frame(maxHeight: 140)
+                    .background(.ultraThinMaterial)
+                    Divider()
+                }
+                if let issue = session.activity.writeIssue {
+                    Text(issue.message).foregroundStyle(.orange).padding(6)
+                        .font(.caption)
+                        .accessibilityIdentifier("activity.history-limited")
+                }
+                if let key = session.activity.focusedKey, session.selection == key.family.owningSelection {
+                    ActivityOwnerFocus(key: key)
+                }
+                if let message = session.finderMessage {
+                    Text(message).foregroundStyle(.red).textSelection(.enabled)
+                        .padding(6)
+                        .font(.caption)
+                        .accessibilityIdentifier("workspace.finder-error")
                 }
                 WorkspaceStatus(
                     session: session,
@@ -386,7 +383,7 @@ private struct WorkspaceStatus: View {
 
     private var helperReady: Bool {
         if session.isFixture { return true }
-        return session.existingMounts.isConnected
+        return session.operations.isAuthenticated || session.existingMounts.isConnected
     }
 
     var body: some View {
@@ -398,8 +395,8 @@ private struct WorkspaceStatus: View {
             Text(session.isFixture
                  ? "Fixture preview · No real devices are shown"
                  : (helperReady
-                    ? "Helper Ready · Hardware Telemetry · Native File Transfer"
-                    : "Helper Attention Needed · Direct Disk Operations Limited"))
+                    ? "Helper connected"
+                    : "Helper unavailable · Direct disk operations limited"))
                 .font(.caption)
                 .foregroundStyle(helperReady ? Color.secondary : Color.orange)
                 .lineLimit(1)
@@ -717,20 +714,8 @@ private struct DiagnosticsFixtureControls: View {
                     .font(.caption)
                     .accessibilityIdentifier("fixture.launch-observation")
             }
-            if let issue = session.activity.writeIssue {
-                Text(issue.message).foregroundStyle(.orange).padding(8)
-                    .accessibilityIdentifier("activity.history-limited")
-            }
-            if let key = session.activity.focusedKey, session.selection == key.family.owningSelection {
-                ActivityOwnerFocus(key: key)
-            }
-            if let message = session.finderMessage {
-                Text(message).foregroundStyle(.red).textSelection(.enabled)
-                    .padding(8)
-                    .accessibilityIdentifier("workspace.finder-error")
-            }
             if let fixture = session.storageAnalysisFixture {
-                HStack {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 8)], spacing: 6) {
                     Text("Simulated scan starts: \(fixture.starts). No files or Finder were accessed.")
                         .accessibilityIdentifier("fixture.analysis-starts")
                     Text(fixture.isSuspended ? "Simulated scan suspended" : "Simulated scan not suspended")
@@ -769,7 +754,7 @@ private struct DiagnosticsFixtureControls: View {
                 }
             }
             if session.fixture?.hasPrefix("readiness") == true {
-                HStack {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 185), spacing: 8)], spacing: 6) {
                     if !session.operations.isCopyHandoffFixture {
                         Button("Simulate Selection Receiver", action: session.simulateFixtureSelectionReception)
                             .accessibilityIdentifier("fixture.selection-receiver")

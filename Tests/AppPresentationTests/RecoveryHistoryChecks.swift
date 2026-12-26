@@ -414,7 +414,7 @@ actor RecoveryLoadBarrier {
     }
     @MainActor static func makeSession(_ archive: RecoveryHistoryModel, _ probe: RecoveryReplyProbe, _ log: RecoveryOwnerLog,
                                       earlierQuit: (@MainActor @Sendable () async -> Void)? = nil) -> AppSession {
-        AppSession(arguments: ["--fixture", "recoveryHistoryComplete"], recoveryHistoryFixtureModel: archive,
+        AppSession(arguments: ["--ui-testing-fixtures", "--fixture", "recoveryHistoryComplete"], recoveryHistoryFixtureModel: archive,
             recoveryFixtureSelection: { (URL(fileURLWithPath: "/fixture-only/FAKE-source.img"), output) },
             recoveryFixtureBoundary: { try await probe.run($0, $1) }, recoveryProgressHandled: { log.handled($0) },
             recoveryFixtureEarlierQuit: earlierQuit)
@@ -588,7 +588,7 @@ actor RecoveryLoadBarrier {
         }
         print("PASS launch diagnostic default closed without fixture/flag/known first selection")
         for values in [["empty", "selectionHappy"], ["selectionHappy", "empty"]] {
-            let session = AppSession(arguments: ["--fixture", values[0], flag, "--fixture", values[1]])
+            let session = AppSession(arguments: ["--ui-testing-fixtures", "--fixture", values[0], flag, "--fixture", values[1]])
             try require(session.fixture == values[0], "original first fixture remains selected")
             let observation = session.fixtureLaunchObservation
             try require(observation?.selected.rawValue == values[0] &&
@@ -597,19 +597,19 @@ actor RecoveryLoadBarrier {
             await session.prepareToQuit()
         }
         print("PASS launch diagnostic actual first selection unchanged in both duplicate orders")
-        let repeated = ["--fixture", "selectionHappy", flag] +
+        let repeated = ["--ui-testing-fixtures", "--fixture", "selectionHappy", flag] +
             Array(repeating: ["--fixture", sensitive], count: 10).flatMap { $0 } + ["--fixture"]
         let bounded = FixtureLaunchObservation.capture(arguments: repeated, selectedFixture: "selectionHappy", devices: [])
         try require(bounded?.occurrences.count == 8 && bounded?.totalOccurrences == 12 && bounded?.omittedOccurrences == 4 &&
             bounded?.unknownOccurrences == 10 && bounded?.missingOccurrences == 1 &&
             bounded?.marker.contains(sensitive) == false, "bounded typed samples/counts omit FAKE secret")
-        let malformed = FixtureLaunchObservation.capture(arguments: ["--fixture", "empty", flag, "--fixture", "--fixture", "selectionDelayed"],
+        let malformed = FixtureLaunchObservation.capture(arguments: ["--ui-testing-fixtures", "--fixture", "empty", flag, "--fixture", "--fixture", "selectionDelayed"],
             selectedFixture: "empty", devices: [])
         try require(malformed?.occurrences == [.known(.empty), .redactedUnknown, .known(.selectionDelayed)],
             "malformed adjacent fixture flag recorded only as unknown value")
         print("PASS launch diagnostic eight samples/exact omissions/malformed tokens/FAKE redaction")
         for fixture in ["empty", "selectionHappy", "selectionDelayed", "backupUncertainCopy"] {
-            let session = AppSession(arguments: ["--fixture", fixture, flag])
+            let session = AppSession(arguments: ["--ui-testing-fixtures", "--fixture", fixture, flag])
             let seeded = session.fixtureLaunchObservation
             let expectsSelection = fixture == "selectionHappy" || fixture == "selectionDelayed"
             try require(seeded?.stage == .seedPublished && seeded?.startEntered == false && seeded?.deviceCount == session.devices.count &&

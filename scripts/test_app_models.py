@@ -46,6 +46,7 @@ def stage(folder):
         shutil.copyfile(CORE / "Sources/RecoveryKit" / name, folder / "Sources/RecoveryKit" / name)
     for name in [
         "Composition/UpdateManager.swift",
+        "Composition/FixtureLaunch.swift",
         "Features/BootMedia/BootSourceAssessment.swift",
         "Features/BootMedia/WindowsSetupOptionsModel.swift",
         "Features/Devices/DeviceDetailModel.swift",
@@ -56,7 +57,7 @@ def stage(folder):
     tests = folder / "Tests/AppModelChecks"
     tests.mkdir(parents=True)
     for name in ["UpdateStreamChecks.swift", "DeviceInspectionChecks.swift", "PartitionReviewChecks.swift",
-                 "RecoveryGalleryChecks.swift", "BootSourceChecks.swift"]:
+                 "RecoveryGalleryChecks.swift", "BootSourceChecks.swift", "FixtureLaunchChecks.swift"]:
         shutil.copyfile(ROOT / "Tests/AppPresentationTests" / name, tests / name)
     shutil.copyfile(CORE / "Tests/RecoveryKitTests/SyntheticGPTFixture.swift", tests / "SyntheticGPTFixture.swift")
 

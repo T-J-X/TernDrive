@@ -134,7 +134,7 @@ enum StorageAnalysisChecks {
     }
 
     static func owner(_ probe: AnalysisBoundaryProbe) -> AppSession {
-        AppSession(arguments: ["analysis-private-checks", "--fixture", "analysisNavigation"],
+        AppSession(arguments: ["analysis-private-checks", "--ui-testing-fixtures", "--fixture", "analysisNavigation"],
             analysisBoundary: probe.boundary, analysisProgressHandled: probe.progressHandled)
     }
 

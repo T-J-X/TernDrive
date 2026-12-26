@@ -12,9 +12,13 @@ import Darwin
 enum HelperSmoke {
     private static let reportQueue = DispatchQueue(label: "TernDrive.HelperSmokeReport", qos: .utility)
     private static let flags: Set<String> = ["--helper-register-smoke", "--helper-unregister-smoke", "--helper-recover-unstarted-smoke", "--helper-recover-owned-fixture-smoke", "--helper-recover-legacy-removal-smoke", "--helper-inspect-legacy-removal-smoke", "--helper-authorize-smoke", "--helper-smoke", "--helper-boot-filehandle-smoke", "--helper-qualify-owned-image", "--format-lexar-smoke", "--eject-lexar-smoke"]
-    static var isRequested: Bool { !flags.isDisjoint(with: ProcessInfo.processInfo.arguments) }
+    static var isRequested: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        return FixtureLaunch(arguments: arguments).name == nil && !flags.isDisjoint(with: arguments)
+    }
 
     static func runIfRequested(arguments: [String] = ProcessInfo.processInfo.arguments) async -> Bool {
+        guard FixtureLaunch(arguments: arguments).name == nil else { return false }
         let registration = arguments.contains("--helper-register-smoke")
         let recoverUnstarted = arguments.contains("--helper-recover-unstarted-smoke")
         let recoverOwnedFixture = arguments.contains("--helper-recover-owned-fixture-smoke")
