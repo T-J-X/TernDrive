@@ -79,6 +79,10 @@ public struct AutomaticMountTracker: Sendable {
             suppressed.formUnion(current)
             return []
         }
+        // Disappearance retires a pending attachment even before a claim. A
+        // reattachment must have a fresh identity, including its parent chain.
+        suppressed.formUnion(eligibleArrivals.subtracting(current))
+        eligibleArrivals.formIntersection(current)
         let arrivals = current.subtracting(observed)
         observed.formUnion(current)
         if enabled {

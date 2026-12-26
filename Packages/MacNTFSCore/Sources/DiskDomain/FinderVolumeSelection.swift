@@ -63,7 +63,8 @@ public enum FinderVolumeSelectionPolicy {
     /// Requires a newly refreshed authoritative catalog; the returned ancestor still needs explicit scope review.
     public static func select(_ request: FinderVolumeRequest, in catalog: CatalogSnapshot,
                               now: Date = Date()) throws(FinderVolumeSelectionFailure) -> FinderVolumeSelection {
-        guard validMountPath(request.mountPath), validFilesystemID(request.filesystemID) else { throw .invalidPath }
+        guard validMountPath(request.mountPath), MountObservationSyntax.validFilesystemID(request.filesystemID)
+        else { throw .invalidPath }
         let age = now.timeIntervalSince(request.capturedAt)
         guard age.isFinite, age >= 0, age <= maximumAge else { throw .staleRequest }
         let catalogAge = now.timeIntervalSince(catalog.observedAt)
@@ -86,14 +87,22 @@ public enum FinderVolumeSelectionPolicy {
     }
 
     private static func validMountPath(_ path: String) -> Bool {
-        guard path.hasPrefix("/Volumes/"), path.utf8.count < 1024,
+        path.hasPrefix("/Volumes/") && MountObservationSyntax.validAbsolutePath(path)
+    }
+}
+
+/// Catalog mount facts are checked as values only. No path traversal or filesystem access.
+enum MountObservationSyntax {
+    static func validAbsolutePath(_ path: String) -> Bool {
+        guard path.hasPrefix("/"), path.utf8.count < 1024,
               !path.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return false }
         let components = path.split(separator: "/", omittingEmptySubsequences: false)
-        return components.count >= 3 && components.count <= 64 && components.first == "" &&
+        return components.count >= 2 && components.count <= 64 && components.first == "" &&
             components.dropFirst().allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." && $0.utf8.count <= 255 }
     }
 
-    private static func validFilesystemID(_ value: String) -> Bool {
+    static func validFilesystemID(_ value: String) -> Bool {
+        guard value.utf8.count <= 23 else { return false }
         let components = value.split(separator: ":", omittingEmptySubsequences: false)
         guard components.count == 2, let first = Int32(components[0]), let second = Int32(components[1]),
               first != 0 || second != 0 else { return false }

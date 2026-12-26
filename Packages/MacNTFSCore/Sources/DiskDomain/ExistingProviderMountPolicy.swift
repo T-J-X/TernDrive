@@ -5,11 +5,17 @@ public struct ExistingProviderMountCandidate: Sendable, Equatable {
     public let target: DiskIdentity
     public let access: MountAccessMode
     public let filesystem: FilesystemKind
+    /// The parent and any existing read-only mount must remain identical across review and claim.
+    public let physicalDisk: DiskIdentity?
+    public let nativeMount: MountIdentity?
 
-    public init(target: DiskIdentity, access: MountAccessMode, filesystem: FilesystemKind) {
+    public init(target: DiskIdentity, access: MountAccessMode, filesystem: FilesystemKind,
+                physicalDisk: DiskIdentity? = nil, nativeMount: MountIdentity? = nil) {
         self.target = target
         self.access = access
         self.filesystem = filesystem
+        self.physicalDisk = physicalDisk
+        self.nativeMount = nativeMount
     }
 }
 
@@ -20,22 +26,39 @@ public enum ExistingProviderMountPolicy {
                                  qualifiedReadOnlyTargets: Set<DiskIdentity> = []) -> ExistingProviderMountCandidate? {
         guard snapshot.observationsCurrent, snapshot.protectionComplete,
               let node = snapshot.disk(id: target.attachmentID), node.identity == target,
-              let volume = node.volume,
+              node.kind == .partition, node.isInternal == false, let volume = node.volume,
               qualifiedFilesystems.contains(volume.filesystem) || qualifiedReadOnlyTargets.contains(target),
               volume.encryption == .none,
               volume.health != .dirty, volume.health != .hibernated, volume.health != .unsupported else { return nil }
         let access: MountAccessMode
         switch volume.filesystem {
         case .ntfs:
-            guard volume.mount == nil || volume.mount?.accessMode == .readOnly else { return nil }
+            if let mount = volume.mount {
+                guard mount.disk == target, mount.accessMode == .readOnly, mount.generation > 0,
+                      MountObservationSyntax.validAbsolutePath(mount.mountPath),
+                      MountObservationSyntax.validFilesystemID(mount.filesystemID),
+                      snapshot.disks.count(where: { disk in
+                          guard let other = disk.volume?.mount else { return false }
+                          return other.mountID == mount.mountID || other.mountPath == mount.mountPath ||
+                              other.filesystemID == mount.filesystemID
+                      }) == 1 else { return nil }
+            }
             access = qualifiedReadOnlyTargets.contains(target) ? .readOnly : .readWrite
+            guard access == .readOnly || node.isWritable == true else { return nil }
         case .ext2, .ext3, .ext4, .btrfs:
             guard volume.mount == nil else { return nil }
             access = .readOnly
         default: return nil
         }
-        guard EligibilityPolicy.evaluateMount(target: target, access: access, in: snapshot).isEligible else { return nil }
-        return ExistingProviderMountCandidate(target: target, access: access, filesystem: volume.filesystem)
+        let decision = EligibilityPolicy.evaluateMount(target: target, access: access, in: snapshot)
+        guard decision.isEligible, decision.affectedIdentities == [target],
+              let physicalID = decision.physicalDiskID, node.parentIDs == [physicalID],
+              let physical = snapshot.disk(id: physicalID),
+              [target, physical.identity].allSatisfy({ identity in
+                  snapshot.disks.count(where: { $0.identity.registryEntryID == identity.registryEntryID }) == 1
+              }) else { return nil }
+        return ExistingProviderMountCandidate(target: target, access: access, filesystem: volume.filesystem,
+                                              physicalDisk: physical.identity, nativeMount: volume.mount)
     }
 }
 
@@ -89,6 +112,10 @@ public struct ExistingProviderMountTracker: Sendable {
             suppressed.formUnion(current)
             return []
         }
+        // Disappearance retires a pending attachment even before a claim. A
+        // reattachment must have a fresh identity, including its parent chain.
+        suppressed.formUnion(eligibleArrivals.subtracting(current))
+        eligibleArrivals.formIntersection(current)
         let arrivals = current.subtracting(observed)
         observed.formUnion(current)
         if enabled {

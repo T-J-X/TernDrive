@@ -144,3 +144,16 @@ func linuxRecognitionNeverInheritsNativeAutomount(_ filesystem: FilesystemKind) 
                                                qualifiedFilesystems: [.ntfs, .exfat]) == nil)
     }
 }
+
+@Test func nativeUnclaimedArrivalExpiresWhenAttachmentDisappears() throws {
+    var tracker = AutomaticMountTracker()
+    _ = tracker.candidates(in: emptyAutomountCatalog(), enabled: true, qualifiedFilesystems: automaticMountFilesystems)
+    let original = automountFixture()
+    let pending = try #require(tracker.candidates(in: original, enabled: true, qualifiedFilesystems: automaticMountFilesystems).first)
+    _ = tracker.candidates(in: emptyAutomountCatalog(), enabled: true, qualifiedFilesystems: automaticMountFilesystems)
+    #expect(tracker.candidates(in: original, enabled: true, qualifiedFilesystems: automaticMountFilesystems).isEmpty)
+    let replay = tracker.claim(pending, in: original, qualifiedFilesystems: automaticMountFilesystems)
+    #expect(!replay)
+    let replacement = automountFixture(generation: 2)
+    #expect(tracker.candidates(in: replacement, enabled: true, qualifiedFilesystems: automaticMountFilesystems).count == 1)
+}
