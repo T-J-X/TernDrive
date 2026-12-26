@@ -6,6 +6,7 @@ import Darwin
 import Foundation
 import Observation
 import RecoveryKit
+import Synchronization
 
 /// Quick Look receives only a private copy of the bytes returned by the verified
 /// reader. Keep both parent descriptors until dismissal so cleanup never walks
@@ -15,6 +16,7 @@ final class RecoveryPreviewSnapshot: Sendable {
     private let base: Int32
     private let directory: Int32
     private let file: Int32
+    private let removed = Mutex(false)
 
     private init(base: Int32, directory: Int32, file: Int32, url: URL) {
         self.base = base
@@ -87,14 +89,24 @@ final class RecoveryPreviewSnapshot: Sendable {
             opened.st_dev == named.st_dev && opened.st_ino == named.st_ino
     }
 
+    /// A completed Swift task may retain its result beyond dismissal. Unlink
+    /// immediately while the descriptors still identify this private copy.
+    func remove() {
+        removed.withLock { removed in
+            guard !removed else { return }
+            removed = true
+            if Self.matches(file, parent: directory, name: url.lastPathComponent) {
+                _ = unlinkat(directory, url.lastPathComponent, 0)
+            }
+            let folder = url.deletingLastPathComponent().lastPathComponent
+            if Self.matches(directory, parent: base, name: folder) {
+                _ = unlinkat(base, folder, AT_REMOVEDIR)
+            }
+        }
+    }
+
     deinit {
-        if Self.matches(file, parent: directory, name: url.lastPathComponent) {
-            _ = unlinkat(directory, url.lastPathComponent, 0)
-        }
-        let folder = url.deletingLastPathComponent().lastPathComponent
-        if Self.matches(directory, parent: base, name: folder) {
-            _ = unlinkat(base, folder, AT_REMOVEDIR)
-        }
+        remove()
         close(file)
         close(directory)
         close(base)
@@ -162,7 +174,7 @@ final class RecoveryGalleryModel {
         guard accepting, canPreview, let receipt, let selected else { return }
         isPreparingPreview = true
         message = nil
-        run(receipt) {
+        run(receipt, discard: { $0.remove() }) {
             let data = try RecoveryGallery.previewData(for: selected, receipt: receipt)
             return try RecoveryPreviewSnapshot.make(data, for: selected.kind)
         } present: { model, snapshot in
@@ -170,7 +182,10 @@ final class RecoveryGalleryModel {
         }
     }
 
-    func dismissPreview() { preview = nil }
+    func dismissPreview() {
+        preview?.remove()
+        preview = nil
+    }
 
     func hide(jobID: UUID) {
         guard jobID == receipt?.jobID else { return }
@@ -195,7 +210,8 @@ final class RecoveryGalleryModel {
     }
 
     private func run<T: Sendable>(
-        _ receipt: RecoveryReceipt, read: @escaping @Sendable () throws -> T,
+        _ receipt: RecoveryReceipt, discard: @escaping @Sendable (T) -> Void = { _ in },
+        read: @escaping @Sendable () throws -> T,
         present: @escaping @MainActor (RecoveryGalleryModel, T) -> Void
     ) {
         let previous = worker
@@ -213,12 +229,15 @@ final class RecoveryGalleryModel {
                 let result = try await withTaskCancellationHandler {
                     try await background.value
                 } onCancel: { background.cancel() }
+                var accepted = false
+                defer { if !accepted { discard(result) } }
                 try Task.checkCancellation()
                 guard try await validate(receipt) == receipt.directory else { throw RecoveryFailure.destinationChanged }
                 try Task.checkCancellation()
                 guard let self, self.accepting, self.operation == id, self.receipt?.jobID == receipt.jobID,
                       self.permitted() else { throw RecoveryFailure.destinationChanged }
                 present(self, result)
+                accepted = true
             } catch {
                 guard let self, !Task.isCancelled, self.accepting, self.operation == id else { return }
                 self.candidates.removeAll()

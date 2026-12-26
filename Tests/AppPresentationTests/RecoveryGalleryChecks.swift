@@ -170,6 +170,16 @@ struct RecoveryGalleryChecks {
         #expect(gallery.previewURL == nil && gallery.candidates.isEmpty && !gallery.isBusy)
     }
 
+    @Test func retainedPreviewIsRemovedOnDismissal() throws {
+        let snapshot = try RecoveryPreviewSnapshot.make(Data([1, 2]), for: .pdf)
+        let folder = snapshot.url.deletingLastPathComponent()
+        #expect(FileManager.default.fileExists(atPath: snapshot.url.path))
+        snapshot.remove()
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+        snapshot.remove()
+        #expect(!FileManager.default.fileExists(atPath: snapshot.url.path))
+    }
+
     @Test func cleanupLeavesSubstitutedFilesAlone() throws {
         var temporary: RecoveryPreviewSnapshot? = try .make(Data([1, 2]), for: .pdf)
         let url = try #require(temporary?.url)
