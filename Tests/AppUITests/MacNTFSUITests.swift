@@ -231,13 +231,14 @@ final class MacNTFSUITests: XCTestCase {
         super.setUp()
         continueAfterFailure = false
     }
-    private func launch(_ fixture: String, locale: String? = nil) -> XCUIApplication {
+    private func launch(_ fixture: String, locale: String? = nil, windowSize: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-fixtures", "--fixture", fixture, "-ApplePersistenceIgnoreState", "YES"]
         if ["journey", "readiness", "finder", "analysis"].contains(where: { fixture.hasPrefix($0) }) {
             app.launchArguments.append("--show-fixture-controls")
         }
         if let locale { app.launchArguments += ["-AppleLocale", locale, "-AppleLanguages", "(en)"] }
+        if let windowSize { app.launchArguments.append("--fixture-window-size=" + windowSize) }
         app.launch()
         openMainWindowIfNeeded(app)
         return app
@@ -990,6 +991,57 @@ final class MacNTFSUITests: XCTestCase {
         let app = launch("empty")
         XCTAssertTrue(app.staticTexts["No External Devices"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Fixture preview · No real devices are shown"].exists)
+    }
+
+    func testMinimumFixtureWindowLayout() {
+        checkFixtureLayout(width: 880, height: 600)
+    }
+
+    func testStandardFixtureWindowLayout() {
+        checkFixtureLayout(width: 1100, height: 740)
+    }
+
+    /// Check the window and control widths. Vertical scrolling is intentional.
+    /// Review the window-only attachments for truncation and toolbar overlap.
+    private func checkFixtureLayout(width: Int, height: Int) {
+        let size = "\(width)x\(height)"
+        let app = launch("empty", windowSize: size)
+        let window = app.windows.firstMatch
+        @MainActor func check(_ element: XCUIElement, area: String) {
+            XCTAssertTrue(element.waitForExistence(timeout: 10), area)
+            let bounds = window.frame
+            let control = element.frame
+            XCTAssertEqual(bounds.width, CGFloat(width), accuracy: 3, area)
+            // The accessible NSWindow frame can include the title bar and unified toolbar.
+            XCTAssertGreaterThanOrEqual(bounds.height, CGFloat(height) - 2, area)
+            XCTAssertLessThanOrEqual(bounds.height, CGFloat(height) + 100, area)
+            XCTAssertGreaterThan(control.width, 0, area)
+            XCTAssertGreaterThan(control.height, 0, area)
+            XCTAssertGreaterThanOrEqual(control.minX, bounds.minX - 1, area)
+            XCTAssertLessThanOrEqual(control.maxX, bounds.maxX + 1, area)
+            let screenshot = XCTAttachment(screenshot: window.screenshot())
+            screenshot.name = "Fixture \(size) — \(area)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+        }
+        check(app.staticTexts["No External Devices"], area: "Devices")
+        app.typeKey("6", modifierFlags: .command)
+        check(app.buttons["drive-health.inspect"], area: "Drive Health")
+        XCTAssertFalse(app.buttons["drive-health.inspect"].isEnabled)
+        app.typeKey("7", modifierFlags: .command)
+        check(app.buttons["Run Backup"], area: "Backups")
+        XCTAssertFalse(app.buttons["Run Backup"].isEnabled)
+        app.typeKey("8", modifierFlags: .command)
+        check(app.buttons["Choose Folders…"], area: "Storage Analysis")
+        app.typeKey("r", modifierFlags: [.command, .shift])
+        check(app.buttons["recovery.choose-image"], area: "Recovery")
+        XCTAssertTrue(app.buttons["recovery.start"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["recovery.start"].isEnabled)
+        app.typeKey("b", modifierFlags: [.command, .shift])
+        check(app.buttons["boot-media.inspect"], area: "Bootable USB")
+        XCTAssertTrue(app.buttons["boot-media.prepare"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["boot-media.prepare"].isEnabled)
+        XCTAssertFalse(app.buttons["boot-media.commit"].exists)
     }
 
     func testToolMenusNavigateWithoutContactingDevicesInFixtureMode() {

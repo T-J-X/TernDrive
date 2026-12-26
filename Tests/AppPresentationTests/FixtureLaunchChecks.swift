@@ -7,6 +7,23 @@ struct FixtureLaunchChecks {
             let launch = FixtureLaunch(arguments: args)
             #expect(launch.name == nil)
             #expect(!launch.showControls)
+            #expect(launch.windowSize == nil)
+        }
+    }
+
+    @Test func layoutPresetsAlwaysRunInAnOfflineSession() {
+        for value in [FixtureLaunch.WindowSize.minimum, .standard] {
+            let args = ["--fixture-window-size=" + value.rawValue]
+            let launch = FixtureLaunch(arguments: args)
+            #expect(launch.name == "empty")
+            #expect(launch.windowSize == value)
+            #expect("\(value.width)x\(value.height)" == value.rawValue)
+            #expect(FixtureLaunch(arguments: args + ["--fixture", "journeyHappy"]).name == "journeyHappy")
+        }
+        for flag in ["--fixture-window-size", "--fixture-window-size=", "--fixture-window-size=500x500"] {
+            let launch = FixtureLaunch(arguments: [flag, "--helper-smoke"])
+            #expect(launch.name == "empty")
+            #expect(launch.windowSize == nil)
         }
     }
 

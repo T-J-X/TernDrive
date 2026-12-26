@@ -175,6 +175,7 @@ final class AppSession: Equatable {
     var volumeOperation: VolumeOperationModel?
     let fixture: String?
     let fixtureControlsRequested: Bool
+    let fixtureWindowSize: FixtureLaunch.WindowSize?
     private let historyUXFixtureEnabled: Bool
     private(set) var fixtureLaunchObservation: FixtureLaunchObservation?
     let activity: ActivityHistoryModel
@@ -233,6 +234,7 @@ final class AppSession: Equatable {
         let launch = FixtureLaunch(arguments: arguments)
         let selectedFixture = launch.name
         fixtureControlsRequested = launch.showControls
+        fixtureWindowSize = launch.windowSize
         fixture = selectedFixture
         historyUXFixtureEnabled = arguments.contains("--polish-history-ux-fixture") &&
             selectedFixture.map { ["copyHistoryMissing", "backupHistoryMissing", "recoveryHistoryMissing"].contains($0) } == true

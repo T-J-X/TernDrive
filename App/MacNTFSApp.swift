@@ -20,11 +20,14 @@ enum TernDriveEntry {
 struct TernDriveApp: App {
     @State private var session = AppSession()
     @NSApplicationDelegateAdaptor(AppLifetime.self) private var lifetime
+    private var fixtureWidth: CGFloat? { session.fixtureWindowSize.map { CGFloat($0.width) } }
+    private var fixtureHeight: CGFloat? { session.fixtureWindowSize.map { CGFloat($0.height) } }
 
     var body: some Scene {
         Window("TernDrive", id: "main") {
             WorkspaceView(session: session)
                 .frame(minWidth: 880, minHeight: 600)
+                .frame(width: fixtureWidth, height: fixtureHeight)
                 .modifier(FinderServiceSceneBridge(lifetime: lifetime, session: session))
                 .alert("Update Available", isPresented: Binding(
                     get: { session.updater.showUpdateAlert },
@@ -50,7 +53,7 @@ struct TernDriveApp: App {
                 }
         }
         .windowToolbarStyle(.unified)
-        .defaultSize(width: 1100, height: 740)
+        .defaultSize(width: fixtureWidth ?? 1100, height: fixtureHeight ?? 740)
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { session.checkForUpdates() }
