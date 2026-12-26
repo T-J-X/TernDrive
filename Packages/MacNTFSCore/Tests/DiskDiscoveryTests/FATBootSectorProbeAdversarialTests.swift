@@ -65,7 +65,7 @@ struct FATBootSectorProbeAdversarialTests {
         fatOffset: UInt32 = 128,
         fatLength: UInt32 = 4096,
         clusterHeapOffset: UInt32 = 8192,
-        clusterCount: UInt32 = 260_000,
+        clusterCount: UInt32 = 261_120,
         firstClusterOfRootDir: UInt32 = 2,
         volumeSerialNumber: UInt32 = 0x98765432,
         volumeFlags: UInt16 = 0x0000,
@@ -183,6 +183,7 @@ struct FATBootSectorProbeAdversarialTests {
 
         for (shift, expectedBytes) in validShifts {
             let vbr = makeExFATBootSector(
+                volumeLength: 8192 + 261_120 * 4,
                 bytesPerSectorShift: shift,
                 sectorsPerClusterShift: 2 // 4 sectors per cluster
             )
@@ -278,6 +279,7 @@ struct FATBootSectorProbeAdversarialTests {
         ]
         for (secShift, expectedClusterBytes) in minShifts {
             let vbr = makeExFATBootSector(
+                volumeLength: 8192 + 261_120,
                 bytesPerSectorShift: secShift,
                 sectorsPerClusterShift: 0
             )
@@ -291,62 +293,22 @@ struct FATBootSectorProbeAdversarialTests {
         }
     }
 
-    // MARK: - Challenge 3: exFAT Dirty Flags Exhaustive Verification
+    // MARK: - Challenge 3: exFAT VolumeFlags (Microsoft exFAT 3.1.13)
 
-    @Test("exFAT Dirty Flags: 0x0000, 0x0001, 0x0002, 0x0003 and All Bit Combinations")
-    func testExFATDirtyFlagsCombinations() {
-        // Flags matrix: (flagValue, expectedIsClean, expectedIsDirty)
-        let flagTestCases: [(UInt16, Bool, Bool)] = [
-            // Standard clean
-            (0x0000, true, false),
-
-            // ActiveFat dirty bit (0x0001)
-            (0x0001, false, true),
-
-            // VolumeDirty / MediaFailure bit (0x0002)
-            (0x0002, false, true),
-
-            // Both dirty bits set (0x0003)
-            (0x0003, false, true),
-
-            // ClearToZero bit set alone (bit 2 = 0x0004), dirty bits are 0
-            (0x0004, true, false),
-
-            // ClearToZero + ActiveFat (0x0005)
-            (0x0005, false, true),
-
-            // ClearToZero + VolumeDirty (0x0006)
-            (0x0006, false, true),
-
-            // ClearToZero + ActiveFat + VolumeDirty (0x0007)
-            (0x0007, false, true),
-
-            // High bit combinations without dirty bits
-            (0x0008, true, false),
-            (0x0080, true, false),
-            (0x0100, true, false),
-            (0x8000, true, false),
-            (0xFFFC, true, false), // bits 0 and 1 are 0, all upper 14 bits set
-
-            // High bit combinations with dirty bits
-            (0x0009, false, true),
-            (0x0081, false, true),
-            (0x8002, false, true),
-            (0xFFFD, false, true), // bit 0 set, bit 1 clear
-            (0xFFFE, false, true), // bit 0 clear, bit 1 set
-            (0xFFFF, false, true)  // all 16 bits set
-        ]
-
-        for (flags, expectedClean, expectedDirty) in flagTestCases {
-            let vbr = makeExFATBootSector(volumeFlags: flags)
-            guard let geo = FATBootSectorProbe.inspectExFAT(vbr, partitionSizeBytes: 0) else {
-                Issue.record("Failed to inspect exFAT with flags 0x\(String(flags, radix: 16))")
-                continue
+    @Test("Active FAT, dirty, media failure and reserved flags stay independent")
+    func testExFATDirtyFlagsCombinations() throws {
+        for upper: UInt16 in [0, 0x10, 0x80, 0x0100, 0x8000, 0xfff0] {
+            for low: UInt16 in 0...15 {
+                let flags = upper | low
+                let vbr = makeExFATBootSector(fatLength: 2048, volumeFlags: flags, numberOfFATs: 2)
+                let geo = try #require(FATBootSectorProbe.inspectExFAT(vbr))
+                #expect(geo.volumeFlags == flags)
+                #expect(geo.activeFATIndex == UInt8(low % 2))
+                #expect(geo.isDirty == [2, 3, 6, 7, 10, 11, 14, 15].contains(low))
+                #expect(geo.hasMediaFailure == ((4...7).contains(low) || low >= 12))
+                #expect(geo.hasUnknownFlags == (upper != 0))
+                #expect(geo.isClean == (upper == 0 && [0, 1, 8, 9].contains(low)))
             }
-
-            #expect(geo.volumeFlags == flags)
-            #expect(geo.isClean == expectedClean, "Failed isClean for flags 0x\(String(flags, radix: 16))")
-            #expect(geo.isDirty == expectedDirty, "Failed isDirty for flags 0x\(String(flags, radix: 16))")
         }
     }
 

@@ -75,8 +75,14 @@ public enum FATBootSectorProbe {
         public let volumeSerialNumber: UInt32
         public let filesystemRevision: UInt16
         public let volumeFlags: UInt16
-        public let isClean: Bool
-        public let isDirty: Bool
+        /// exFAT 3.1.13. The active table selector does not describe volume health.
+        public var activeFATIndex: UInt8 { UInt8(volumeFlags & 0x0001) }
+        public var isDirty: Bool { volumeFlags & 0x0002 != 0 }
+        public var hasMediaFailure: Bool { volumeFlags & 0x0004 != 0 }
+        public var hasUnknownFlags: Bool { volumeFlags & 0xfff0 != 0 }
+        /// Header indication only. Never evidence for writable admission or integrity.
+        public var isClean: Bool { !isDirty && !hasMediaFailure && !hasUnknownFlags }
+        public var reportedUsagePercent: UInt8? { percentInUse <= 100 ? percentInUse : nil }
         public let numberOfFATs: UInt8
         public let percentInUse: UInt8
         public let totalSectors: UInt64
@@ -96,8 +102,6 @@ public enum FATBootSectorProbe {
             volumeSerialNumber: UInt32,
             filesystemRevision: UInt16,
             volumeFlags: UInt16,
-            isClean: Bool,
-            isDirty: Bool,
             numberOfFATs: UInt8,
             percentInUse: UInt8,
             totalSectors: UInt64,
@@ -116,8 +120,6 @@ public enum FATBootSectorProbe {
             self.volumeSerialNumber = volumeSerialNumber
             self.filesystemRevision = filesystemRevision
             self.volumeFlags = volumeFlags
-            self.isClean = isClean
-            self.isDirty = isDirty
             self.numberOfFATs = numberOfFATs
             self.percentInUse = percentInUse
             self.totalSectors = totalSectors
@@ -161,7 +163,8 @@ public enum FATBootSectorProbe {
 
     /// Recognizes a FAT/exFAT variant only when BPB/VBR geometry, cluster classification, table capacity, and signatures agree.
     public static func recognize(_ bootSector: Data, partitionSizeBytes: UInt64) -> FilesystemKind? {
-        inspect(bootSector, partitionSizeBytes: partitionSizeBytes)?.filesystemKind
+        guard partitionSizeBytes > 0 else { return nil }
+        return inspect(bootSector, partitionSizeBytes: partitionSizeBytes)?.filesystemKind
     }
 
     /// Inspects the boot sector and returns detailed geometry telemetry if valid.
@@ -269,7 +272,7 @@ public enum FATBootSectorProbe {
             guard totalSectors > metadataSectors else { return nil }
             let dataSectors = totalSectors - metadataSectors
             let clusters = dataSectors / clusterSectors
-            guard clusters >= 65_525 else { return nil }
+            guard clusters >= 65_525, clusters + 1 < 0x0fff_fff7 else { return nil }
 
             // Table capacity check: 4 bytes per 32-bit FAT entry
             let tableEntries = (fat32Sectors * sector) / 4
@@ -358,6 +361,7 @@ public enum FATBootSectorProbe {
 
             let volumeSerialNumber = u32(100)
             let filesystemRevision = u16(104)
+            guard filesystemRevision >> 8 == 1, filesystemRevision & 0xff <= 99 else { return nil }
             let volumeFlags = u16(106)
 
             let bytesPerSectorShift = raw[108]
@@ -370,7 +374,9 @@ public enum FATBootSectorProbe {
             let numberOfFATs = raw[110]
             guard numberOfFATs == 1 || numberOfFATs == 2 else { return nil }
 
+            guard volumeFlags & 1 == 0 || numberOfFATs == 2 else { return nil }
             let percentInUse = raw[112]
+            guard percentInUse <= 100 || percentInUse == 0xff else { return nil }
 
             // 7 bytes reserved (offset 113..<120) must be 0
             for i in 113..<120 {
@@ -385,21 +391,21 @@ public enum FATBootSectorProbe {
             let clusterSizeBytes = bytesPerSector * sectorsPerCluster
 
             let (volumeSize, overflow) = volumeLength.multipliedReportingOverflow(by: UInt64(bytesPerSector))
-            guard !overflow else { return nil }
+            guard !overflow, volumeSize >= 1_048_576 else { return nil }
 
             if partitionSizeBytes > 0 {
                 guard volumeSize <= partitionSizeBytes else { return nil }
             }
 
-            let clusterHeapSectors = UInt64(clusterCount) * UInt64(sectorsPerCluster)
-            guard UInt64(clusterHeapOffset) + clusterHeapSectors <= volumeLength else { return nil }
+            // exFAT 3.1.9. A final partial cluster is allowed. The subtraction
+            // must be bounded before computing the count from untrusted fields.
+            guard UInt64(clusterHeapOffset) < volumeLength else { return nil }
+            let possibleClusters = (volumeLength - UInt64(clusterHeapOffset)) / UInt64(sectorsPerCluster)
+            guard UInt64(clusterCount) == min(possibleClusters, 0xffff_fff5) else { return nil }
 
             // Table capacity check: 4 bytes per 32-bit FAT entry
             let fatCapacityEntries = (UInt64(fatLength) * UInt64(bytesPerSector)) / 4
             guard fatCapacityEntries >= UInt64(clusterCount) + 2 else { return nil }
-
-            let isDirty = (volumeFlags & 0x0003) != 0
-            let isClean = (volumeFlags & 0x0003) == 0
 
             return ExFATGeometry(
                 bytesPerSectorShift: bytesPerSectorShift,
@@ -415,8 +421,6 @@ public enum FATBootSectorProbe {
                 volumeSerialNumber: volumeSerialNumber,
                 filesystemRevision: filesystemRevision,
                 volumeFlags: volumeFlags,
-                isClean: isClean,
-                isDirty: isDirty,
                 numberOfFATs: numberOfFATs,
                 percentInUse: percentInUse,
                 totalSectors: volumeLength,
@@ -425,11 +429,22 @@ public enum FATBootSectorProbe {
         }
     }
 
-    /// Inspects the boot sector of a file URL (e.g. disk image).
+    /// Reads a local regular image or header fixture. Device access belongs to
+    /// the catalog, which binds an open descriptor to an observed attachment.
     public static func inspect(fileURL: URL, partitionSizeBytes: UInt64 = 0) -> ProbedVolume? {
-        let fd = open(fileURL.path, O_RDONLY)
+        guard fileURL.isFileURL, ["", "localhost"].contains(fileURL.host ?? ""),
+              !fileURL.path.utf8.contains(0) else { return nil }
+        let path = fileURL.path
+        var before = stat()
+        guard lstat(path, &before) == 0, before.st_mode & S_IFMT == S_IFREG,
+              before.st_size >= 512 else { return nil }
+        let fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
+        var opened = stat()
+        guard fstat(fd, &opened) == 0, opened.st_mode & S_IFMT == S_IFREG,
+              opened.st_dev == before.st_dev, opened.st_ino == before.st_ino,
+              opened.st_size == before.st_size else { return nil }
         return inspect(fd: fd, partitionSizeBytes: partitionSizeBytes)
     }
 

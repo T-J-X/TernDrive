@@ -64,7 +64,7 @@ struct FATBootSectorProbeCorruptionInjectionTests {
         u32(128, 80)
         u32(4096, 84)
         u32(8192, 88)
-        u32(260_000, 92)
+        u32(261_120, 92)
         u32(2, 96)
         u32(0x98765432, 100)
         u16(0x0100, 104)

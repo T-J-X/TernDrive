@@ -73,7 +73,7 @@ private func exfatBootSector(
     fatOffset: UInt32 = 128,
     fatLength: UInt32 = 4096,
     clusterHeapOffset: UInt32 = 8192,
-    clusterCount: UInt32 = 260_000,
+    clusterCount: UInt32 = 261_120,
     firstClusterOfRootDir: UInt32 = 2,
     volumeSerialNumber: UInt32 = 0x98765432,
     volumeFlags: UInt16 = 0x0000,
@@ -207,7 +207,7 @@ private func exfatBootSector(
     #expect(cleanGeo.fatOffsetSectors == 128)
     #expect(cleanGeo.fatLengthSectors == 4096)
     #expect(cleanGeo.clusterHeapOffsetSectors == 8192)
-    #expect(cleanGeo.clusterCount == 260_000)
+    #expect(cleanGeo.clusterCount == 261_120)
     #expect(cleanGeo.firstClusterOfRootDir == 2)
     #expect(cleanGeo.volumeSerialNumber == 0x98765432)
     #expect(cleanGeo.filesystemRevision == 0x0100)
@@ -218,14 +218,13 @@ private func exfatBootSector(
 
     #expect(FATBootSectorProbe.inspect(cleanSector, partitionSizeBytes: 2_000_000_000) == .exfat(cleanGeo))
 
-    // Active FAT 1 / Dirty (0x0001)
-    let dirtyFlag1 = exfatBootSector(volumeFlags: 0x0001)
-    guard let dirtyGeo1 = FATBootSectorProbe.inspectExFAT(dirtyFlag1, partitionSizeBytes: 2_000_000_000) else {
-        Issue.record("Expected valid exFAT geometry for flag 0x0001")
-        return
-    }
-    #expect(dirtyGeo1.isClean == false)
-    #expect(dirtyGeo1.isDirty == true)
+    // Active FAT 1 requires two distinct, non-overlapping tables.
+    #expect(FATBootSectorProbe.inspectExFAT(exfatBootSector(volumeFlags: 1)) == nil)
+    let secondTable = exfatBootSector(fatLength: 2048, volumeFlags: 1, numberOfFATs: 2)
+    let active = FATBootSectorProbe.inspectExFAT(secondTable)
+    #expect(active?.activeFATIndex == 1)
+    #expect(active?.isClean == true)
+    #expect(active?.isDirty == false)
 
     // VolumeDirty (0x0002)
     let dirtyFlag2 = exfatBootSector(volumeFlags: 0x0002)
@@ -237,7 +236,7 @@ private func exfatBootSector(
     #expect(dirtyGeo2.isDirty == true)
 
     // Combined active/dirty (0x0003)
-    let dirtyFlag3 = exfatBootSector(volumeFlags: 0x0003)
+    let dirtyFlag3 = exfatBootSector(fatLength: 2048, volumeFlags: 0x0003, numberOfFATs: 2)
     guard let dirtyGeo3 = FATBootSectorProbe.inspectExFAT(dirtyFlag3, partitionSizeBytes: 2_000_000_000) else {
         Issue.record("Expected valid exFAT geometry for flag 0x0003")
         return
@@ -405,6 +404,13 @@ private func exfatBootSector(
         #expect(probedFd.filesystemKind == .fat32)
     }
 
+    let link = tempDir.appendingPathComponent("link")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: fat32File)
+    #expect(FATBootSectorProbe.inspect(fileURL: link) == nil)
+    #expect(FATBootSectorProbe.inspect(fileURL: tempDir) == nil)
+    let remote = try #require(URL(string: "https://example.invalid" + fat32File.path))
+    #expect(FATBootSectorProbe.inspect(fileURL: remote) == nil)
+
     // Test exFAT file inspection
     let exfatFile = tempDir.appendingPathComponent("exfat.img")
     let exfatData = exfatBootSector()
@@ -436,4 +442,35 @@ private func exfatBootSector(
             #expect(result == .fat32 || result == .exfat)
         }
     }
+}
+
+@Test func fatRecognitionNeedsIndependentBounds() {
+    for header in [fat16BootSector(), fat32BootSector(), exfatBootSector()] {
+        #expect(FATBootSectorProbe.inspect(header, partitionSizeBytes: 0) != nil)
+        #expect(FATBootSectorProbe.recognize(header, partitionSizeBytes: 0) == nil)
+        #expect(FATBootSectorProbe.recognize(header, partitionSizeBytes: 511) == nil)
+    }
+    let tooManyClusters = fat32BootSector(
+        sectorsPerCluster: 1, totalSectors32: 300_000_000, sectorsPerFAT32: 3_000_000)
+    #expect(FATBootSectorProbe.inspectFAT32(tooManyClusters) == nil)
+}
+
+@Test func exfatRejectsInvalidUsageRevisionAndHeapGeometry() {
+    for usage in UInt8.min...UInt8.max {
+        let parsed = FATBootSectorProbe.inspectExFAT(exfatBootSector(percentInUse: usage))
+        #expect((parsed != nil) == (usage <= 100 || usage == 0xff))
+        #expect(parsed?.reportedUsagePercent == (usage <= 100 ? usage : nil))
+    }
+    for (offset, byte) in [(104, UInt8(100)), (105, 0), (105, 2)] {
+        var header = exfatBootSector()
+        header[offset] = byte
+        #expect(FATBootSectorProbe.inspectExFAT(header) == nil)
+    }
+    #expect(FATBootSectorProbe.inspectExFAT(exfatBootSector(clusterCount: 261_119)) == nil)
+    #expect(FATBootSectorProbe.inspectExFAT(exfatBootSector(volumeLength: 2_097_159)) != nil)
+    #expect(FATBootSectorProbe.inspectExFAT(exfatBootSector(volumeLength: 2_097_160)) == nil)
+    #expect(FATBootSectorProbe.inspectExFAT(exfatBootSector(volumeLength: 1)) == nil)
+    let tiny = exfatBootSector(volumeLength: 1024, fatOffset: 24, fatLength: 8,
+                                clusterHeapOffset: 32, clusterCount: 124)
+    #expect(FATBootSectorProbe.inspectExFAT(tiny) == nil)
 }
