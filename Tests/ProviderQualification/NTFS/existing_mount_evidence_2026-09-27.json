@@ -1,0 +1,2061 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-09-27",
+  "status": "SUBSET-existing-ntfs-admission-regular-and-block-passed",
+  "sourceSHA256": {
+    "LocalSetup/NTFS/ExistingVolume/build-candidate.py": "51c236f57147bc0b51533c9cb976ffc10673ff25c7ad291c65dc49e31c52e954",
+    "LocalSetup/NTFS/ExistingVolume/ntfs-existing-admission.h": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d",
+    "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+    "Tests/ProviderQualification/NTFS/existing_launcher_check.py": "0983166574513bb7e8d8e7e48548f0d5407d7dc42c86150de4401cdea894dc87",
+    "Tests/ProviderQualification/NTFS/existing_admission.py": "00994cf4df5b29f0bfca614bca89c630e6a105475db8e57b322698fe78369747",
+    "Tests/ProviderQualification/NTFS/existing_mount.py": "6d734b64e2369ac3a9850ab7e7a51b13b981595a44f04a6342a64a29775fe0d0",
+    "Tests/ProviderQualification/NTFS/existing_block_fixture.py": "3b73ab7143e2642766820344254597e185771aced9b9495de5bec328cece3c8c",
+    "Tests/ProviderQualification/NTFS/existing_worker_refusals.py": "1ae80c6c5063416452270d1e2803065fac4c8ef1f6cbd9e6f5a2e057a71c42ac",
+    "Tests/ProviderQualification/NTFS/existing_dual_pin.py": "b822e29c5ec31b55874e89dca042f96770ab4666819b9e4297cda56a2a8ceef8",
+    "Tests/ProviderQualification/NTFS/existing_block_mount.py": "f37df2a1f4ea5fce78f9a75e45b7cda392cc5098a92663bb8a1859a330fd7bee",
+    "Tests/ProviderQualification/NTFS/existing_admission_probe.c": "7108bd6262158bb953b4b91177a03135ec9a9d30cb8424bd5ae8724889189067",
+    "Tests/ProviderQualification/NTFS/existing_block_snapshot.c": "82528c3e7caa19fda68f22a7c187aebfe32ee8e1c1bcb0d30cc4c6d5980ed04b"
+  },
+  "records": {
+    "build": {
+      "path": ".build/existing-ntfs-candidate/candidate-bq4enrav/build-result.json",
+      "sha256": "0a2a997c9f295b5b9f727f07d2e5f6c34cc5e23e78a5d4ff6a191fea8cc20972",
+      "result": {
+        "status": "built-not-mount-qualified",
+        "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav",
+        "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-3g",
+        "workerSHA256": "6a87a7564fdf088f29433f5d42001ba39756505c5439811b48a40e06649452b0",
+        "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/existing-admission-probe",
+        "probeSHA256": "c1f2f38669808dfa640291db427c6bf872336ebc5bff3a76f05c9664c381e8cf",
+        "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+        "patchSHA256": {
+          "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+          "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+        },
+        "admissionSHA256": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d",
+        "builderSHA256": "51c236f57147bc0b51533c9cb976ffc10673ff25c7ad291c65dc49e31c52e954",
+        "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+        "configureArguments": [
+          "./configure",
+          "--with-fuse=external",
+          "--disable-shared",
+          "--disable-plugins",
+          "--disable-ldconfig",
+          "--without-uuid",
+          "--without-hd"
+        ],
+        "sourceSHA256": {
+          "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+          "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+          "src/ntfs-existing-admission.h": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d"
+        },
+        "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-existing-launcher",
+        "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+        "launcherSourceSHA256": {
+          "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+          "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+        },
+        "installedArtifactsChanged": false,
+        "physicalDeviceTouched": false
+      }
+    },
+    "admission": {
+      "path": ".build/existing-ntfs-fixtures/admission-j2rhs0eu/result.json",
+      "sha256": "6cb6aae7b0038a964d806855e0a67d6906b1673d5026f2262f6078d51f706414",
+      "result": {
+        "status": "passed-admission-subset",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-3g",
+          "workerSHA256": "6a87a7564fdf088f29433f5d42001ba39756505c5439811b48a40e06649452b0",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/existing-admission-probe",
+          "probeSHA256": "c1f2f38669808dfa640291db427c6bf872336ebc5bff3a76f05c9664c381e8cf",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d",
+          "builderSHA256": "51c236f57147bc0b51533c9cb976ffc10673ff25c7ad291c65dc49e31c52e954",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "src/ntfs-existing-admission.h": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d"
+          },
+          "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-existing-launcher",
+          "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+          "launcherSourceSHA256": {
+            "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+            "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "cases": [
+          {
+            "case": "clean",
+            "passed": true,
+            "expectedAccepted": true,
+            "exit": 0,
+            "report": {
+              "accepted": true,
+              "reason": "clean-supported-subset",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "05a272055231906270834b9f7eff0be152ab286f8936804552697a6184a06686",
+            "afterSHA256": "05a272055231906270834b9f7eff0be152ab286f8936804552697a6184a06686",
+            "stderr": ""
+          },
+          {
+            "case": "populated",
+            "passed": true,
+            "expectedAccepted": true,
+            "exit": 0,
+            "report": {
+              "accepted": true,
+              "reason": "clean-supported-subset",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "65a33772c17eb48467857c0e24d975532f66f17779f24d8f31ef9d4880be8b2d",
+            "afterSHA256": "65a33772c17eb48467857c0e24d975532f66f17779f24d8f31ef9d4880be8b2d",
+            "stderr": ""
+          },
+          {
+            "case": "fallback-populated",
+            "passed": true,
+            "expectedAccepted": true,
+            "exit": 0,
+            "report": {
+              "accepted": true,
+              "reason": "clean-supported-subset",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "3fc6eb084036081fe8a40bac9294628637fb66f1e9454fba42924e1d6208c938",
+            "afterSHA256": "3fc6eb084036081fe8a40bac9294628637fb66f1e9454fba42924e1d6208c938",
+            "stderr": ""
+          },
+          {
+            "case": "dirty-flag",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "volume-dirty-or-unsupported-flags",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "617ed79e6b699d5de8013ecfc59b394a9083358bdbf9d0a7afe262155f33f2b3",
+            "afterSHA256": "617ed79e6b699d5de8013ecfc59b394a9083358bdbf9d0a7afe262155f33f2b3",
+            "stderr": ""
+          },
+          {
+            "case": "unsupported-flags",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "volume-dirty-or-unsupported-flags",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "bbebc29d3ebca1e9afc846eebe20943b36d9da92298e1446641465c04a1de885",
+            "afterSHA256": "bbebc29d3ebca1e9afc846eebe20943b36d9da92298e1446641465c04a1de885",
+            "stderr": ""
+          },
+          {
+            "case": "unsupported-version",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "unsupported-version-geometry",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "03bcd1b59d54a4ce21895d98edad6aa8d94bef2337dba07e28c953db097450cb",
+            "afterSHA256": "03bcd1b59d54a4ce21895d98edad6aa8d94bef2337dba07e28c953db097450cb",
+            "stderr": ""
+          },
+          {
+            "case": "hibernated",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "hibernation-unsafe-or-unknown",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "838ee906c103b3d7561652a342e7904f8f4f5bbd3149f97376881b789f4b2f66",
+            "afterSHA256": "838ee906c103b3d7561652a342e7904f8f4f5bbd3149f97376881b789f4b2f66",
+            "stderr": ""
+          },
+          {
+            "case": "hiber-unknown",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "hibernation-unsafe-or-unknown",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "22173c4a05fccd628779ab75c2ebc8cb07417b5a3dcdab8a7bb444dde90f7df7",
+            "afterSHA256": "22173c4a05fccd628779ab75c2ebc8cb07417b5a3dcdab8a7bb444dde90f7df7",
+            "stderr": ""
+          },
+          {
+            "case": "log-corrupt",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "logfile-unsafe-or-unknown",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "0c632024f75a1fab3f225ffde247ea8911ffceef5707ff5c6dae7cb57c7e32c2",
+            "afterSHA256": "0c632024f75a1fab3f225ffde247ea8911ffceef5707ff5c6dae7cb57c7e32c2",
+            "stderr": ""
+          },
+          {
+            "case": "boot-backup-corrupt",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "boot-geometry-or-backup",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "63fc4f56b2222fae048ccdd0796b26dc3dc827794a63ddb131ad180cc0429f52",
+            "afterSHA256": "63fc4f56b2222fae048ccdd0796b26dc3dc827794a63ddb131ad180cc0429f52",
+            "stderr": ""
+          },
+          {
+            "case": "boot-geometry-corrupt",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "boot-geometry-or-backup",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "7638928767618322438d894adcf0943d32ef809cea1ad900f45abb9f8e7d5e5f",
+            "afterSHA256": "7638928767618322438d894adcf0943d32ef809cea1ad900f45abb9f8e7d5e5f",
+            "stderr": ""
+          },
+          {
+            "case": "crosslinked-data",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "cluster-unallocated-or-crosslinked",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "14db0c8a5f090190c1d622b451cd4952fb0e53727ffa8ffd04bdc1643e41ce9f",
+            "afterSHA256": "14db0c8a5f090190c1d622b451cd4952fb0e53727ffa8ffd04bdc1643e41ce9f",
+            "stderr": ""
+          },
+          {
+            "case": "unallocated-data",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "cluster-unallocated-or-crosslinked",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "531aab184d9abe439efd477f0ec872ee2a77e789b61b2ae76b5bf1f111f29760",
+            "afterSHA256": "531aab184d9abe439efd477f0ec872ee2a77e789b61b2ae76b5bf1f111f29760",
+            "stderr": ""
+          },
+          {
+            "case": "run-overflow",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "mapping-pair-bounds",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "80c77c0c66142db654269cca19682b9c94d84dbf0f5c51698a2c594666a9221c",
+            "afterSHA256": "80c77c0c66142db654269cca19682b9c94d84dbf0f5c51698a2c594666a9221c",
+            "stderr": ""
+          },
+          {
+            "case": "invalid-data-size",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "stream-size-inconsistent",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "261cbab843fbc348f175c581ae88e6f6ec8fb998797e8c7f06a3f424615f0e4f",
+            "afterSHA256": "261cbab843fbc348f175c581ae88e6f6ec8fb998797e8c7f06a3f424615f0e4f",
+            "stderr": ""
+          },
+          {
+            "case": "orphan-last-cluster",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "unaccounted-cluster-allocation",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "8041c4ee32ad1755530eb042b07b1207caf7bc44c821c3703f87293cbfc735cd",
+            "afterSHA256": "8041c4ee32ad1755530eb042b07b1207caf7bc44c821c3703f87293cbfc735cd",
+            "stderr": ""
+          },
+          {
+            "case": "wof-tag",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "unsupported-attribute-type",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "f96cbcd42011987c027620aadf1ffb0be696d36b4e4a6602b500dbb7615c28cf",
+            "afterSHA256": "f96cbcd42011987c027620aadf1ffb0be696d36b4e4a6602b500dbb7615c28cf",
+            "stderr": ""
+          },
+          {
+            "case": "txf-nonresident",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "unsupported-attribute-type",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "fd070821264e79031789738f5c268beead44fa4cd8f036f121c7c1401e3abac2",
+            "afterSHA256": "fd070821264e79031789738f5c268beead44fa4cd8f036f121c7c1401e3abac2",
+            "stderr": ""
+          },
+          {
+            "case": "efs-file",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "standard-information-unsupported",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "e01ea602e6ad4e9d015a11524c76e912d398a941e26f38dcd8ddc8e997be3bb9",
+            "afterSHA256": "e01ea602e6ad4e9d015a11524c76e912d398a941e26f38dcd8ddc8e997be3bb9",
+            "stderr": ""
+          },
+          {
+            "case": "efs-data",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "encrypted-compressed-or-sparse-attribute",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "36afa5818747bd65b7bced30ccbeec4c2ab831114a1803a86bbfd86b858ea33f",
+            "afterSHA256": "36afa5818747bd65b7bced30ccbeec4c2ab831114a1803a86bbfd86b858ea33f",
+            "stderr": ""
+          },
+          {
+            "case": "compressed-data",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "encrypted-compressed-or-sparse-attribute",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "34fa0c66aea4e527ac835cc8ced44c9c494eca316d0eb694b9a91fb6550eef9c",
+            "afterSHA256": "34fa0c66aea4e527ac835cc8ced44c9c494eca316d0eb694b9a91fb6550eef9c",
+            "stderr": ""
+          },
+          {
+            "case": "attribute-list",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "directory-index",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "444749dec4f865ace27c1aeb9cb6deb9ea5ab9da936465372ba9dbdaa9c2f63c",
+            "afterSHA256": "444749dec4f865ace27c1aeb9cb6deb9ea5ab9da936465372ba9dbdaa9c2f63c",
+            "stderr": ""
+          },
+          {
+            "case": "extension-record",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "mft-record-structure-or-extension",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "e1ae06e0c5d1baf897de36d2129bfb85a7562bf4fcc7424e35526b5c57c7713f",
+            "afterSHA256": "e1ae06e0c5d1baf897de36d2129bfb85a7562bf4fcc7424e35526b5c57c7713f",
+            "stderr": ""
+          },
+          {
+            "case": "reparse-file",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "standard-information-unsupported",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "360b365fd1d89523fa8c780d1f2e53d9937747a9c3097e1e1e2e6096f4634752",
+            "afterSHA256": "360b365fd1d89523fa8c780d1f2e53d9937747a9c3097e1e1e2e6096f4634752",
+            "stderr": ""
+          },
+          {
+            "case": "unknown-attribute",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "unsupported-attribute-type",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "d4afb5250ed834c5083ee899053dd4e2dc0979337032301693ac2e800401e443",
+            "afterSHA256": "d4afb5250ed834c5083ee899053dd4e2dc0979337032301693ac2e800401e443",
+            "stderr": ""
+          },
+          {
+            "case": "corrupt-user-record",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "directory-index",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "7acc055e927e4003676c13bdd4a6a7984a08d5b135cf3b21931c7d6b5d09f9ac",
+            "afterSHA256": "7acc055e927e4003676c13bdd4a6a7984a08d5b135cf3b21931c7d6b5d09f9ac",
+            "stderr": ""
+          },
+          {
+            "case": "corrupt-user-attribute",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "directory-index",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "6b1a25d156ba0700729329e3a0baba8b42c3c37f01cb3c106e13228ca99bb17e",
+            "afterSHA256": "6b1a25d156ba0700729329e3a0baba8b42c3c37f01cb3c106e13228ca99bb17e",
+            "stderr": ""
+          },
+          {
+            "case": "readonly-fd3",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "descriptor-contract",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "e3e6bb1c4ab5b163f780081c391d00f601bf65d064b5d451374b5142c4677638",
+            "afterSHA256": "e3e6bb1c4ab5b163f780081c391d00f601bf65d064b5d451374b5142c4677638",
+            "stderr": ""
+          },
+          {
+            "case": "readwrite-fd4",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "descriptor-contract",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "e75ef02fe90c248274f7205537a00f713b75dd35b07979b6174781c35656ca5f",
+            "afterSHA256": "e75ef02fe90c248274f7205537a00f713b75dd35b07979b6174781c35656ca5f",
+            "stderr": ""
+          },
+          {
+            "case": "mismatched-fd4",
+            "passed": true,
+            "expectedAccepted": false,
+            "exit": 78,
+            "report": {
+              "accepted": false,
+              "reason": "descriptor-contract",
+              "writeAttempts": 0
+            },
+            "imageUnchanged": true,
+            "beforeSHA256": "0e93bbce5542912bf9933c3b69b571363fda68b0dc01cf1e061ce6601d725d1a",
+            "afterSHA256": "0e93bbce5542912bf9933c3b69b571363fda68b0dc01cf1e061ce6601d725d1a",
+            "stderr": ""
+          }
+        ],
+        "physicalDeviceTouched": false,
+        "mounted": false,
+        "sourceSHA256": "00994cf4df5b29f0bfca614bca89c630e6a105475db8e57b322698fe78369747"
+      }
+    },
+    "workerRefusals": {
+      "path": ".build/existing-ntfs-fixtures/admission-j2rhs0eu/worker-refusals.json",
+      "sha256": "77386e8dd98bd6256c278af760fb87e04a0ba9c34eba5e3b1869302ce98d1d24",
+      "result": {
+        "status": "passed-worker-refusal-subset",
+        "admissionResult": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-fixtures/admission-j2rhs0eu/result.json",
+        "admissionSHA256": "6cb6aae7b0038a964d806855e0a67d6906b1673d5026f2262f6078d51f706414",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-3g",
+          "workerSHA256": "6a87a7564fdf088f29433f5d42001ba39756505c5439811b48a40e06649452b0",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/existing-admission-probe",
+          "probeSHA256": "c1f2f38669808dfa640291db427c6bf872336ebc5bff3a76f05c9664c381e8cf",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d",
+          "builderSHA256": "51c236f57147bc0b51533c9cb976ffc10673ff25c7ad291c65dc49e31c52e954",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "src/ntfs-existing-admission.h": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d"
+          },
+          "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-existing-launcher",
+          "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+          "launcherSourceSHA256": {
+            "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+            "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "cases": [
+          {
+            "case": "dirty-flag",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44840,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "617ed79e6b699d5de8013ecfc59b394a9083358bdbf9d0a7afe262155f33f2b3",
+            "afterSHA256": "617ed79e6b699d5de8013ecfc59b394a9083358bdbf9d0a7afe262155f33f2b3",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=volume-dirty-or-unsupported-flags writes=0\n"
+          },
+          {
+            "case": "unsupported-flags",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44846,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "bbebc29d3ebca1e9afc846eebe20943b36d9da92298e1446641465c04a1de885",
+            "afterSHA256": "bbebc29d3ebca1e9afc846eebe20943b36d9da92298e1446641465c04a1de885",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=volume-dirty-or-unsupported-flags writes=0\n"
+          },
+          {
+            "case": "unsupported-version",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44849,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "03bcd1b59d54a4ce21895d98edad6aa8d94bef2337dba07e28c953db097450cb",
+            "afterSHA256": "03bcd1b59d54a4ce21895d98edad6aa8d94bef2337dba07e28c953db097450cb",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=unsupported-version-geometry writes=0\n"
+          },
+          {
+            "case": "hibernated",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44853,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "838ee906c103b3d7561652a342e7904f8f4f5bbd3149f97376881b789f4b2f66",
+            "afterSHA256": "838ee906c103b3d7561652a342e7904f8f4f5bbd3149f97376881b789f4b2f66",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=hibernation-unsafe-or-unknown writes=0\n"
+          },
+          {
+            "case": "hiber-unknown",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44855,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "22173c4a05fccd628779ab75c2ebc8cb07417b5a3dcdab8a7bb444dde90f7df7",
+            "afterSHA256": "22173c4a05fccd628779ab75c2ebc8cb07417b5a3dcdab8a7bb444dde90f7df7",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=hibernation-unsafe-or-unknown writes=0\n"
+          },
+          {
+            "case": "log-corrupt",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44858,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "0c632024f75a1fab3f225ffde247ea8911ffceef5707ff5c6dae7cb57c7e32c2",
+            "afterSHA256": "0c632024f75a1fab3f225ffde247ea8911ffceef5707ff5c6dae7cb57c7e32c2",
+            "imageUnchanged": true,
+            "log": "Did not find any restart pages in $LogFile and it was not empty.\nTERNDRIVE_EXISTING_REFUSED_V1 reason=logfile-unsafe-or-unknown writes=0\n"
+          },
+          {
+            "case": "boot-backup-corrupt",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44861,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "63fc4f56b2222fae048ccdd0796b26dc3dc827794a63ddb131ad180cc0429f52",
+            "afterSHA256": "63fc4f56b2222fae048ccdd0796b26dc3dc827794a63ddb131ad180cc0429f52",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=boot-geometry-or-backup writes=0\n"
+          },
+          {
+            "case": "boot-geometry-corrupt",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44864,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "7638928767618322438d894adcf0943d32ef809cea1ad900f45abb9f8e7d5e5f",
+            "afterSHA256": "7638928767618322438d894adcf0943d32ef809cea1ad900f45abb9f8e7d5e5f",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=boot-geometry-or-backup writes=0\n"
+          },
+          {
+            "case": "crosslinked-data",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44867,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "14db0c8a5f090190c1d622b451cd4952fb0e53727ffa8ffd04bdc1643e41ce9f",
+            "afterSHA256": "14db0c8a5f090190c1d622b451cd4952fb0e53727ffa8ffd04bdc1643e41ce9f",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=cluster-unallocated-or-crosslinked writes=0\n"
+          },
+          {
+            "case": "unallocated-data",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44869,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "531aab184d9abe439efd477f0ec872ee2a77e789b61b2ae76b5bf1f111f29760",
+            "afterSHA256": "531aab184d9abe439efd477f0ec872ee2a77e789b61b2ae76b5bf1f111f29760",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=cluster-unallocated-or-crosslinked writes=0\n"
+          },
+          {
+            "case": "run-overflow",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44873,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "80c77c0c66142db654269cca19682b9c94d84dbf0f5c51698a2c594666a9221c",
+            "afterSHA256": "80c77c0c66142db654269cca19682b9c94d84dbf0f5c51698a2c594666a9221c",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=mapping-pair-bounds writes=0\n"
+          },
+          {
+            "case": "invalid-data-size",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44876,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "261cbab843fbc348f175c581ae88e6f6ec8fb998797e8c7f06a3f424615f0e4f",
+            "afterSHA256": "261cbab843fbc348f175c581ae88e6f6ec8fb998797e8c7f06a3f424615f0e4f",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=stream-size-inconsistent writes=0\n"
+          },
+          {
+            "case": "orphan-last-cluster",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44879,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "8041c4ee32ad1755530eb042b07b1207caf7bc44c821c3703f87293cbfc735cd",
+            "afterSHA256": "8041c4ee32ad1755530eb042b07b1207caf7bc44c821c3703f87293cbfc735cd",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=unaccounted-cluster-allocation writes=0\n"
+          },
+          {
+            "case": "wof-tag",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44882,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "f96cbcd42011987c027620aadf1ffb0be696d36b4e4a6602b500dbb7615c28cf",
+            "afterSHA256": "f96cbcd42011987c027620aadf1ffb0be696d36b4e4a6602b500dbb7615c28cf",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=unsupported-attribute-type writes=0\n"
+          },
+          {
+            "case": "txf-nonresident",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44885,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "fd070821264e79031789738f5c268beead44fa4cd8f036f121c7c1401e3abac2",
+            "afterSHA256": "fd070821264e79031789738f5c268beead44fa4cd8f036f121c7c1401e3abac2",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=unsupported-attribute-type writes=0\n"
+          },
+          {
+            "case": "efs-file",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44887,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "e01ea602e6ad4e9d015a11524c76e912d398a941e26f38dcd8ddc8e997be3bb9",
+            "afterSHA256": "e01ea602e6ad4e9d015a11524c76e912d398a941e26f38dcd8ddc8e997be3bb9",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=standard-information-unsupported writes=0\n"
+          },
+          {
+            "case": "efs-data",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44890,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "36afa5818747bd65b7bced30ccbeec4c2ab831114a1803a86bbfd86b858ea33f",
+            "afterSHA256": "36afa5818747bd65b7bced30ccbeec4c2ab831114a1803a86bbfd86b858ea33f",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=encrypted-compressed-or-sparse-attribute writes=0\n"
+          },
+          {
+            "case": "compressed-data",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44894,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "34fa0c66aea4e527ac835cc8ced44c9c494eca316d0eb694b9a91fb6550eef9c",
+            "afterSHA256": "34fa0c66aea4e527ac835cc8ced44c9c494eca316d0eb694b9a91fb6550eef9c",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=encrypted-compressed-or-sparse-attribute writes=0\n"
+          },
+          {
+            "case": "attribute-list",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44898,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "444749dec4f865ace27c1aeb9cb6deb9ea5ab9da936465372ba9dbdaa9c2f63c",
+            "afterSHA256": "444749dec4f865ace27c1aeb9cb6deb9ea5ab9da936465372ba9dbdaa9c2f63c",
+            "imageUnchanged": true,
+            "log": "No STANDARD_INFORMATION in base record 64: No such file or directory\nTERNDRIVE_EXISTING_REFUSED_V1 reason=directory-index writes=0\n"
+          },
+          {
+            "case": "extension-record",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44901,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "e1ae06e0c5d1baf897de36d2129bfb85a7562bf4fcc7424e35526b5c57c7713f",
+            "afterSHA256": "e1ae06e0c5d1baf897de36d2129bfb85a7562bf4fcc7424e35526b5c57c7713f",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=mft-record-structure-or-extension writes=0\n"
+          },
+          {
+            "case": "reparse-file",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44904,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "360b365fd1d89523fa8c780d1f2e53d9937747a9c3097e1e1e2e6096f4634752",
+            "afterSHA256": "360b365fd1d89523fa8c780d1f2e53d9937747a9c3097e1e1e2e6096f4634752",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=standard-information-unsupported writes=0\n"
+          },
+          {
+            "case": "unknown-attribute",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44907,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "d4afb5250ed834c5083ee899053dd4e2dc0979337032301693ac2e800401e443",
+            "afterSHA256": "d4afb5250ed834c5083ee899053dd4e2dc0979337032301693ac2e800401e443",
+            "imageUnchanged": true,
+            "log": "Could not decode the type of inode 25\nCould not decode the type of inode 24\nCould not decode the type of inode 26\nTERNDRIVE_EXISTING_REFUSED_V1 reason=unsupported-attribute-type writes=0\n"
+          },
+          {
+            "case": "corrupt-user-record",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44910,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "7acc055e927e4003676c13bdd4a6a7984a08d5b135cf3b21931c7d6b5d09f9ac",
+            "afterSHA256": "7acc055e927e4003676c13bdd4a6a7984a08d5b135cf3b21931c7d6b5d09f9ac",
+            "imageUnchanged": true,
+            "log": "Record 64 has no FILE magic (0x21444142)\nTERNDRIVE_EXISTING_REFUSED_V1 reason=directory-index writes=0\n"
+          },
+          {
+            "case": "corrupt-user-attribute",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44912,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "6b1a25d156ba0700729329e3a0baba8b42c3c37f01cb3c106e13228ca99bb17e",
+            "afterSHA256": "6b1a25d156ba0700729329e3a0baba8b42c3c37f01cb3c106e13228ca99bb17e",
+            "imageUnchanged": true,
+            "log": "Corrupted MFT record 64\nTERNDRIVE_EXISTING_REFUSED_V1 reason=directory-index writes=0\n"
+          },
+          {
+            "case": "readonly-fd3",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44915,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "e3e6bb1c4ab5b163f780081c391d00f601bf65d064b5d451374b5142c4677638",
+            "afterSHA256": "e3e6bb1c4ab5b163f780081c391d00f601bf65d064b5d451374b5142c4677638",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=descriptor-contract writes=0\n"
+          },
+          {
+            "case": "readwrite-fd4",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44919,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "e75ef02fe90c248274f7205537a00f713b75dd35b07979b6174781c35656ca5f",
+            "afterSHA256": "e75ef02fe90c248274f7205537a00f713b75dd35b07979b6174781c35656ca5f",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=descriptor-contract writes=0\n"
+          },
+          {
+            "case": "mismatched-fd4",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44921,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "0e93bbce5542912bf9933c3b69b571363fda68b0dc01cf1e061ce6601d725d1a",
+            "afterSHA256": "0e93bbce5542912bf9933c3b69b571363fda68b0dc01cf1e061ce6601d725d1a",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=descriptor-contract writes=0\n"
+          },
+          {
+            "case": "recover-option",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44924,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "65a33772c17eb48467857c0e24d975532f66f17779f24d8f31ef9d4880be8b2d",
+            "afterSHA256": "65a33772c17eb48467857c0e24d975532f66f17779f24d8f31ef9d4880be8b2d",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=unsafe-options writes=0\n"
+          },
+          {
+            "case": "remove-hiberfile-option",
+            "passed": true,
+            "exit": 78,
+            "workerPID": 44928,
+            "workerPreservedIfAlive": false,
+            "remainingMount": null,
+            "beforeSHA256": "65a33772c17eb48467857c0e24d975532f66f17779f24d8f31ef9d4880be8b2d",
+            "afterSHA256": "65a33772c17eb48467857c0e24d975532f66f17779f24d8f31ef9d4880be8b2d",
+            "imageUnchanged": true,
+            "log": "TERNDRIVE_EXISTING_REFUSED_V1 reason=unsafe-options writes=0\n"
+          }
+        ],
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "sourceSHA256": "1ae80c6c5063416452270d1e2803065fac4c8ef1f6cbd9e6f5a2e057a71c42ac"
+      }
+    },
+    "regularMounts": {
+      "path": ".build/provider-native-xattrs/fixture-existing-jzc9g1do/result.json",
+      "sha256": "ef06a833f24caaab4cd90c668f1921e9c308eaa04c2a5c52485aaa686b2da501",
+      "result": {
+        "status": "passed-existing-write-remount-subset",
+        "fixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-existing-jzc9g1do",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-3g",
+          "workerSHA256": "6a87a7564fdf088f29433f5d42001ba39756505c5439811b48a40e06649452b0",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/existing-admission-probe",
+          "probeSHA256": "c1f2f38669808dfa640291db427c6bf872336ebc5bff3a76f05c9664c381e8cf",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d",
+          "builderSHA256": "51c236f57147bc0b51533c9cb976ffc10673ff25c7ad291c65dc49e31c52e954",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "src/ntfs-existing-admission.h": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d"
+          },
+          "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-existing-launcher",
+          "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+          "launcherSourceSHA256": {
+            "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+            "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "startedAtUTC": "2026-09-27T04:08:43.564284+00:00",
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+        "userID": 501,
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "helperExercised": false,
+        "launcherExercised": false,
+        "windowsVerified": false,
+        "mounts": [
+          {
+            "stage": "existing-rw",
+            "pid": 45003,
+            "readOnly": false,
+            "separateReadonlyDescriptor": true,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969720,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969720,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "existing-rw-remount",
+            "pid": 45044,
+            "readOnly": false,
+            "separateReadonlyDescriptor": false,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969721,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969721,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "existing-readonly",
+            "pid": 45077,
+            "readOnly": true,
+            "separateReadonlyDescriptor": false,
+            "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969722,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969722,
+              "readOnly": true,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          }
+        ],
+        "cases": [
+          {
+            "name": "baseline preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "baseline small.txt",
+            "passed": true
+          },
+          {
+            "name": "existing-rw native xattrs",
+            "passed": true
+          },
+          {
+            "name": "first mount preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "first mount ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "first mount Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "first mount small.txt",
+            "passed": true
+          },
+          {
+            "name": "created renamed bytes",
+            "passed": true
+          },
+          {
+            "name": "offline preserved preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "offline preserved ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "offline preserved Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "offline preserved small.txt",
+            "passed": true
+          },
+          {
+            "name": "offline created bytes",
+            "passed": true
+          },
+          {
+            "name": "existing-rw-remount native xattrs",
+            "passed": true
+          },
+          {
+            "name": "remount preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "remount ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "remount Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "remount small.txt",
+            "passed": true
+          },
+          {
+            "name": "remount created",
+            "passed": true
+          },
+          {
+            "name": "remount attribute user.terndrive.fixture",
+            "passed": true
+          },
+          {
+            "name": "remount attribute com.apple.FinderInfo",
+            "passed": true
+          },
+          {
+            "name": "remount attribute com.apple.ResourceFork",
+            "passed": true
+          },
+          {
+            "name": "existing-readonly native xattrs",
+            "passed": true
+          },
+          {
+            "name": "readonly preserved",
+            "passed": true
+          },
+          {
+            "name": "readonly new data",
+            "passed": true
+          },
+          {
+            "name": "readonly denies creation",
+            "passed": true
+          },
+          {
+            "name": "readonly whole image unchanged",
+            "passed": true
+          }
+        ],
+        "offlineToolSHA256": {
+          "ntfscp": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+          "ntfscat": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+        },
+        "sourceSHA256": "6d734b64e2369ac3a9850ab7e7a51b13b981595a44f04a6342a64a29775fe0d0",
+        "populatedImageSHA256": "96e7f9d87bd681d9b18bed5562be7894b1e8d4db52f2875e951d8ece63a53f86",
+        "afterWriteImageSHA256": "e0b9be9ab4fffb7bf3e10142a57d15fd4548e415124ff44cd9bff46f9a0bf02c",
+        "readonlyBeforeSHA256": "02ce3d3063cb4f226b3480254bc8348856153965e5d67bc895e92c94eb961136",
+        "readonlyAfterSHA256": "02ce3d3063cb4f226b3480254bc8348856153965e5d67bc895e92c94eb961136",
+        "remainingMount": null,
+        "workerPreservedIfAlive": false
+      }
+    },
+    "blockMounts": {
+      "path": ".build/existing-ntfs-block/source-s6_efdtj/result.json",
+      "sha256": "fd3a30fed9eee2418b7aa15686559dadf9156ae60b2c398bb81662366a44690b",
+      "result": {
+        "status": "passed-existing-block-write-remount-subset",
+        "fixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-block/source-s6_efdtj",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-3g",
+          "workerSHA256": "6a87a7564fdf088f29433f5d42001ba39756505c5439811b48a40e06649452b0",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/existing-admission-probe",
+          "probeSHA256": "c1f2f38669808dfa640291db427c6bf872336ebc5bff3a76f05c9664c381e8cf",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d",
+          "builderSHA256": "51c236f57147bc0b51533c9cb976ffc10673ff25c7ad291c65dc49e31c52e954",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "src/ntfs-existing-admission.h": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d"
+          },
+          "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-existing-launcher",
+          "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+          "launcherSourceSHA256": {
+            "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+            "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "startedAtUTC": "2026-09-27T04:11:01.961209+00:00",
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+        "userID": 501,
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "helperExercised": false,
+        "launcherExercised": false,
+        "windowsVerified": false,
+        "mounts": [
+          {
+            "stage": "existing-rw",
+            "pid": 46746,
+            "readOnly": false,
+            "separateReadonlyDescriptor": false,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969724,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969724,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "existing-rw-remount",
+            "pid": 46894,
+            "readOnly": false,
+            "separateReadonlyDescriptor": false,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969725,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969725,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "existing-readonly",
+            "pid": 46991,
+            "readOnly": true,
+            "separateReadonlyDescriptor": false,
+            "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969726,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969726,
+              "readOnly": true,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          }
+        ],
+        "cases": [
+          {
+            "name": "baseline preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "baseline small.txt",
+            "passed": true
+          },
+          {
+            "name": "existing-rw native xattrs",
+            "passed": true
+          },
+          {
+            "name": "first mount preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "first mount ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "first mount Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "first mount small.txt",
+            "passed": true
+          },
+          {
+            "name": "created renamed bytes",
+            "passed": true
+          },
+          {
+            "name": "offline preserved preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "offline preserved ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "offline preserved Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "offline preserved small.txt",
+            "passed": true
+          },
+          {
+            "name": "offline created bytes",
+            "passed": true
+          },
+          {
+            "name": "existing-rw-remount native xattrs",
+            "passed": true
+          },
+          {
+            "name": "remount preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "remount ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "remount Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "remount small.txt",
+            "passed": true
+          },
+          {
+            "name": "remount created",
+            "passed": true
+          },
+          {
+            "name": "remount attribute user.terndrive.fixture",
+            "passed": true
+          },
+          {
+            "name": "remount attribute com.apple.FinderInfo",
+            "passed": true
+          },
+          {
+            "name": "remount attribute com.apple.ResourceFork",
+            "passed": true
+          },
+          {
+            "name": "existing-readonly native xattrs",
+            "passed": true
+          },
+          {
+            "name": "readonly preserved",
+            "passed": true
+          },
+          {
+            "name": "readonly new data",
+            "passed": true
+          },
+          {
+            "name": "readonly denies creation",
+            "passed": true
+          },
+          {
+            "name": "readonly whole image unchanged",
+            "passed": true
+          }
+        ],
+        "offlineToolSHA256": {
+          "ntfscp": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+          "ntfscat": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+        },
+        "sourceSHA256": "f37df2a1f4ea5fce78f9a75e45b7cda392cc5098a92663bb8a1859a330fd7bee",
+        "populatedImageSHA256": "cc4f3d0fe95cc3ada8d0a27c03892aaf4656e5fc4ad4a028122e9e819f29ff9d",
+        "ownedBlockFixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-block/owned-block-a1014d4c-d171-4554-bb76-e5d4dd819950/block-fixture.json",
+        "afterWriteImageSHA256": "940f352fa7a788586fb2a7120a3bb1ca02092f711a4a40dc76000341d53d0f62",
+        "readonlyBeforeSHA256": "9c65fdd3682a1ab196d5b3e6e5c6dddc50a852c318d008d42fee0945c0e48e3d",
+        "readonlyAfterSHA256": "9c65fdd3682a1ab196d5b3e6e5c6dddc50a852c318d008d42fee0945c0e48e3d",
+        "normalFixtureDetach": true,
+        "remainingMount": null,
+        "workerPreservedIfAlive": false
+      }
+    },
+    "launcherBoundary": {
+      "path": ".build/existing-ntfs-candidate/launcher-dglbxz23/result.json",
+      "sha256": "9e1c305e6998cb309b28055b562a67d1907ead71b3c3065e85f0cd80c0265812",
+      "result": {
+        "status": "passed",
+        "cases": [
+          {
+            "arguments": [],
+            "passed": true
+          },
+          {
+            "arguments": [
+              "unknown"
+            ],
+            "passed": true
+          },
+          {
+            "arguments": [
+              "mount-kernel",
+              "501",
+              "20",
+              "00000000000000000000000000000000",
+              "Owned Fixture"
+            ],
+            "passed": true
+          },
+          {
+            "arguments": [
+              "mount-existing-kernel",
+              "501",
+              "20",
+              "00000000000000000000000000000000",
+              "Owned Fixture"
+            ],
+            "passed": true
+          },
+          {
+            "arguments": [
+              "mount-existing-readonly",
+              "501",
+              "20",
+              "00000000000000000000000000000000",
+              "Owned Fixture"
+            ],
+            "passed": true
+          },
+          {
+            "arguments": [
+              "mount-existing-kernel",
+              "501",
+              "20",
+              "00000000000000000000000000000000",
+              "Owned Fixture",
+              "extra"
+            ],
+            "passed": true
+          },
+          {
+            "arguments": [
+              "--self-check"
+            ],
+            "passed": true
+          }
+        ],
+        "sourceSHA256": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+        "headerSHA256": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1",
+        "mediaAccess": false,
+        "privilegedExecutionTested": false
+      }
+    },
+    "labelBoundary": {
+      "path": ".build/provider-transfer/launcher-label-p6hzn8pr/result.json",
+      "sha256": "7f962fd340a647e28ba0aa652c65e5bb590520021824f0d61ca246873c5b9d5b",
+      "result": {
+        "status": "passed-pure-label-boundary",
+        "caseCount": 557,
+        "mediaAccess": false,
+        "launcherUnsignedSHA256": "9d2bfecddce7c4b59514d0acdac861698fba4d13ce7e04d87529c0555a291aac",
+        "launcherSourceSHA256": "6fd7e11bfa112f25be5ceb10c94a0d00914ace1ae14681f06cd77f36522b975f",
+        "labelHeaderSHA256": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+      }
+    },
+    "ownedBlockLifecycle": {
+      "path": ".build/existing-ntfs-block/owned-block-a1014d4c-d171-4554-bb76-e5d4dd819950/block-fixture.json",
+      "sha256": "fd4b471797be919fa97a5731e072504c457e33158a5f5816231e5d7dc64a23aa",
+      "result": {
+        "filesystem": "ntfs",
+        "source": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-block/source-s6_efdtj/owned.raw",
+        "sourceSHA256": "cc4f3d0fe95cc3ada8d0a27c03892aaf4656e5fc4ad4a028122e9e819f29ff9d",
+        "image": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-block/owned-block-a1014d4c-d171-4554-bb76-e5d4dd819950/gpt.raw",
+        "physicalDeviceTouched": false,
+        "status": "detached",
+        "partitionOffset": 1048576,
+        "partitionBytes": 536870912,
+        "imageIdentity": {
+          "dev": 16777232,
+          "ino": 129099839,
+          "size": 538968064
+        },
+        "imageSHA256Before": "da1d8a74572e091cec6a2c6e82dbc98d186bdff4cf980e732b80cde57966b630",
+        "partitionUUID": "3876C18B-F24E-4354-B80E-8FE59F362910",
+        "imageBytes": 538968064,
+        "attachedNodes": [
+          "/dev/disk12s1",
+          "/dev/disk12"
+        ],
+        "wholeDevice": "/dev/disk12",
+        "partitionDevice": "/dev/disk12s1",
+        "attachInfo": {
+          "/dev/disk12s1": {
+            "DeviceIdentifier": "disk12s1",
+            "DeviceNode": "/dev/disk12s1",
+            "WholeDisk": false,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk12",
+            "Content": "Microsoft Basic Data",
+            "DiskUUID": "3876C18B-F24E-4354-B80E-8FE59F362910",
+            "TotalSize": 536870912,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": true,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image"
+          },
+          "/dev/disk12": {
+            "DeviceIdentifier": "disk12",
+            "DeviceNode": "/dev/disk12",
+            "WholeDisk": true,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk12",
+            "Content": "GUID_partition_scheme",
+            "DiskUUID": null,
+            "TotalSize": 538968064,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": true,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image"
+          }
+        },
+        "ioMediaIdentity": {
+          "disk12": {
+            "IORegistryEntryID": 4295193445,
+            "BSD Name": "disk12",
+            "Whole": true,
+            "Size": 538968064,
+            "Content": "GUID_partition_scheme"
+          },
+          "disk12s1": {
+            "IORegistryEntryID": 4295193453,
+            "BSD Name": "disk12s1",
+            "Whole": false,
+            "Size": 536870912,
+            "Content": "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+          }
+        },
+        "partitionFD": 3,
+        "readonlyDescriptor": true,
+        "wholePinFD": 20,
+        "exclusiveOpenProven": false,
+        "detachOutput": "\"disk12\" ejected.\n",
+        "imageSHA256After": "9c65fdd3682a1ab196d5b3e6e5c6dddc50a852c318d008d42fee0945c0e48e3d",
+        "imageHashUnchanged": false
+      }
+    }
+  },
+  "historicalAttempts": {
+    "initialDescriptorFailure": {
+      "path": ".build/provider-native-xattrs/fixture-existing-wi284_we/result.json",
+      "sha256": "74dfb3686437da969c65f7b72622c1dc4c76e55d9fb2c295962e1dcab109cfe7",
+      "result": {
+        "status": "failed",
+        "fixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-existing-wi284_we",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-rgfu62n1",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-rgfu62n1/payload/bin/ntfs-3g",
+          "workerSHA256": "02f26175f51d4af495a0a90a46ab617071acb69aca537fc71da66a5f0e82c7bd",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-rgfu62n1/existing-admission-probe",
+          "probeSHA256": "fb913c70ffe8924f9de62f11d829c9c59de383f1000c0fbfe77aae0d6d902314",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "1a66002e40777ae9644997519002f29e529d211a32365c613fb236f30179d675",
+          "builderSHA256": "7357061a99bcf9f38419bd7e00dabc9a732ea10a095f7baa13efba609f8f52b4",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "d3c06dccebc0f2168b93656a5908ba0a60808622c385726d64f7c262abc818ca",
+            "src/ntfs-existing-admission.h": "1a66002e40777ae9644997519002f29e529d211a32365c613fb236f30179d675"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "startedAtUTC": "2026-09-27T03:58:32.159671+00:00",
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+        "userID": 501,
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "helperExercised": false,
+        "launcherExercised": false,
+        "windowsVerified": false,
+        "mounts": [
+          {
+            "stage": "existing-rw",
+            "pid": 7003,
+            "readOnly": false,
+            "separateReadonlyDescriptor": true,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns"
+          }
+        ],
+        "cases": [
+          {
+            "name": "baseline preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "baseline small.txt",
+            "passed": true
+          }
+        ],
+        "offlineToolSHA256": {
+          "ntfscp": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+          "ntfscat": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+        },
+        "sourceSHA256": "6d734b64e2369ac3a9850ab7e7a51b13b981595a44f04a6342a64a29775fe0d0",
+        "populatedImageSHA256": "b4b2fa2bf5cb885d67650ac5a55a49461d991723e3cd7feff1464a527a236b89",
+        "error": "RuntimeError('Mount did not become live')",
+        "failedStage": "existing-rw",
+        "remainingMount": null,
+        "workerPreservedIfAlive": false
+      }
+    },
+    "initialRegularPassBeforeFinalBounds": {
+      "path": ".build/provider-native-xattrs/fixture-existing-7zc0a343/result.json",
+      "sha256": "7e7140bb34534af2389cac86112ed2ac82538f344254ff5f192d3c54c3470560",
+      "result": {
+        "status": "passed-existing-write-remount-subset",
+        "fixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-existing-7zc0a343",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-n0wr3nzn",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-n0wr3nzn/payload/bin/ntfs-3g",
+          "workerSHA256": "c233a26d7b391c9b0bfb22f8e3312898334cb9afd4369904060672bb08b4a7ff",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-n0wr3nzn/existing-admission-probe",
+          "probeSHA256": "3e1b9cbb72799c2dcabe5f5f59ab6381792dd52269e03f9824d97b474a9c77a2",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "1a66002e40777ae9644997519002f29e529d211a32365c613fb236f30179d675",
+          "builderSHA256": "b1db0bb6a9f299a92fa1c6f949c8ac676da6746c6d40b343317d4ed0b26ad469",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "src/ntfs-existing-admission.h": "1a66002e40777ae9644997519002f29e529d211a32365c613fb236f30179d675"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "startedAtUTC": "2026-09-27T03:59:37.672640+00:00",
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+        "userID": 501,
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "helperExercised": false,
+        "launcherExercised": false,
+        "windowsVerified": false,
+        "mounts": [
+          {
+            "stage": "existing-rw",
+            "pid": 15187,
+            "readOnly": false,
+            "separateReadonlyDescriptor": true,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969710,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969710,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "existing-rw-remount",
+            "pid": 15241,
+            "readOnly": false,
+            "separateReadonlyDescriptor": false,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969711,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969711,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "existing-readonly",
+            "pid": 15274,
+            "readOnly": true,
+            "separateReadonlyDescriptor": false,
+            "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Existing NTFS Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969712,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969712,
+              "readOnly": true,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          }
+        ],
+        "cases": [
+          {
+            "name": "baseline preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "baseline small.txt",
+            "passed": true
+          },
+          {
+            "name": "existing-rw native xattrs",
+            "passed": true
+          },
+          {
+            "name": "first mount preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "first mount ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "first mount Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "first mount small.txt",
+            "passed": true
+          },
+          {
+            "name": "created renamed bytes",
+            "passed": true
+          },
+          {
+            "name": "offline preserved preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "offline preserved ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "offline preserved Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "offline preserved small.txt",
+            "passed": true
+          },
+          {
+            "name": "offline created bytes",
+            "passed": true
+          },
+          {
+            "name": "existing-rw-remount native xattrs",
+            "passed": true
+          },
+          {
+            "name": "remount preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "remount ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "remount Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "remount small.txt",
+            "passed": true
+          },
+          {
+            "name": "remount created",
+            "passed": true
+          },
+          {
+            "name": "remount attribute user.terndrive.fixture",
+            "passed": true
+          },
+          {
+            "name": "remount attribute com.apple.FinderInfo",
+            "passed": true
+          },
+          {
+            "name": "remount attribute com.apple.ResourceFork",
+            "passed": true
+          },
+          {
+            "name": "existing-readonly native xattrs",
+            "passed": true
+          },
+          {
+            "name": "readonly preserved",
+            "passed": true
+          },
+          {
+            "name": "readonly new data",
+            "passed": true
+          },
+          {
+            "name": "readonly denies creation",
+            "passed": true
+          },
+          {
+            "name": "readonly whole image unchanged",
+            "passed": true
+          }
+        ],
+        "offlineToolSHA256": {
+          "ntfscp": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+          "ntfscat": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+        },
+        "sourceSHA256": "6d734b64e2369ac3a9850ab7e7a51b13b981595a44f04a6342a64a29775fe0d0",
+        "populatedImageSHA256": "92b8975c9d33efb3192fc924cf0d855fc26dfde9af7ca7354f08853fab98c622",
+        "afterWriteImageSHA256": "d6fc5c4f4113e8cc52328e7d95514cb1b4b2ecb88722a9e2457aaad17859f5c1",
+        "readonlyBeforeSHA256": "fafdaedba31921bc76b35b1a8451df2d422efb24ed6f7daa63092528985b5d0d",
+        "readonlyAfterSHA256": "fafdaedba31921bc76b35b1a8451df2d422efb24ed6f7daa63092528985b5d0d",
+        "remainingMount": null,
+        "workerPreservedIfAlive": false
+      }
+    },
+    "initialBlockParserFailure": {
+      "path": ".build/existing-ntfs-block/source-2wteabxo/result.json",
+      "sha256": "04ed011159022bdf3750c465ae23f755b257d4c7d5f5854cd1a4da4688ec3c0c",
+      "result": {
+        "status": "failed",
+        "fixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-block/source-2wteabxo",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-3g",
+          "workerSHA256": "6a87a7564fdf088f29433f5d42001ba39756505c5439811b48a40e06649452b0",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/existing-admission-probe",
+          "probeSHA256": "c1f2f38669808dfa640291db427c6bf872336ebc5bff3a76f05c9664c381e8cf",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d",
+          "builderSHA256": "51c236f57147bc0b51533c9cb976ffc10673ff25c7ad291c65dc49e31c52e954",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "src/ntfs-existing-admission.h": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d"
+          },
+          "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-bq4enrav/payload/bin/ntfs-existing-launcher",
+          "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+          "launcherSourceSHA256": {
+            "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+            "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "startedAtUTC": "2026-09-27T04:09:07.679725+00:00",
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+        "userID": 501,
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "helperExercised": false,
+        "launcherExercised": false,
+        "windowsVerified": false,
+        "mounts": [],
+        "cases": [
+          {
+            "name": "baseline preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline ._preserved.bin",
+            "passed": true
+          },
+          {
+            "name": "baseline Unicode caf\u00e9 \u6771\u4eac.txt",
+            "passed": true
+          },
+          {
+            "name": "baseline small.txt",
+            "passed": true
+          }
+        ],
+        "offlineToolSHA256": {
+          "ntfscp": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+          "ntfscat": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+        },
+        "sourceSHA256": "f37df2a1f4ea5fce78f9a75e45b7cda392cc5098a92663bb8a1859a330fd7bee",
+        "populatedImageSHA256": "e8aaea8ef8b4da95b2b507c097cc692a515c2de8b226ada0fbb5b613c40f3c14",
+        "error": "RuntimeError('unexpected owned GPT topology; preserve attachment')",
+        "failedStage": "setup",
+        "detachError": "RuntimeError('owned image device association changed')",
+        "remainingMount": null,
+        "workerPreservedIfAlive": false
+      }
+    },
+    "initialBlockNormalRecovery": {
+      "path": ".build/existing-ntfs-block/owned-block-8abf3ea6-7635-406d-b0ad-a8fbee366a21/normal-recovery.json",
+      "sha256": "ffe661200f233a60fc7d96f7efe69ec01b26e596d7eaf4d48b492899e90b79a9",
+      "result": {
+        "backingImage": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-block/owned-block-8abf3ea6-7635-406d-b0ad-a8fbee366a21/gpt.raw",
+        "partitionUUID": "43E9F166-7DEB-4AAD-A987-A57D31E66F98",
+        "whole": "/dev/disk12",
+        "partition": "/dev/disk12s1",
+        "normalDetach": true,
+        "output": "\"disk12\" ejected.\n"
+      }
+    }
+  },
+  "productionInstalled": false,
+  "physicalDeviceTouched": false,
+  "windowsRoundTripQualified": false,
+  "review": {
+    "reviewer": "/root/linux_launcher",
+    "lastOrdinaryClusterExceptionRemoved": true,
+    "closureHeaderSHA256": "f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d",
+    "remainingActionableSourceFindings": 0
+  },
+  "limits": [
+    "Conservative NTFS3.1 subset only",
+    "Ad-hoc fixture candidate; personal signing and protected/helper integration separate",
+    "No physical-device or Windows interoperability claim",
+    "Not a complete NTFS consistency checker"
+  ]
+}

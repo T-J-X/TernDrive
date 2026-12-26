@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "observedCompletedAt": "2026-09-27T00:27:15.426862+00:00",
+  "host": {
+    "macOS": "27.2",
+    "build": "26B5091g",
+    "architecture": "arm64"
+  },
+  "appBuild": 5,
+  "appSHA256": "eb73846430c98d145e29962226668086ba814f9a1bfaa660d45606e22f554fde",
+  "helperSHA256": "1b8ca91df32874c45cebfb4356dc11c775565d3cba531c1259c1fd9f04711952",
+  "providerManifestSHA256": "4a84dce6bf21d84bb24ce91d6ce1e3c3dbae546648fa539c0dfd9f1a5c6c4cd1",
+  "helperEpoch": "F0623FAD-DB48-43B7-B635-0B3AA3B704DE",
+  "qualificationInvocationID": "66501AF6-0193-40CA-8C12-E586A46B9618",
+  "qualificationJobID": "B7748E25-0FA6-4321-B8CA-F5D3D598790A",
+  "qualificationInvocationStartedAt": "2026-09-27T00:17:09Z",
+  "qualificationResult": {
+    "schema": 1,
+    "passed": true,
+    "stage": "verified",
+    "normalCleanup": true,
+    "registryID": 4294987663,
+    "partitionTerminationObserved": true,
+    "verified": "root-owned-image-GPT-NTFS-user-writable-mount-normal-unmount-worker-exit-exclusive-descriptor-eject-whole-termination-and-partition-retirement",
+    "fixtureNonce": "658F58A1-8E78-47FD-A1F2-5BCD17C05206",
+    "physicalDeviceTouched": false,
+    "wholeTerminationObserved": true,
+    "wholeTerminationWithTerminalDescriptor": true,
+    "workerMayExist": false
+  },
+  "independentPostRunObservation": {
+    "attachedImageCount": 4,
+    "ownedQualificationImageAttached": false,
+    "macFUSEMountPresent": false,
+    "providerWorkerPresent": false,
+    "installedHashesUnchanged": true
+  },
+  "limits": [
+    "No physical-device operation in this run.",
+    "Partition termination follows partition-driver retirement during exclusive whole-media open; whole termination is observed with a terminal descriptor retained. This does not qualify external unplug while original whole and partition leases are retained.",
+    "Root fixture cleanup is reported by the authenticated helper. The protected fixture directory is not readable by the ordinary user.",
+    "This path mounts and unmounts immediately; it does not exercise positive helper-to-GUI copy admission or Windows interoperability."
+  ]
+}

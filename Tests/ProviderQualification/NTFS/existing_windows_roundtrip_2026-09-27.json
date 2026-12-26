@@ -1,0 +1,690 @@
+{
+  "schema": 1,
+  "date": "2026-09-27",
+  "status": "SUBSET-512MiB-MacRW-WindowsRW-check-MacRO-passed",
+  "workerSHA256": "83d2f2188a40781465ca4e4a2726b05cc4380423103e303e8099032d7306509b",
+  "scope": "Owned512MiB mkntfs-origin populated NTFS: macOS exact-engine write/unmount; Windows verifies five streams, writes sixth, chkdsk exit0/no problems, clean offline/shutdown; same engine verifies all six streams read-only with unchanged whole-image SHA.",
+  "limitations": [
+    "No physical-device or generic Windows-created RW qualification.",
+    "After Windows adds resident TXF, renewed macOS writable admission remains denied.",
+    "The256MiB sibling case chkdsk exit3 remains an open size-dependent compatibility failure; no repair was performed.",
+    "Default-stream hashes do not claim cross-platform metadata preservation."
+  ],
+  "records": {
+    "lease": {
+      "path": ".local/WindowsQualification/cases/57c2ab33-4ab9-42a0-9783-a128541d5b00/windows-return-lease.json",
+      "sha256": "38d3a01a2f1ce20e7c5af2b4dba76d91fb0f2df9b45d971e27f8c7cba33d300c",
+      "result": {
+        "schema": 1,
+        "holder": "existing_mount_next",
+        "state": "available-for-immutable-admission-and-readonly-verification",
+        "nonce": "1fde555cd976fdcfc4c6008c276dafcce2823215ec8f43fa",
+        "case": "57c2ab33-4ab9-42a0-9783-a128541d5b00",
+        "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/WindowsQualification/cases/57c2ab33-4ab9-42a0-9783-a128541d5b00/partition-after-windows.raw",
+        "identity": {
+          "device": 16777232,
+          "inode": 129412701,
+          "bytes": 536870912
+        },
+        "sha256": "d7c686935fd88b9a813b6c07dc0591e8caaf76d39f224b2aa1d86c5ed14b6ddb",
+        "label": "EXISTING_FIXTURE",
+        "expected": [
+          {
+            "path": "preserved.bin",
+            "bytes": 65539,
+            "sha256": "6859d9b53d73fd394a476c8cbf60367e041a0188a670fa853913becda71267fc"
+          },
+          {
+            "path": "._preserved.bin",
+            "bytes": 1638,
+            "sha256": "7b7318bee15a4dbf8aad9f8ad735241a17f69bac46953b2cd7ada43338ef80b8"
+          },
+          {
+            "path": "Unicode caf\u00e9 \u6771\u4eac.txt",
+            "bytes": 25,
+            "sha256": "bb1aa420b598464bc3d530b3ab01c806a582ded7d55105c17b5d0c7d1cc3570f"
+          },
+          {
+            "path": "small.txt",
+            "bytes": 20,
+            "sha256": "7f3374f6d55b635bbb20efd1ba1a750039be177c2ef71888a1da025ecc290a72"
+          },
+          {
+            "path": "renamed.bin",
+            "bytes": 131101,
+            "sha256": "bffd84f52454b36d0b83fe07e6d3c2fe761d0e9fbc35cddaa3e5178d052d1545"
+          },
+          {
+            "path": "WindowsRoundTrip.txt",
+            "bytes": 127,
+            "sha256": "3101bbfc495d590ac87643c082574a0d76b920d7e54ec75f6630d5a538051de0"
+          }
+        ],
+        "windowsNormalOffline": true,
+        "windowsNormalShutdown": true,
+        "qemuExitCode": 0,
+        "guestEvidence": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/WindowsQualification/cases/57c2ab33-4ab9-42a0-9783-a128541d5b00/mac-origin-verify-events.json",
+        "guestEvidenceSHA256": "74499d79a6b7caf23a119ad6c14cd7903208784696735343a5f358b2587284cb",
+        "wholeImageSHA256": "c3295a1588bc080a27d445d7922150fb3c090ca0c1c7d17d06d89be1fcbea9eb",
+        "incomingSourceUnchanged": true,
+        "incomingSourceSHA256": "879da188fbe77d7a6e9292116fbe3752bfc6ab50259f9ef412c8990a8b6fc377",
+        "scope": "Five Mac-origin default streams verified; Windows wrote one new default stream; no format or repair. Metadata preservation and renewed writable admission are separate checks."
+      }
+    },
+    "windowsEvents": {
+      "path": ".local/WindowsQualification/cases/57c2ab33-4ab9-42a0-9783-a128541d5b00/mac-origin-verify-events.json",
+      "sha256": "74499d79a6b7caf23a119ad6c14cd7903208784696735343a5f358b2587284cb",
+      "result": [
+        {
+          "utc": "2026-09-27T05:08:55.9319080Z",
+          "value": {
+            "message": "Seed identity/phase mismatch",
+            "stack": "at <ScriptBlock>, C:\\Windows\\Setup\\Scripts\\qualification.ps1: line 26"
+          },
+          "kind": "failure"
+        },
+        {
+          "utc": "2026-09-27T05:11:20.0213260Z",
+          "value": {
+            "nonce": "1fde555cd976fdcfc4c6008c276dafcce2823215ec8f43fa",
+            "phase": "mac-origin-verify",
+            "os": {
+              "Caption": "Microsoft Windows Server 2022 Standard Evaluation",
+              "Version": "10.0.20348",
+              "BuildNumber": "20348",
+              "OSArchitecture": "64-bit"
+            }
+          },
+          "kind": "begin"
+        },
+        {
+          "utc": "2026-09-27T05:11:23.1024950Z",
+          "value": {
+            "signer": "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+            "sha256": "7239B0DE123198736A743D83CDD1A08EFB381424FF31BC1747173E9C15B1A56F",
+            "version": "10.0.20348.1 (WinBuild.160101.0800)",
+            "signatureStatus": "Valid"
+          },
+          "kind": "windowsNTFSDriver"
+        },
+        {
+          "utc": "2026-09-27T05:11:31.2744200Z",
+          "value": [
+            {
+              "Name": "BitLocker",
+              "Installed": false,
+              "InstallState": 0
+            }
+          ],
+          "kind": "bitLockerFeatureInventory"
+        },
+        {
+          "utc": "2026-09-27T05:12:02.3680240Z",
+          "value": {
+            "output": "NTFS Volume Serial Number :        0x234d9e99478346bc\r\nNTFS Version      :                3.1\r\nLFS Version       :                2.0\r\nTotal Sectors     :                1,048,575  (512.0 MB)\r\nTotal Clusters    :                  131,071  (512.0 MB)\r\nFree Clusters     :                  128,333  (501.3 MB)\r\nTotal Reserved Clusters :              1,024  (  4.0 MB)\r\nReserved For Storage Reserve :             0  (  0.0 KB)\r\nBytes Per Sector  :                512\r\nBytes Per Physical Sector :        512\r\nBytes Per Cluster :                4096  (4 KB)\r\nBytes Per FileRecord Segment    :  1024\r\nClusters Per FileRecord Segment :  0\r\nMft Valid Data Length :            69.00 KB\r\nMft Start Lcn  :                   0x0000000000000004\r\nMft2 Start Lcn :                   0x000000000000ffff\r\nMft Zone Start :                   0x0000000000000000\r\nMft Zone End   :                   0x0000000000004020\r\nMFT Zone Size  :                   64.13 MB\r\nMax Device Trim Extent Count :     0\r\nMax Device Trim Byte Count :       0\r\nMax Volume Trim Extent Count :     62\r\nMax Volume Trim Byte Count :       0x40000000\r\nResource Manager Identifier :      6175D940-BA31-11F1-B620-DACE6F976AC1\r\n",
+            "exitCode": 0,
+            "arguments": [
+              "fsinfo",
+              "ntfsinfo",
+              "T:"
+            ],
+            "tool": "fsutil.exe"
+          },
+          "kind": "command"
+        },
+        {
+          "utc": "2026-09-27T05:12:02.4899200Z",
+          "value": {
+            "output": "The volume state is: 0 (8dot3 name creation is ENABLED)\r\nThe registry state is: 2 (Per volume setting - the default)\r\n\r\nBased on the above settings, 8dot3 name creation is ENABLED on \"T:\"\r\n",
+            "exitCode": 0,
+            "arguments": [
+              "8dot3name",
+              "query",
+              "T:"
+            ],
+            "tool": "fsutil.exe"
+          },
+          "kind": "command"
+        },
+        {
+          "utc": "2026-09-27T05:12:02.8029430Z",
+          "value": {
+            "count": 5
+          },
+          "kind": "verifiedBytes"
+        },
+        {
+          "utc": "2026-09-27T05:12:02.8965620Z",
+          "value": {
+            "path": "WindowsRoundTrip.txt",
+            "sha256": "3101bbfc495d590ac87643c082574a0d76b920d7e54ec75f6630d5a538051de0",
+            "bytes": 127
+          },
+          "kind": "windowsFinalWrite"
+        },
+        {
+          "utc": "2026-09-27T05:12:04.2553830Z",
+          "value": {
+            "output": "Volume - T: is NOT Dirty\r\n",
+            "exitCode": 0,
+            "arguments": [
+              "dirty",
+              "query",
+              "T:"
+            ],
+            "tool": "fsutil.exe"
+          },
+          "kind": "command"
+        },
+        {
+          "utc": "2026-09-27T05:12:06.2745060Z",
+          "value": {
+            "output": "The type of the file system is NTFS.\r\nVolume label is EXISTING_FIXTURE.\r\n\r\nWARNING!  /F parameter not specified.\r\nRunning CHKDSK in read-only mode.\r\n\r\nStage 1: Examining basic file system structure ...\r\nProgress: 0 of 69 done; Stage:  0%; Total:  5%; ETA:   0:00:02    \r\nProgress: 69 of 69 done; Stage: 100%; Total:  8%; ETA:   0:00:02 .  \r\n                                                                                       \r\n                                                                                       \r\n  69 file records processed.                                                        \r\n\r\nFile verification completed.\r\n Phase duration (File record verification): 12.61 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 25%; ETA:   0:00:02 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 large file records processed.                                   \r\n\r\n Phase duration (Orphan file record recovery): 0.47 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 25%; ETA:   0:00:01 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 bad file records processed.                                     \r\n\r\n Phase duration (Bad file record checking): 0.32 milliseconds.\r\n\r\nStage 2: Examining file name linkage ...\r\nProgress: 89 of 89 done; Stage: 100%; Total: 40%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  89 index entries processed.                                                       \r\n\r\nIndex verification completed.\r\n Phase duration (Index verification): 16.10 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 40%; ETA:   0:00:01 .  \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files scanned.                                        \r\n\r\n Phase duration (Orphan reconnection): 1.38 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 40%; ETA:   0:00:01 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files recovered to lost and found.                    \r\n\r\n Phase duration (Orphan recovery to lost and found): 0.20 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 40%; ETA:   0:00:01 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\nProgress: 0 of 0 done; Stage: 99%; Total: 41%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\n Phase duration (Reparse point and Object ID verification): 1.19 milliseconds.\r\n\r\nStage 3: Examining security descriptors ...\r\nSecurity descriptor verification completed.\r\n Phase duration (Security descriptor verification): 3.41 milliseconds.\r\nProgress: 0 of 0 done; Stage: 100%; Total: 99%; ETA:   0:00:00 .  \r\n                                                                                       \r\n                                                                                       \r\n  10 data files processed.                                           \r\n\r\n Phase duration (Data attribute verification): 0.32 milliseconds.\r\n\r\nWindows has scanned the file system and found no problems.\r\nNo further action is required.\r\n\r\n    524287 KB total disk space.\r\n      7744 KB in 11 files.\r\n        76 KB in 12 indexes.\r\n         0 KB in bad sectors.\r\n      3135 KB in use by the system.\r\n      2620 KB occupied by the log file.\r\n    513332 KB available on disk.\r\n\r\n      4096 bytes in each allocation unit.\r\n    131071 total allocation units on disk.\r\n    128333 allocation units available on disk.\r\nTotal duration: 36.96 milliseconds (36 ms).\r\n",
+            "exitCode": 0,
+            "arguments": [
+              "T:"
+            ],
+            "tool": "chkdsk.exe"
+          },
+          "kind": "command"
+        },
+        {
+          "utc": "2026-09-27T05:12:07.6173990Z",
+          "value": {
+            "nonce": "1fde555cd976fdcfc4c6008c276dafcce2823215ec8f43fa",
+            "phase": "mac-origin-verify"
+          },
+          "kind": "cleanOffline"
+        },
+        {
+          "utc": "2026-09-27T05:12:07.6173990Z",
+          "value": {
+            "nonce": "1fde555cd976fdcfc4c6008c276dafcce2823215ec8f43fa",
+            "phase": "mac-origin-verify"
+          },
+          "kind": "success"
+        }
+      ]
+    },
+    "incomingRelease": {
+      "path": ".local/WindowsQualification/cases/57c2ab33-4ab9-42a0-9783-a128541d5b00/incoming-lease-release.json",
+      "sha256": "5d9f1316dc02501c7421073a076c98b434331e8d83964a5781fd73791b44d5b4",
+      "result": {
+        "schema": 1,
+        "nonce": "1fde555cd976fdcfc4c6008c276dafcce2823215ec8f43fa",
+        "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-fixtures/windows-block-roundtrip-qr2peqmr/partition.raw",
+        "identity": {
+          "device": 16777232,
+          "inode": 129350338,
+          "bytes": 536870912
+        },
+        "sha256": "879da188fbe77d7a6e9292116fbe3752bfc6ab50259f9ef412c8990a8b6fc377",
+        "allDescriptorsClosed": true,
+        "unchanged": true,
+        "guestUsedSeparateCopy": true,
+        "result": "Windows clean check passed on separate copy; original lease returned unchanged"
+      }
+    },
+    "immutableAdmission": {
+      "path": ".build/existing-ntfs-fixtures/windows-clean-return-21p6sxv6/result.json",
+      "sha256": "4492724b305b86e883c88d25b7d4191147b2893d0aeb540b70253d37f9d5ab36",
+      "result": {
+        "status": "inspected-clean-windows-return-without-mutation",
+        "case": "57c2ab33-4ab9-42a0-9783-a128541d5b00",
+        "nonce": "1fde555cd976fdcfc4c6008c276dafcce2823215ec8f43fa",
+        "leaseSHA256": "38d3a01a2f1ce20e7c5af2b4dba76d91fb0f2df9b45d971e27f8c7cba33d300c",
+        "beforeSHA256": "d7c686935fd88b9a813b6c07dc0591e8caaf76d39f224b2aa1d86c5ed14b6ddb",
+        "afterSHA256": "d7c686935fd88b9a813b6c07dc0591e8caaf76d39f224b2aa1d86c5ed14b6ddb",
+        "imageUnchanged": true,
+        "diagnosticExit": 0,
+        "metadata": {
+          "volumeFlags": 0,
+          "hibernation": "absent",
+          "logfile": "clean",
+          "logfileBytes": 2682880,
+          "rootTXF": "resident",
+          "inventoryResult": -1,
+          "inventoryReason": "unsupported-attribute-type",
+          "records": 5,
+          "attributes": 24,
+          "writeAttempts": 0,
+          "writableAdmission": false
+        },
+        "diagnosticStderr": "",
+        "admissionExit": 78,
+        "admission": {
+          "accepted": false,
+          "reason": "unsupported-attribute-type",
+          "writeAttempts": 0
+        },
+        "admissionStderr": "",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-3g",
+          "workerSHA256": "83d2f2188a40781465ca4e4a2726b05cc4380423103e303e8099032d7306509b",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/existing-admission-probe",
+          "probeSHA256": "6667baa16fd1eafb1ff44c84538fc59e5ccfa734ea03accef120fdfe92c53ea1",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "f6452ace09a52fdff0704b1bd94b87c8660bf58c02f6c31db528df4a69eb7389",
+          "builderSHA256": "e462d892c6e3abd3385402511d0bdb473af63363f80a70ed776c2e082800f2b4",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "include/ntfs-3g/layout.h": "aafd54cca764fde6850fa9dcd109952f30e03fed295ab3d273e7d8bc1b586a10",
+            "libntfs-3g/volume.c": "80dae2d435c3f49372e7a903c7cbcb658d1d6fc03416b5482ea482d7a2bc123a",
+            "src/ntfs-existing-admission.h": "f6452ace09a52fdff0704b1bd94b87c8660bf58c02f6c31db528df4a69eb7389"
+          },
+          "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-existing-launcher",
+          "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+          "launcherSourceSHA256": {
+            "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+            "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "diagnosticSourceSHA256": "5ea830bc0c321ae5d7267317a1913162c553c666a96542f809fac59760d0c440",
+        "diagnosticSHA256": "1ac6abc1384d5c731b95f3cdf715be7ab4ce0e812fe8c7db0ff074c0aba7d66f",
+        "sourceSHA256": "16ffbd1dc33eca86726e2e2d1f510b90c166c5117a3bb7d4bb3b88eb0d616c02",
+        "physicalDeviceTouched": false,
+        "mounted": false
+      }
+    },
+    "macosReadonly": {
+      "path": ".build/provider-native-xattrs/fixture-windows-readonly-yzhkjyae/result.json",
+      "sha256": "e54fb5161c10fa24c039f70a9c7c818269a9813f6ee91881f6284d92a09ea41f",
+      "result": {
+        "status": "passed-clean-windows-return-readonly-six-file-subset",
+        "case": "57c2ab33-4ab9-42a0-9783-a128541d5b00",
+        "nonce": "1fde555cd976fdcfc4c6008c276dafcce2823215ec8f43fa",
+        "partitionIdentity": {
+          "device": 16777232,
+          "inode": 129412701,
+          "bytes": 536870912
+        },
+        "startedAtUTC": "2026-09-27T05:24:50.987467+00:00",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-3g",
+          "workerSHA256": "83d2f2188a40781465ca4e4a2726b05cc4380423103e303e8099032d7306509b",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/existing-admission-probe",
+          "probeSHA256": "6667baa16fd1eafb1ff44c84538fc59e5ccfa734ea03accef120fdfe92c53ea1",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "f6452ace09a52fdff0704b1bd94b87c8660bf58c02f6c31db528df4a69eb7389",
+          "builderSHA256": "e462d892c6e3abd3385402511d0bdb473af63363f80a70ed776c2e082800f2b4",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "include/ntfs-3g/layout.h": "aafd54cca764fde6850fa9dcd109952f30e03fed295ab3d273e7d8bc1b586a10",
+            "libntfs-3g/volume.c": "80dae2d435c3f49372e7a903c7cbcb658d1d6fc03416b5482ea482d7a2bc123a",
+            "src/ntfs-existing-admission.h": "f6452ace09a52fdff0704b1bd94b87c8660bf58c02f6c31db528df4a69eb7389"
+          },
+          "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-existing-launcher",
+          "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+          "launcherSourceSHA256": {
+            "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+            "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "sourceSHA256": "b7d621095a0aee2b6eefb966c166132f6be6527f6510f0f1ada99cfb06acafa7",
+        "snapshotSourceSHA256": "dc0efc1fb5605bd65388d3c2a49c80000c6c2275f4e8883607b037fae99002ac",
+        "leaseSHA256": "38d3a01a2f1ce20e7c5af2b4dba76d91fb0f2df9b45d971e27f8c7cba33d300c",
+        "windowsEventsSHA256": "74499d79a6b7caf23a119ad6c14cd7903208784696735343a5f358b2587284cb",
+        "returnLeaseValidatorSHA256": "16ffbd1dc33eca86726e2e2d1f510b90c166c5117a3bb7d4bb3b88eb0d616c02",
+        "userID": 501,
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g\n",
+        "requestedReadOnly": true,
+        "physicalDeviceTouched": false,
+        "files": [
+          {
+            "path": "preserved.bin",
+            "bytes": 65539,
+            "sha256": "6859d9b53d73fd394a476c8cbf60367e041a0188a670fa853913becda71267fc",
+            "passed": true
+          },
+          {
+            "path": "._preserved.bin",
+            "bytes": 1638,
+            "sha256": "7b7318bee15a4dbf8aad9f8ad735241a17f69bac46953b2cd7ada43338ef80b8",
+            "passed": true
+          },
+          {
+            "path": "Unicode caf\u00e9 \u6771\u4eac.txt",
+            "bytes": 25,
+            "sha256": "bb1aa420b598464bc3d530b3ab01c806a582ded7d55105c17b5d0c7d1cc3570f",
+            "passed": true
+          },
+          {
+            "path": "small.txt",
+            "bytes": 20,
+            "sha256": "7f3374f6d55b635bbb20efd1ba1a750039be177c2ef71888a1da025ecc290a72",
+            "passed": true
+          },
+          {
+            "path": "renamed.bin",
+            "bytes": 131101,
+            "sha256": "bffd84f52454b36d0b83fe07e6d3c2fe761d0e9fbc35cddaa3e5178d052d1545",
+            "passed": true
+          },
+          {
+            "path": "WindowsRoundTrip.txt",
+            "bytes": 127,
+            "sha256": "3101bbfc495d590ac87643c082574a0d76b920d7e54ec75f6630d5a538051de0",
+            "passed": true
+          }
+        ],
+        "beforeSHA256": "d7c686935fd88b9a813b6c07dc0591e8caaf76d39f224b2aa1d86c5ed14b6ddb",
+        "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Windows NTFS Readonly,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+        "workerPID": 61557,
+        "mountSnapshot": {
+          "filesystemID": [
+            905969744,
+            30
+          ],
+          "ownerUID": 501,
+          "mountDevice": 905969744,
+          "readOnly": true,
+          "nativeXattrCapabilityValid": true,
+          "nativeXattrCapability": true
+        },
+        "createRefusedEROFS": true,
+        "unmount": {
+          "exit": 0,
+          "stdout": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-windows-readonly-yzhkjyae/mount\n",
+          "stderr": ""
+        },
+        "workerExit": 0,
+        "normalUnmount": true,
+        "afterSHA256": "d7c686935fd88b9a813b6c07dc0591e8caaf76d39f224b2aa1d86c5ed14b6ddb",
+        "imageUnchanged": true,
+        "remainingMount": null,
+        "workerPreservedIfAlive": false,
+        "workerExited": true
+      }
+    },
+    "prior256MiBWindowsEvents": {
+      "path": ".local/WindowsQualification/cases/664b027b-e912-4e23-9678-f473a1d943d9/mac-origin-verify-events.json",
+      "sha256": "6d1c6a2f1b896d81fd72763bfa853626088a5454b7ed415d1985397f6a4d1130",
+      "result": [
+        {
+          "utc": "2026-09-27T04:48:31.4069490Z",
+          "value": {
+            "message": "Seed identity/phase mismatch",
+            "stack": "at <ScriptBlock>, C:\\Windows\\Setup\\Scripts\\qualification.ps1: line 26"
+          },
+          "kind": "failure"
+        },
+        {
+          "utc": "2026-09-27T04:54:24.3743870Z",
+          "value": {
+            "nonce": "0c4a16bacb819181fbf2ccc5c6f1cda087207fa6b3bca454",
+            "phase": "mac-origin-verify",
+            "os": {
+              "Caption": "Microsoft Windows Server 2022 Standard Evaluation",
+              "Version": "10.0.20348",
+              "BuildNumber": "20348",
+              "OSArchitecture": "64-bit"
+            }
+          },
+          "kind": "begin"
+        },
+        {
+          "utc": "2026-09-27T04:54:27.0762560Z",
+          "value": {
+            "signer": "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+            "sha256": "7239B0DE123198736A743D83CDD1A08EFB381424FF31BC1747173E9C15B1A56F",
+            "version": "10.0.20348.1 (WinBuild.160101.0800)",
+            "signatureStatus": "Valid"
+          },
+          "kind": "windowsNTFSDriver"
+        },
+        {
+          "utc": "2026-09-27T04:54:49.0601450Z",
+          "value": {
+            "output": "NTFS Volume Serial Number :        0x5acbc96b52243662\r\nNTFS Version      :                3.1\r\nLFS Version       :                2.0\r\nTotal Sectors     :                524,287  (256.0 MB)\r\nTotal Clusters    :                 65,535  (256.0 MB)\r\nFree Clusters     :                 63,127  (246.6 MB)\r\nTotal Reserved Clusters :            1,024  (  4.0 MB)\r\nReserved For Storage Reserve :           0  (  0.0 KB)\r\nBytes Per Sector  :                512\r\nBytes Per Physical Sector :        512\r\nBytes Per Cluster :                4096  (4 KB)\r\nBytes Per FileRecord Segment    :  1024\r\nClusters Per FileRecord Segment :  0\r\nMft Valid Data Length :            69.00 KB\r\nMft Start Lcn  :                   0x0000000000000004\r\nMft2 Start Lcn :                   0x0000000000007fff\r\nMft Zone Start :                   0x0000000000000000\r\nMft Zone End   :                   0x0000000000002020\r\nMFT Zone Size  :                   32.13 MB\r\nMax Device Trim Extent Count :     0\r\nMax Device Trim Byte Count :       0\r\nMax Volume Trim Extent Count :     62\r\nMax Volume Trim Byte Count :       0x40000000\r\nResource Manager Identifier :      89AFC935-BA2E-11F1-B620-96664A9589AB\r\n",
+            "exitCode": 0,
+            "arguments": [
+              "fsinfo",
+              "ntfsinfo",
+              "T:"
+            ],
+            "tool": "fsutil.exe"
+          },
+          "kind": "command"
+        },
+        {
+          "utc": "2026-09-27T04:54:49.1546530Z",
+          "value": {
+            "output": "The volume state is: 0 (8dot3 name creation is ENABLED)\r\nThe registry state is: 2 (Per volume setting - the default)\r\n\r\nBased on the above settings, 8dot3 name creation is ENABLED on \"T:\"\r\n",
+            "exitCode": 0,
+            "arguments": [
+              "8dot3name",
+              "query",
+              "T:"
+            ],
+            "tool": "fsutil.exe"
+          },
+          "kind": "command"
+        },
+        {
+          "utc": "2026-09-27T04:54:49.4058140Z",
+          "value": {
+            "count": 5
+          },
+          "kind": "verifiedBytes"
+        },
+        {
+          "utc": "2026-09-27T04:54:49.5002020Z",
+          "value": {
+            "path": "WindowsRoundTrip.txt",
+            "sha256": "14990ac8c71c1a080735b4f64b0c94c44dd572e2bca95a49abb4f51d18cc92ce",
+            "bytes": 127
+          },
+          "kind": "windowsFinalWrite"
+        },
+        {
+          "utc": "2026-09-27T04:54:50.7508310Z",
+          "value": {
+            "output": "Volume - T: is NOT Dirty\r\n",
+            "exitCode": 0,
+            "arguments": [
+              "dirty",
+              "query",
+              "T:"
+            ],
+            "tool": "fsutil.exe"
+          },
+          "kind": "command"
+        },
+        {
+          "utc": "2026-09-27T04:54:52.5786660Z",
+          "value": {
+            "output": "The type of the file system is NTFS.\r\nVolume label is EXISTING_FIXTURE.\r\n\r\nWARNING!  /F parameter not specified.\r\nRunning CHKDSK in read-only mode.\r\n\r\nStage 1: Examining basic file system structure ...\r\nProgress: 0 of 69 done; Stage:  0%; Total:  5%; ETA:   0:00:02    \r\nProgress: 69 of 69 done; Stage: 100%; Total:  8%; ETA:   0:00:02 .  \r\n                                                                                       \r\n                                                                                       \r\n  69 file records processed.                                                        \r\n\r\nFile verification completed.\r\n Phase duration (File record verification): 11.67 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 25%; ETA:   0:00:02 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 large file records processed.                                   \r\n\r\n Phase duration (Orphan file record recovery): 0.30 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 25%; ETA:   0:00:01 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 bad file records processed.                                     \r\n\r\n Phase duration (Bad file record checking): 1.21 milliseconds.\r\n\r\nStage 2: Examining file name linkage ...\r\nProgress: 89 of 89 done; Stage: 100%; Total: 40%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  89 index entries processed.                                                       \r\n\r\nIndex verification completed.\r\n Phase duration (Index verification): 12.86 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 40%; ETA:   0:00:01 .  \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files scanned.                                        \r\n\r\n Phase duration (Orphan reconnection): 1.38 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 40%; ETA:   0:00:01 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files recovered to lost and found.                    \r\n\r\n Phase duration (Orphan recovery to lost and found): 0.19 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 40%; ETA:   0:00:01 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\nProgress: 0 of 0 done; Stage: 99%; Total: 41%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\n Phase duration (Reparse point and Object ID verification): 1.47 milliseconds.\r\n\r\nStage 3: Examining security descriptors ...\r\nSecurity descriptor verification completed.\r\n Phase duration (Security descriptor verification): 3.48 milliseconds.\r\nProgress: 0 of 0 done; Stage: 100%; Total: 99%; ETA:   0:00:00 .  \r\n                                                                                       \r\n                                                                                       \r\n  10 data files processed.                                           \r\n\r\n Phase duration (Data attribute verification): 0.27 milliseconds.\r\nCHKDSK is adjusting the size of the log file.\r\nWindows has checked the file system and found problems.\r\nPlease run chkdsk /scan to find the problems and queue them for repair.\r\n\r\n    262143 KB total disk space.\r\n      7744 KB in 11 files.\r\n        76 KB in 12 indexes.\r\n         0 KB in bad sectors.\r\n      1815 KB in use by the system.\r\n      1308 KB occupied by the log file.\r\n    252508 KB available on disk.\r\n\r\n      4096 bytes in each allocation unit.\r\n     65535 total allocation units on disk.\r\n     63127 allocation units available on disk.\r\nTotal duration: 33.62 milliseconds (33 ms).\r\n",
+            "exitCode": 3,
+            "arguments": [
+              "T:"
+            ],
+            "tool": "chkdsk.exe"
+          },
+          "kind": "command"
+        },
+        {
+          "utc": "2026-09-27T04:54:52.8752790Z",
+          "value": {
+            "message": "chkdsk.exe returned 3",
+            "stack": "at Run, E:\\TernDriveOwnedSeed\\mac_origin_verify.ps1: line 11\r\nat <ScriptBlock>, E:\\TernDriveOwnedSeed\\mac_origin_verify.ps1: line 43"
+          },
+          "kind": "failure"
+        }
+      ]
+    },
+    "prior256MiBDiagnostics": {
+      "path": ".build/existing-ntfs-fixtures/windows-return-diagnostics-611b5hv3/result.json",
+      "sha256": "351bcc6fe40a7dbe599d69c82020d8de64559a951ad69873f7cf74ea6a244a9d",
+      "result": {
+        "qualified": false,
+        "leaseSHA256": "cd6a0edbbf1dd7201be963a475b433e1669fb27cfdb506beb23d5ec813f12407",
+        "beforeSHA256": "6fe5b927add61016ac7be23d203b75e457e6d90d0d37616778b2a61e1044b9dc",
+        "afterSHA256": "6fe5b927add61016ac7be23d203b75e457e6d90d0d37616778b2a61e1044b9dc",
+        "imageUnchanged": true,
+        "report": {
+          "volumeFlags": 0,
+          "hibernation": "absent",
+          "logfile": "clean",
+          "logfileBytes": 1339392,
+          "rootTXF": "resident",
+          "inventoryResult": -1,
+          "inventoryReason": "unsupported-attribute-type",
+          "records": 5,
+          "attributes": 24,
+          "writeAttempts": 0,
+          "writableAdmission": false
+        },
+        "stderr": "",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-3g",
+          "workerSHA256": "83d2f2188a40781465ca4e4a2726b05cc4380423103e303e8099032d7306509b",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/existing-admission-probe",
+          "probeSHA256": "6667baa16fd1eafb1ff44c84538fc59e5ccfa734ea03accef120fdfe92c53ea1",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "f6452ace09a52fdff0704b1bd94b87c8660bf58c02f6c31db528df4a69eb7389",
+          "builderSHA256": "e462d892c6e3abd3385402511d0bdb473af63363f80a70ed776c2e082800f2b4",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "include/ntfs-3g/layout.h": "aafd54cca764fde6850fa9dcd109952f30e03fed295ab3d273e7d8bc1b586a10",
+            "libntfs-3g/volume.c": "80dae2d435c3f49372e7a903c7cbcb658d1d6fc03416b5482ea482d7a2bc123a",
+            "src/ntfs-existing-admission.h": "f6452ace09a52fdff0704b1bd94b87c8660bf58c02f6c31db528df4a69eb7389"
+          },
+          "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-existing-launcher",
+          "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+          "launcherSourceSHA256": {
+            "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+            "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "sourceSHA256": "5ea830bc0c321ae5d7267317a1913162c553c666a96542f809fac59760d0c440",
+        "binarySHA256": "1ac6abc1384d5c731b95f3cdf715be7ab4ce0e812fe8c7db0ff074c0aba7d66f"
+      }
+    },
+    "failedReturnSnapshotCompile": {
+      "path": ".build/provider-native-xattrs/fixture-windows-readonly-0lblgz3w/result.json",
+      "sha256": "283808c32240ccb9f04ef9e747e40869f9ec062d8c20cf3ed17998bc4afa358a",
+      "result": {
+        "status": "failed",
+        "case": "57c2ab33-4ab9-42a0-9783-a128541d5b00",
+        "nonce": "1fde555cd976fdcfc4c6008c276dafcce2823215ec8f43fa",
+        "partitionIdentity": {
+          "device": 16777232,
+          "inode": 129412701,
+          "bytes": 536870912
+        },
+        "startedAtUTC": "2026-09-27T05:24:27.195255+00:00",
+        "candidateBuild": {
+          "status": "built-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt",
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-3g",
+          "workerSHA256": "83d2f2188a40781465ca4e4a2726b05cc4380423103e303e8099032d7306509b",
+          "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/existing-admission-probe",
+          "probeSHA256": "6667baa16fd1eafb1ff44c84538fc59e5ccfa734ea03accef120fdfe92c53ea1",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "admissionSHA256": "f6452ace09a52fdff0704b1bd94b87c8660bf58c02f6c31db528df4a69eb7389",
+          "builderSHA256": "e462d892c6e3abd3385402511d0bdb473af63363f80a70ed776c2e082800f2b4",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "configureArguments": [
+            "./configure",
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "sourceSHA256": {
+            "src/ntfs-3g.c": "547ebf67a55d6fb60e94067141820a4d94eaed5c1f9cdc180a47ea819f3c95b6",
+            "libntfs-3g/unix_io.c": "3ea9737f6faf5c1f3c75745ea0895b7abd3d1daddabed3d5e93a834af65ba113",
+            "include/ntfs-3g/layout.h": "aafd54cca764fde6850fa9dcd109952f30e03fed295ab3d273e7d8bc1b586a10",
+            "libntfs-3g/volume.c": "80dae2d435c3f49372e7a903c7cbcb658d1d6fc03416b5482ea482d7a2bc123a",
+            "src/ntfs-existing-admission.h": "f6452ace09a52fdff0704b1bd94b87c8660bf58c02f6c31db528df4a69eb7389"
+          },
+          "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-existing-launcher",
+          "launcherSHA256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+          "launcherSourceSHA256": {
+            "LocalSetup/NTFS/ExistingVolume/launcher.c": "f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59",
+            "LocalSetup/NTFS/Launcher/ntfs-mount-label.h": "cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1"
+          },
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "sourceSHA256": "b7d621095a0aee2b6eefb966c166132f6be6527f6510f0f1ada99cfb06acafa7",
+        "snapshotSourceSHA256": "d4e0b2bd4eb1a84b7b4c605b32dd1049e40b5cf1def2b82188590d8aef9b8cee",
+        "leaseSHA256": "38d3a01a2f1ce20e7c5af2b4dba76d91fb0f2df9b45d971e27f8c7cba33d300c",
+        "windowsEventsSHA256": "74499d79a6b7caf23a119ad6c14cd7903208784696735343a5f358b2587284cb",
+        "returnLeaseValidatorSHA256": "16ffbd1dc33eca86726e2e2d1f510b90c166c5117a3bb7d4bb3b88eb0d616c02",
+        "userID": 501,
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g\n",
+        "requestedReadOnly": true,
+        "physicalDeviceTouched": false,
+        "files": [],
+        "error": "CalledProcessError(1, ['/usr/bin/xcrun', 'clang', '-Wall', '-Wextra', '-Werror', '-DOWNED_MOUNT=\"/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-windows-readonly-0lblgz3w/mount\"', '-DOWNED_IMAGE=\"/Users/terry/Documents/ChatGPT/Mac NTFS/.local/WindowsQualification/cases/57c2ab33-4ab9-42a0-9783-a128541d5b00/partition-after-windows.raw\"', '/Users/terry/Documents/ChatGPT/Mac NTFS/Tests/ProviderQualification/NTFS/existing_windows_snapshot.c', '-o', '/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-windows-readonly-0lblgz3w/snapshot'])",
+        "remainingMount": null,
+        "workerPreservedIfAlive": false,
+        "workerExited": false
+      }
+    }
+  }
+}

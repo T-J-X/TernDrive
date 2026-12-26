@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "date": "2026-09-27",
+  "scope": "source compiled and pure fixtures only",
+  "physicalMediaOpened": false,
+  "privilegedActionsPerformed": false,
+  "installed": false,
+  "provider": {
+    "relativePath": ".local/DriveHealth/candidate-af0u3u2q/bin/terndrive-health-readonly",
+    "sha256": "d702dab5dba00892c4af5e9dbfde2d4695f2ca14ae18ac54cdd705be39b0fe37",
+    "buildRecord": ".local/DriveHealth/candidate-af0u3u2q/build-record.json",
+    "buildRecordSHA256": "9303581a1aee314f76b86cf35eef0893f59f214d42780002c49f7b84c20ca9e4"
+  },
+  "sourceSHA256": {
+    "App/Features/DriveHealth/DriveHealthModel.swift": "d54e2935f5f0fb97e7fcd9a1e7c36bf1b59e4bd20b3487cf6c5dde2f4ef6e643",
+    "App/Features/DriveHealth/DriveHealthView.swift": "603621ca91726285805e8cf3db0224267b5c20cbbe0c6344aafe4f422be0d128",
+    "LocalSetup/DriveHealth/build.py": "bf48bca08e614e995a53aea8146e15c86952a31c02686378698ffe5cb8ffeed2",
+    "LocalSetup/DriveHealth/contract-probe.c": "85673c0a4ce0a92d07fe925c836075b1e3f90408fa56696733822fe4122a0edd",
+    "LocalSetup/DriveHealth/health-bound-device.h": "c7a3531aefffb01d869403a7e3025a3a093e026e1315cac7b7fb654698b22a25",
+    "LocalSetup/DriveHealth/health-command-policy.h": "41b650f580c08cab515593f2725fbe09e3c20c1a37dc906f04f158e556d9e23f",
+    "LocalSetup/DriveHealth/health-main.cpp": "57fbb30141cad5d81c76293bfe6263292ae3bbf1f53c3281637681858e00bb60",
+    "LocalSetup/DriveHealth/process-probe.py": "82c0fbc9a4fb9da31dd4dc643b1df0ce13f27fdc102986f5aaca3d87be7d691d",
+    "LocalSetup/DriveHealth/source-probe.cpp": "bd5a5325c5596168fa692c0d7cb0c7e1b9e892a7f100e8e1466d05141a9e14f0",
+    "Packages/MacNTFSCore/Sources/DriveHealth/DriveHealthPolicy.swift": "8b738ae6105a06169273565b13467a1cc410ab2fa1002948532b678e3596b5fa",
+    "Packages/MacNTFSCore/Sources/DriveHealth/DriveHealthReport.swift": "82ff21b392492066b50dcda16add7337cf28d5ebfeb483829d6fad117aa93df1",
+    "Packages/MacNTFSCore/Sources/DriveHealth/SmartHealthDecoder.swift": "816d47ded4c4c6d73b1ea5f88526a01061042b40b85acf089dd59289f6903607",
+    "Packages/MacNTFSCore/Sources/HelperRuntime/DriveHealthExecutor.swift": "071726720c86cb2aada8c5ed6ffc0890b7433e768b89cd1c0510b201b1d71d81",
+    "Packages/MacNTFSCore/Tests/DriveHealthTests/DriveHealthTests.swift": "e065896051c31204b391cdc635c69e983389d7d1cdf82156411d7e9c76282fa7"
+  },
+  "validation": {
+    "swiftPolicyAndDecoderTests": 9,
+    "swiftLog": ".local/DriveHealth/swift-final-tests.log",
+    "helperBuildLog": ".local/DriveHealth/helper-build.log",
+    "uiTypecheckLog": ".local/DriveHealth/ui-typecheck.log",
+    "ataPolicyCombinations": 196608,
+    "nvmePolicyCombinations": 65536,
+    "productionGuardRefusals": [
+      "regular",
+      "character",
+      "pipe",
+      "socket"
+    ],
+    "processFixture": ".local/DriveHealth/process-probe-j47p1xgc/result.json",
+    "processFixtureSHA256": "3123af4c4e52c87525423cdde5250036889df8380e314335d6316dc0564aeeb8",
+    "closedStandardFDMasksPassed": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "outputBoundPassed": true,
+    "termResistantTimeoutReaped": true
+  },
+  "remaining": [
+    "Final personal signing/protected installation identity",
+    "Installed helper result qualification",
+    "Actual supported physical-device SMART compatibility"
+  ]
+}

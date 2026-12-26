@@ -1,0 +1,20 @@
+{
+  "scope": "self-created owned raw image only",
+  "image": "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/macntfs-fd-partition-ezd76aqn/9903b31e107d4d9a96230a4a7b0c39b9.img",
+  "steps": [
+    {
+      "argv": [
+        "/usr/sbin/gpt",
+        "create",
+        "/dev/fd/4"
+      ],
+      "returncode": 1,
+      "stdout": "",
+      "stderr": "gpt create: operation not permitted: create\n"
+    }
+  ],
+  "wholeRegistry": 4294982569,
+  "wholeExclusive": "passed",
+  "error": "AssertionError()",
+  "cleanup": "normal eject and owned file removed"
+}

@@ -1,0 +1,287 @@
+import DiskDomain
+import Foundation
+
+/// A user-context, read-only catalog. Helper processes must instantiate their own catalog and revalidate at use.
+public actor DiskCatalog {
+    private let probe: any CatalogProbe
+    private let events: any CatalogEvents
+    private let cacheDuration: Duration
+    private let now: @Sendable () -> ContinuousClock.Instant
+    private let waitForInspection: @Sendable (ContinuousClock.Instant) async throws -> Void
+    private var attachments = AttachmentRegistry()
+    private var mounts: [String: (observation: ObservedMount, identity: MountIdentity)] = [:]
+    private var latest = CatalogSnapshot(revision: 0, disks: [])
+    private var messages: [String] = []
+    private var subscribers: [UUID: AsyncStream<CatalogSnapshot>.Continuation] = [:]
+    private var eventTask: Task<Void, Never>?
+    private var pollingTask: Task<Void, Never>?
+    private var scheduledRefresh: Task<Void, Never>?
+    private var inFlight: (id: UUID, eventRevision: UInt64, lifecycle: UUID, task: Task<ProbeResult, Never>)?
+    private var lastSequence: UInt64 = 0
+    private var eventRevision: UInt64 = 0
+    private var lifecycle = UUID()
+    private var running = false
+    private var stopped = false
+    private var lastInstalled: ContinuousClock.Instant?
+    private var firstCompletedObservationRevision: UInt64?
+    private var inspectionNotBefore: ContinuousClock.Instant?
+
+    /// Creates an independent discovery epoch; no daemon registration, mount, write probe, or disk mutation occurs.
+    public init(helperEpoch: UUID = UUID()) {
+        probe = ReadOnlyProbe()
+        events = DiskEvents()
+        attachments = AttachmentRegistry(helperEpoch: helperEpoch)
+        cacheDuration = .seconds(1)
+        now = { .now }
+        waitForInspection = { try await Task.sleep(until: $0, clock: .continuous) }
+    }
+
+    /// Changes after an event gap. Helper coordinators must reject plans issued under a previous epoch.
+    public var helperEpoch: UUID { attachments.helperEpoch }
+
+    init(probe: any CatalogProbe, events: any CatalogEvents, cacheDuration: Duration = .zero,
+         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
+         waitForInspection: @escaping @Sendable (ContinuousClock.Instant) async throws -> Void = {
+             try await Task.sleep(until: $0, clock: .continuous)
+         }) {
+        self.probe = probe
+        self.events = events
+        self.cacheDuration = cacheDuration
+        self.now = now
+        self.waitForInspection = waitForInspection
+    }
+
+    /// Full snapshots are coalesced to the newest value. Consumers need no delta reconstruction after a dropped value.
+    public func snapshots() async -> AsyncStream<CatalogSnapshot> {
+        await startIfNeeded()
+        let token = UUID()
+        let (stream, continuation) = AsyncStream<CatalogSnapshot>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        guard !stopped else { continuation.finish(); return stream }
+        subscribers[token] = continuation
+        continuation.yield(latest)
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeSubscriber(token) }
+        }
+        return stream
+    }
+
+    /// Refreshes current observations. Failures replace old data with an explicit incomplete catalog.
+    @discardableResult
+    public func refresh() async -> CatalogSnapshot {
+        await startIfNeeded()
+        if latest.observationsCurrent, let lastInstalled,
+           lastInstalled.duration(to: now()) < cacheDuration { return latest }
+        let first = await refreshOnce()
+        // DA initially emits every existing attachment. A scan overlapping that startup burst
+        // cannot be installed, but its caller should get one bounded opportunity at a coherent scan.
+        if first.disks.isEmpty, !first.observationsCurrent, running, !Task.isCancelled {
+            return await refreshOnce()
+        }
+        return first
+    }
+
+    private func refreshOnce() async -> CatalogSnapshot {
+        guard !stopped else { return latest }
+        let waitingLifecycle = lifecycle
+        if inFlight == nil, let notBefore = inspectionNotBefore, now() < notBefore {
+            // Immediate callers share the event coalescing window used by scheduled refreshes.
+            // Wait at most one 200 ms window; continuing churn returns an invalidated snapshot.
+            do { try await waitForInspection(notBefore) }
+            catch { return latest }
+            guard running, lifecycle == waitingLifecycle else { return latest }
+            if inFlight == nil, let next = inspectionNotBefore, now() < next { return latest }
+        }
+        guard running, !Task.isCancelled else { return latest }
+        // Another caller may have installed a coherent result while this caller
+        // was suspended in the settling window or draining an obsolete flight.
+        if latest.observationsCurrent, let lastInstalled,
+           lastInstalled.duration(to: now()) < cacheDuration { return latest }
+        let flight: (id: UUID, eventRevision: UInt64, lifecycle: UUID, task: Task<ProbeResult, Never>)
+        if let inFlight { flight = inFlight }
+        else {
+            let probe = probe
+            flight = (UUID(), eventRevision, lifecycle, Task { await probe.read() })
+            inFlight = flight
+        }
+        let result = await flight.task.value
+        guard running, flight.lifecycle == lifecycle, inFlight?.id == flight.id else { return latest }
+        inFlight = nil
+        guard flight.eventRevision == eventRevision else {
+            publishInvalidation()
+            scheduleRefresh()
+            return latest
+        }
+        install(result)
+        return latest
+    }
+
+    /// Non-sensitive discovery failures suitable for a diagnostics panel.
+    public func diagnostics() -> [String] { messages }
+
+    /// Distinguishes initial invalidations from a completed observation, including a failed probe.
+    /// The revision bound prevents a later completion from being applied to an older streamed snapshot.
+    public func hasCompletedObservation(through revision: UInt64) -> Bool {
+        firstCompletedObservationRevision.map { $0 <= revision } ?? false
+    }
+
+    /// Permanently closes this catalog, drains callbacks, ends subscribers, and invalidates its attachment epoch.
+    /// Construct a new catalog for a subsequent session.
+    public func stop() async {
+        stopped = true
+        guard running else { return }
+        running = false
+        lifecycle = UUID()
+        latest = CatalogSnapshot(revision: latest.revision + 1, disks: [])
+        publish()
+        eventTask?.cancel(); eventTask = nil
+        pollingTask?.cancel(); pollingTask = nil
+        scheduledRefresh?.cancel(); scheduledRefresh = nil
+        inFlight?.task.cancel()
+        if let task = inFlight?.task { _ = await task.value }
+        inFlight = nil
+        await events.stop()
+        attachments.invalidateAll()
+        mounts.removeAll()
+        lastSequence = 0
+        for continuation in subscribers.values { continuation.finish() }
+        subscribers.removeAll()
+        latest = CatalogSnapshot(revision: latest.revision + 1, disks: [])
+    }
+
+    private func startIfNeeded() async {
+        guard !running, !stopped else { return }
+        running = true
+        lifecycle = UUID()
+        inspectionNotBefore = now().advanced(by: .milliseconds(200))
+        let startingLifecycle = lifecycle
+        if let stream = await events.start() {
+            guard running, lifecycle == startingLifecycle else { await events.stop(); return }
+            eventTask = Task { [weak self] in
+                for await event in stream {
+                    guard !Task.isCancelled else { break }
+                    await self?.receive(event)
+                }
+            }
+        } else { messages = ["Disk Arbitration notifications are unavailable; mutation admission remains disabled."] }
+        pollingTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(10)) } catch { break }
+                _ = await self?.refresh()
+            }
+        }
+        scheduleRefresh()
+    }
+
+    private func receive(_ event: DiskEvent) {
+        guard running else { return }
+        eventRevision += 1
+        inspectionNotBefore = now().advanced(by: .milliseconds(200))
+        // This flight can no longer be installed. Stop only its read-only inspection;
+        // retain ownership until it drains, so concurrent refreshes still share one flight.
+        inFlight?.task.cancel()
+        if event.sequence != lastSequence + 1 {
+            attachments.invalidateAll()
+            mounts.removeAll()
+            latest = CatalogSnapshot(revision: latest.revision, disks: [])
+            messages = ["A Disk Arbitration event gap invalidated all attachment identities."]
+        }
+        lastSequence = event.sequence
+        if event.kind == .disappeared {
+            if let name = event.bsdName {
+                attachments.detach(bsdName: name)
+                mounts[name] = nil
+                var removed = Set(latest.disks.filter { $0.identity.bsdName == name }.map(\.id))
+                var priorCount = -1
+                while priorCount != removed.count {
+                    priorCount = removed.count
+                    for disk in latest.disks where !removed.isDisjoint(with: disk.parentIDs) { removed.insert(disk.id) }
+                }
+                for disk in latest.disks where removed.contains(disk.id) {
+                    attachments.detach(bsdName: disk.identity.bsdName)
+                    mounts[disk.identity.bsdName] = nil
+                }
+                latest = CatalogSnapshot(revision: latest.revision,
+                    disks: latest.disks.filter { !removed.contains($0.id) }, observedAt: latest.observedAt)
+            } else {
+                attachments.invalidateAll()
+                mounts.removeAll()
+                latest = CatalogSnapshot(revision: latest.revision, disks: [])
+            }
+        } else if event.kind == .changed, let name = event.bsdName {
+            // Remounts can reuse fsid/path. Any DA description change retires that mount observation.
+            mounts[name] = nil
+        }
+        // Even a description change may mean topology or protection changed. Old data is immediately non-actionable.
+        publishInvalidation()
+        scheduleRefresh()
+    }
+
+    private func scheduleRefresh() {
+        guard scheduledRefresh == nil, running else { return }
+        scheduledRefresh = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+            await self?.runScheduledRefresh()
+        }
+    }
+
+    private func runScheduledRefresh() async {
+        scheduledRefresh = nil
+        _ = await refresh()
+    }
+
+    private func publishInvalidation() {
+        latest = CatalogSnapshot(revision: latest.revision + 1, disks: latest.disks,
+                                 observedAt: latest.observedAt, protectionComplete: false)
+        publish()
+    }
+
+    private func install(_ result: ProbeResult) {
+        messages = result.diagnostics
+        let names = Set(result.records.map(\.name))
+        for old in latest.disks where !names.contains(old.identity.bsdName) {
+            attachments.detach(bsdName: old.identity.bsdName)
+            mounts[old.identity.bsdName] = nil
+        }
+        var identities: [String: DiskIdentity] = [:]
+        for record in result.records {
+            identities[record.name] = try? attachments.observe(bsdName: record.name, registryEntryID: record.registryID)
+        }
+        let disks = result.records.compactMap { record -> DiskSnapshot? in
+            guard let identity = identities[record.name] else { return nil }
+            let mount = mountIdentity(record.mount, disk: identity)
+            let volume: VolumeSnapshot? = record.filesystem != nil || mount != nil || record.volumeUUID != nil
+                ? VolumeSnapshot(filesystem: record.filesystem ?? .unknown, label: record.label, uuid: record.volumeUUID,
+                                 mount: mount, freeBytes: record.mount?.freeBytes, encryption: record.encryption)
+                : nil
+            return DiskSnapshot(identity: identity, displayName: record.displayName, kind: record.kind,
+                parentIDs: record.parents.compactMap { identities[$0]?.attachmentID }, geometry: record.geometry,
+                isInternal: record.isInternal, isRemovable: record.isRemovable, isWritable: record.isWritable,
+                transport: record.transport, partitionScheme: record.scheme, partitionExtent: record.extent,
+                partitionUUID: record.partitionUUID, volume: volume, protectionReasons: record.protection,
+                topologyComplete: record.topologyComplete && record.parents.allSatisfy { identities[$0] != nil })
+        }
+        latest = CatalogSnapshot(revision: latest.revision + 1, disks: disks,
+            protectionComplete: result.protectionComplete && disks.count == result.records.count && eventTask != nil,
+            observationsCurrent: result.observationsCurrent && disks.count == result.records.count && eventTask != nil)
+        if firstCompletedObservationRevision == nil { firstCompletedObservationRevision = latest.revision }
+        lastInstalled = latest.observationsCurrent ? now() : nil
+        publish()
+    }
+
+    private func mountIdentity(_ observation: ObservedMount?, disk: DiskIdentity) -> MountIdentity? {
+        guard let observation else { mounts[disk.bsdName] = nil; return nil }
+        if let prior = mounts[disk.bsdName], prior.identity.disk == disk,
+           prior.observation.filesystemID == observation.filesystemID,
+           prior.observation.path == observation.path,
+           prior.observation.readOnly == observation.readOnly,
+           prior.observation.owner == observation.owner { return prior.identity }
+        let mount = MountIdentity(mountID: UUID(), generation: (mounts[disk.bsdName]?.identity.generation ?? 0) + 1,
+            disk: disk, filesystemID: observation.filesystemID, mountPath: observation.path,
+            accessMode: observation.readOnly ? .readOnly : .readWrite, ownerUserID: observation.owner)
+        mounts[disk.bsdName] = (observation, mount)
+        return mount
+    }
+
+    private func publish() { for continuation in subscribers.values { continuation.yield(latest) } }
+    private func removeSubscriber(_ token: UUID) { subscribers[token] = nil }
+}

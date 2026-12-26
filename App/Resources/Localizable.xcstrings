@@ -1,0 +1,1076 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Run %@": {"comment":"Full original run UUID shown as secondary text in a historical Copy, Backup or Recovery row, also exact in accessible name/identifier and help. Do not truncate; identical prefixes or suffixes must remain distinguishable. Display only; not current job or execution authority. English source/context only."},
+    "Recorded run %@": {"comment":"Help for a historical row: full original run UUID, not an attachment identity, saved-job authority or action. English source/context only."},
+    "%@, %@, %@, recorded run %@": {"comment":"Accessible historical row name: localized owning family, localized outcome, app-observed date and full exact original run UUID. All four parts are required; an automation identifier is not a spoken family. Display navigation only; no execution authority. English source/context only."},
+    "A completed scan was recorded. This does not establish intact originals or verified candidate bytes.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "A path was refused. History retains no path or authority to reopen it.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "A result did not match the original run. It was not adopted as this run's receipt.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "An I/O failure was observed without a receipt. Candidate publication and totals remain unknown.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "An issue was recorded. Its free-form details were omitted; uncertainty remains.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "An unclassified failure was observed. Free-form details were omitted; publication and totals remain unknown.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Another recovery run was observed. Review its current owning surface; history cannot restart it.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Cancellation was observed without a receipt. Existing or partial candidates may remain; totals are unknown.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Cancellation was observed. Existing candidates may include a partial file; this is not a clean or full recovery.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Candidate counts and bytes are unavailable or zero; an empty result was not established.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Candidate names, types, digests and verification details are unavailable. Source observations are not an image checksum.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Close Historical Recovery Display": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Display snapshots only. History cannot resume a scan, open an output folder, or grant device access.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Historical Recovery Display": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "No terminal receipt is available. Publication, candidate counts and bytes are unknown; history cannot resume the scan.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Provider start and end times are unavailable.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Recorded candidate bytes: %@": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Recorded candidate files: %@": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Recovery history contains an unsafe or replaced entry. Original evidence is preserved.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Recovery history could not be read or saved. The recovery result is unchanged. Retry saving history only.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Recovery history is limited to 20 runs. No history was evicted; some observations could not be saved.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Recovery history was published, but durability or read-back is uncertain. The recovery outcome is unchanged.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Recovery refused a privileged process. Recovery is an ordinary-user image operation.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Resource release and safe removal are not established by this historical display.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Retry Saving Recovery History": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Simulated recovery display; no image was read or candidate bytes verified.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Some recovery history is unreadable or has inconsistent facts. Original evidence is preserved.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Some recovery history uses a newer schema. Original evidence is preserved.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "Source and destination were on the same filesystem. A future explicit scan needs a separate filesystem.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The bounded output limit was reached. Existing candidates may remain; their totals are unknown without a receipt.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The destination changed or was not writable. Existing output and publication are unknown without a receipt.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The destination lacked available space. Review existing candidates before any future explicit scan.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The destination was unsupported. A future explicit scan requires writable APFS or HFS+.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The exact historical recovery run is unavailable. No current scan or other record was substituted.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The qualified recovery provider was unavailable. Historical display does not enable a provider.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The recovery worker was refused. No complete scan or candidate integrity is established.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The scan did not establish completion. Candidate observations are not complete totals.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The source changed. Candidate integrity and complete recovery are not established.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The source metadata observation did not match. Treat the candidates as incomplete.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "The source was unsupported. Select a regular flat image for a future explicit scan.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "This recovery history exceeds its bounded display contract. Existing evidence is preserved.": {"comment":"Historical recovery display only. Preserve producer-valid completed-scan plus late cancellation and omitted issue presence. Partial zero is unavailable-or-zero; positive counts are recorded candidates, not verified originals. App-observed times only; no source/output/mount authority, provider readiness, Finder/resume or safe-removal claim. English source/context; translations and runtime accessibility unqualified."},
+    "App-observed times are not provider start or end times. Historical identifiers grant no job, attachment or safe-removal authority.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "At most 20 saved runs and 256 provided details per run. History cannot run, resume, reconnect, select a destination, open Finder or read a device.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Backup history has reached its 20-record limit or contains unknown entries. No history or unfinished request was evicted.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Backup history identity or file protection changed. Unsafe evidence was refused and preserved.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Backup history is unavailable. The actual backup result and last known display are unchanged.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Backup history was published, but durability or reload is unknown. No rollback is claimed; the actual backup outcome is unchanged.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Entries examined, including directories: %@": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Issue observations: %@. These are not unique failed-file counts.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "New files copied and checked: %@": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "No returned backup receipt. Publication, copied counts and byte totals are unknown; this does not mean nothing was copied or rolled back.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Per-file checksums, unchanged byte totals, skipped totals, remaining temporary files and nested-copy identities are unavailable in this receipt. No cleanup or complete metadata proof is claimed.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Previously backed-up files checked unchanged: %@": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Private working directories excluded: %@": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Provided issue sample, not a whole-job suffix: %lld retained of %lld provided; %lld observation details and %lld names omitted. Issue meanings are unavailable.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Receipt-reported new-version file bytes: %@. Excludes unchanged-file bytes and is not a whole-job verified-byte total.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Recorded Backup History — Display Only": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Recorded Snapshot — Separate From the Current Backup": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Saved and Unsaved Backup Snapshots": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Simulated Backup Receipt — No Backup I/O or Actual Byte Verification": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Some backup history is invalid or incomplete. Original files were preserved, not repaired or imported.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Some backup history uses an unsupported version. Original bytes were preserved.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Some backup observations remain unsaved. Saving history never changes the actual backup outcome.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "The exact historical backup run is unavailable. No saved job, current result or other receipt was substituted.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "This backup display exceeds private history limits. Its actual result and prior saved record are unchanged.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Warning observations: %@; provided distinct notes: %@. Free-form meanings are omitted, not treated as none.": {"comment":"Private historical backup display only. Original run and saved-job identities differ; app-observed dates, returned new-version bytes exclude unchanged bytes/whole-job verification. Provided issue sample and warning observations are lossy; missing receipt preserves unknown publication/totals. No resume/reconnect/Finder/device/cleanup authority. English source; no translation qualification."},
+    "Recorded Copy History — Display Only": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "At most 20 saved runs and 256 retained item records per run. History never resumes a copy, selects a destination, opens Finder or reads a device.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Some observed copy results remain unsaved in this session. Saving history is separate from the actual copy outcome.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "The exact requested historical copy snapshot is unavailable. No current job or another receipt was substituted; no operation will be replayed.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Retry Saving History Only": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Close Recorded Snapshot": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Saved and Unsaved Copy Snapshots": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Recorded Copy Request — Terminal Outcome Unknown": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Recorded Failure Without Returned Receipt — Publication and Totals Unknown": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Recorded copy result unavailable": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Recorded Snapshot — Separate From the Current Copy": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "App request observed: %@": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "App result observed: %@": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "These are app-observed dates, not provider start or end times. No current attachment or safe-removal authority is retained.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Simulated Receipt — No File I/O or Actual Byte Verification": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Bytes written during copy attempts: %llu. This may include unpublished partial or failed attempts; it is not a completed-byte total.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Confirmed copied bytes in shown items: %llu. This is the retained item suffix, not a whole-job copied-byte total.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Verified bytes in shown confirmed items: %llu. Showing %lld of %lld item records (at most 256 retained). No whole-job verified-byte total is available.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Item records are not unique file or folder counts. A directory’s children have separate results; byte verification never proves metadata or safe removal.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Deferred cleanup recorded: %@ · additional names omitted: %lld. No destination access or cleanup is authorized from history.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Unsafe names or free-form contexts omitted: %lld. Typed failures and uncertainty remain recorded.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "No terminal receipt was returned. Work may already have been published; copied, verified and attempted totals are unknown. This is not rollback or permission to retry automatically.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Free-form failure details were omitted; no unsafe path or error text was saved.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "The request was saved, but no terminal receipt or failure observation was saved. The outcome is unknown, not completed or cancelled; history cannot resume or reconcile it.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Selected source root — its name is checked too.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Additional recorded warnings omitted: %lld. Their absence here is not proof of no limitations.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Cumulative cleanup snapshot: %@ · additional names omitted: %lld. Snapshots can repeat; they are not a unique temporary-file count or permission to delete.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Copy history is unavailable. The actual copy result is unchanged; the last known display remains available in this session.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Copy history has reached its 20-record limit or contains unknown entries. Existing records and unfinished request stubs were preserved; no new history slot was created.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "This copy display exceeds the private history limits. Its actual result is unchanged; the prior saved record was preserved.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Some copy history is invalid or incomplete. Original files were preserved, not repaired or imported.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Some copy history uses an unsupported version. Its original bytes were preserved.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Copy history identity or file protection changed. Unsafe evidence was refused and preserved.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "Copy history was published, but its durability or reload could not be confirmed. No rollback is claimed; the actual copy outcome is unchanged.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "One or more history observations were refused. Actual copy results are unchanged; no saved record or unfinished request was evicted.": {"comment":"Private recorded copy display only. Preserve unknown/no-receipt publication, attempted versus retained suffix bytes, app-observed timing, lossy detail scope and no execution/cleanup/Finder authority. English source key; no translation qualification claimed."},
+    "An existing item conflicted with the request. Inspect the owning feature’s supported ask, skip or keep-both choices; replacement is not enabled. To change a source name, deliberately rename the source outside TernDrive, then reselect it in the owning feature. There is no internal source-root or destination rename control.": {"comment":"Recorded conflict guidance: ask, skip and keep-both are the supported choices. Any deliberate source-name repair happens outside TernDrive followed by re-selection; do not imply an internal rename or replacement control."},
+    "%@": {"comment":"Exact locale-formatted unsigned recorded value, not an inferred operation total."},
+    "%@ summaries loaded · schema 1 · at most 256 rows / 64 KiB each. No age pruning. Only settled, explicitly resource-released summaries can be evicted; original authoritative receipts are never pruned here.": {},
+    "A bounded scan or operation limit was reached. Results may be partial; use the owning feature to review or explicitly select a smaller scope.": {},
+    "A helper event recorded this state change. Only the event’s recorded meaning is known; provider start and end are not inferred.": {},
+    "A numeric system diagnostic retained by the owner. It is not a free-form error description; inspect the owning feature for context.": {},
+    "A path could not be safely opened or validated. Reselect it in the owning feature; a historical path is not current access authority.": {},
+    "A source name was incompatible with the destination. Repair the name outside TernDrive, then reselect it in the owning feature; history cannot rename a selected source root.": {},
+    "Additional duplicate groups omitted from the bounded report. A smaller explicitly selected scope may be needed to inspect them.": {},
+    "An existing item conflicted with the request. Inspect the owning feature’s supported ask, skip, keep-both or rename choices; history does not replace an item.": {},
+    "An item exceeded the destination’s per-file limit. Inspect any recorded limit and choose a compatible destination through the owning feature’s current review.": {},
+    "App request recorded": {"comment":"Provenance of a recorded Activity date; not provider admission or start."},
+    "Approximate size: %@ · exact recorded bytes: %@": {"comment":"First value is native rounded byte magnitude; second is the exact locale-formatted integer. Never call the approximation exact."},
+    "Authorization not granted": {},
+    "Bounded operation limit reached": {},
+    "Busy resources or another operation blocked the request. Inspect the owning feature’s current state; history does not force-unmount or stop a worker.": {},
+    "Byte verification did not match": {},
+    "Bytes written during copy attempts": {"comment":"May include unpublished or failed partial attempts; not a confirmed copied-byte total."},
+    "Cancellation recorded": {},
+    "Confirmed copied bytes in retained items": {"comment":"Only the bounded retained successful-item suffix, never the whole job."},
+    "Confirmed copied files": {},
+    "Confirmed duplicate groups": {},
+    "Copied bytes did not match their verification check. Do not rely on a successful verified-copy claim; inspect the original item result at the owning feature.": {},
+    "Destination-incompatible source name": {},
+    "Details omitted from this bounded summary, not a count of successful or failed operations.": {},
+    "Details were unknown or deliberately omitted from this bounded, redacted summary. No path, credential or free-form error is reconstructed; inspect the original result if retained.": {},
+    "Device or mount identity changed": {},
+    "Diagnostic Codes": {},
+    "Entries actually examined within the selected scope. Partial or cancelled work does not establish a complete scan.": {},
+    "Exact recorded bytes: %@": {"comment":"The unsigned value exceeds native signed byte-formatter range. Preserve every digit; do not clamp."},
+    "Examined entries": {},
+    "Examined files": {},
+    "Existing item conflict": {},
+    "Failed items": {},
+    "File exceeds the destination limit": {},
+    "Files the backup owner verified as unchanged. This is not a verified-byte total for newly copied files or restored backup ownership.": {},
+    "Final file publication uncertain": {"comment":"Copied attempts or hashes do not establish successful publication."},
+    "Final publication was not confirmed; written bytes may belong to unpublished temporary attempts. Do not resend or clean up from history. Inspect the original result and current identity at the owning feature.": {},
+    "Groups with completed content checks reported by the analysis owner. The selected scan may still be partial; history provides no delete action.": {},
+    "Hardware persistence not established": {},
+    "Hardware persistence was not established. A checksum or successful directory flush is not proof of hardware durability.": {},
+    "Helper-recorded state change": {"comment":"Provenance of a recorded Activity date; never an inferred provider start or end time."},
+    "Historical ownership release is recorded. It does not establish current whole-device eject or safe removal; external removal is not a helper-confirmed clean eject.": {},
+    "Historical record — navigation only, not restored job ownership.": {},
+    "Input or output failure recorded": {},
+    "Insufficient destination space": {},
+    "Items the owner skipped. Their absence from the destination is not successful copying.": {},
+    "Items with recorded failures. Other published files may remain; failure does not imply rollback.": {},
+    "Job-owned temporary cleanup was deferred. Do not remove files on a stale or replacement path from history; inspect the owning feature’s bound cleanup state.": {},
+    "Links skipped or excluded": {},
+    "Links were not followed or were excluded from the selected work. Inspect the owning feature’s scope and original result before assuming every item was processed.": {},
+    "Logical size of observed selected files, not whole-disk usage or reclaimable space.": {},
+    "Machine codes below identify the stored schema only. They are not instructions or current operation authority.": {},
+    "May include unpublished partial or failed attempts. This is not a completed, copied or published byte total.": {},
+    "Metadata not fully preserved": {"comment":"Metadata omission is separate from file-byte verification."},
+    "Navigates to the owning feature only; does not execute the recorded request.": {},
+    "No numeric metrics were recorded. Missing totals are unknown, not zero or proof of completion.": {},
+    "Observed logical file size": {},
+    "Omitted duplicate groups": {},
+    "Omitted summary details": {},
+    "Open the owning feature to inspect its retained original result and current readiness. This historical summary cannot retry, resume, mount, eject or clean up.": {},
+    "Operation blocked by busy resources": {},
+    "Original receipt unavailable": {},
+    "Path could not be safely validated": {},
+    "Plan prepared": {"comment":"Provenance of a recorded Activity date; never an inferred provider start time."},
+    "Privilege context refused": {},
+    "Read-only destination": {},
+    "Receipt created": {"comment":"Provenance of a recorded Activity date; never an inferred provider start time."},
+    "Record identifier: %@": {},
+    "Recorded Failures": {},
+    "Recorded Warnings": {},
+    "Recorded boot-write progress bytes": {},
+    "Recorded boot-write scope bytes": {},
+    "Recorded destination file-size limit": {},
+    "Recorded issues": {},
+    "Recorded occurrences: %@": {},
+    "Recorded retained-item counts are inconsistent; scope is unknown. Do not treat these byte values as whole-job totals.": {"comment":"Do not repair, clamp or infer a scope from inconsistent recorded counts."},
+    "Recorded system error number": {"comment":"Numeric diagnostic, not an item count or a localized error message."},
+    "Recorded warnings": {},
+    "Recovery candidate bytes": {},
+    "Recovery candidate files": {},
+    "Recovery candidates only, not a complete recovery or proof that every original file was found or verified.": {},
+    "Reported allocated file space": {},
+    "Reported allocated space can share filesystem extents and differ from reclaimable space. It is not whole-disk usage.": {},
+    "Required helper unavailable": {},
+    "Required provider capability not qualified": {},
+    "Resource release not confirmed": {"comment":"Historical Activity resource disposition, not current mount or eject state."},
+    "Resource release recorded": {"comment":"Historical Activity resource disposition, not current mount or eject state."},
+    "Resources recorded as retained": {"comment":"Historical Activity resource disposition, not current mount or eject state."},
+    "Result observed by the app": {"comment":"Provenance of a recorded Activity date; not provider completion time."},
+    "Result timestamp not recorded — not an inferred completion time.": {},
+    "Retained item records": {},
+    "Retained item-record scope was not recorded. No whole-job confirmed or verified byte total is established.": {"comment":"Missing scope is unknown, not zero or a complete copy."},
+    "Retained suffix: %@ of %@ item records, at most 256. Confirmed and verified bytes cover only successful items in this suffix, not the whole job. Byte verification does not verify metadata.": {"comment":"Bounded suffix includes failures/skips; confirmed and verified sums include successful retained items only."},
+    "Reviewed plan no longer valid": {},
+    "Simulated Activity summaries. These fixture values do not establish actual operations, file bytes or resource release.": {},
+    "Skipped items": {},
+    "Some metadata was not preserved. Successful byte verification does not verify ownership, permissions, extended attributes or resource forks; inspect the original result.": {},
+    "Source and destination scopes overlap": {},
+    "Source and destination scopes overlapped. Review the selection at the owning feature before requesting different work.": {},
+    "Source changed during the operation": {},
+    "Source observation not confirmed": {},
+    "Source timestamp not recorded — not an inferred start time.": {},
+    "Sum for retained confirmed copied items with byte verification evidence only. Failed or uncertain publication is excluded. No metadata verification or whole-job verified-byte total is established.": {},
+    "Sum for retained successfully published copied-item records only. Older omitted records are not included.": {},
+    "Summary first observed": {"comment":"Activity projection observation time, not an operation start."},
+    "Summary last observed": {"comment":"Activity projection observation time, not an operation end."},
+    "Temporary-file cleanup deferred": {},
+    "The app observed the owner’s result at that time. This is not an independently recorded provider end time.": {},
+    "The app recorded its request at that time. A recorded request does not prove helper admission or execution.": {},
+    "The bounded retained suffix contains at most 256 item records, including failures and skipped items as well as successes.": {},
+    "The destination reported insufficient space. Review partial results before making space or selecting another currently validated destination.": {},
+    "The helper prepared this reviewed plan at that time. The operation may not have been admitted or started.": {},
+    "The helper’s recorded boot-write scope. This does not describe ISO preparation or stage cleanup and does not prove completion.": {},
+    "The helper’s recorded write-progress counter. Progress alone is not a completed or verified boot image.": {},
+    "The operation refused its privilege context. Use the ordinary-user owning feature and retain its safety checks; history cannot bypass privilege admission.": {},
+    "The original receipt could not be read or saved. This summary is not a full journal or restored job; inspect the owning feature and retain uncertainty.": {},
+    "The owner recorded an input or output failure. Partial outputs may remain; inspect its original result and any recorded system error number.": {},
+    "The owner recorded cancellation. Partial published files may remain; cancellation is not rollback. Inspect the owning feature’s retained result.": {},
+    "The owner refused an unsupported item, filesystem or operation. Inspect its current supported scope rather than treating this summary as capability.": {},
+    "The owner’s confirmed copied-file count. This count alone does not establish byte verification, metadata preservation or a whole-job byte total.": {},
+    "The owner’s recorded count. This bounded summary may omit individual details; inspect the owning feature’s original result.": {},
+    "The owning feature created its receipt at that time. This is not evidence of provider start or completion.": {},
+    "The prepared plan was invalid, expired or no longer bound to the selected state. Use a fresh explicit review at the owning feature, never replay the recorded request.": {},
+    "The receipt’s recorded item count. It is not a count of successful copies, and not all item details are retained.": {},
+    "The recorded destination did not admit writing. Inspect the owning feature’s current capability; a mounted path alone does not authorize writable access.": {},
+    "The recorded limit for one destination file. Check the owning feature’s current destination capabilities before choosing another action.": {},
+    "The recorded owner retained resources at that observation. This does not prove that its mount is still live; inspect the owning feature’s current state.": {},
+    "The required capability was not qualified. Inspect Provider Settings and the owning feature’s current readiness; installed tools alone do not establish support.": {},
+    "The required helper could not provide the requested operation. Inspect current helper readiness at the owning feature; this summary does not install or reconnect it.": {},
+    "The selected device or mount changed. Do not access or clean up a replacement path from history; return to the owning feature for a fresh identity check.": {},
+    "The source changed, so unchanged-source or complete verification is not established. Inspect partial results at the owning feature before requesting new work.": {},
+    "The source observation could not establish an unchanged source. Review uncertainty at the owning feature; an incomplete observation is not a complete result.": {},
+    "The unlock credential was refused. Return to the owning feature for its explicit unlock flow; history retains no credential and performs no unlock.": {},
+    "This bounded summary was first observed at that time, which may be later than the underlying work.": {},
+    "This bounded summary was last observed at that time. It does not establish that the underlying operation is still live.": {},
+    "This summary does not establish whether the owner released its resources. A terminal result or an absent mount is not release confirmation.": {},
+    "Total recorded item count": {},
+    "Unknown or omitted details": {"comment":"Privacy-preserving typed summary: no raw paths, errors or credentials retained."},
+    "Unlock credential refused": {},
+    "Unsupported item or operation": {},
+    "Verified bytes in retained items": {"comment":"Byte verification only for retained confirmed items, never metadata or whole-job verification."},
+    "Verified unchanged files": {},
+    "macOS authorization was not granted. Any new request must use the owning feature’s native authorization and current admission; history cannot retry it.": {},
+    "Analysis could not continue. Recheck the selected folders and try again.": {},
+    "Analysis was cancelled before a report was returned. No complete scan is available.": {},
+    "Checking the observed file before opening Finder…": {},
+    "Current-session analysis: %@": {},
+    "Finder could not show this file. Try again after checking Finder is available.": {},
+    "Finish Simulated Cancellation": {},
+    "Fixture app quit not finished": {},
+    "Owned analysis drained before history flush": {},
+    "Repeat Scan Request": {},
+    "Simulate App Quit": {},
+    "Simulated scan not suspended": {},
+    "Simulated scan starts: %lld. No files or Finder were accessed.": {},
+    "Simulated scan suspended": {},
+    "The folders could not be selected. Choose them again to analyze their contents.": {},
+    "This Activity entry is historical. Any scan or report below belongs to the current app session, not that older entry. Historical reports are not restored here.": {},
+    "This file changed, moved or became unavailable after the scan. Analyze its folder again before revealing it.": {},
+    "%lld summaries loaded · schema 1 · at most 256 rows / 64 KiB each. No age pruning. Only settled, explicitly resource-released summaries can be evicted; original authoritative receipts are never pruned here.": {},
+    "Activity could not safely save or read history. This is a history-storage problem, not an operation failure or rollback. The owning feature retains its result.": {},
+    "Activity has more than 256 entries. Loading is bounded and new entries are blocked; no automatic cleanup occurred.": {},
+    "Activity history is full of unresolved or protected records. The owning feature retains its result; no old recovery data was deleted.": {},
+    "Backup run finished — not restored job ownership": {},
+    "Backups": {},
+    "Bootable USB": {},
+    "Bounded summaries from disk operations, mounts, boot, BitLocker, copies, backups, recovery and analysis appear here. Original receipts remain with their owning feature.": {},
+    "Cancelled — review partial results": {},
+    "Candidate scan finished — not complete recovery": {},
+    "Copy attempt bytes are not a published-byte total. Confirmed and verified bytes cover only retained successful items (at most 256), not the whole job. Byte verification does not verify metadata.": {},
+    "Copy finished — review byte verification and metadata": {},
+    "Existing Volumes": {},
+    "Externally removed — not helper-confirmed clean eject": {},
+    "Format verified — mount and eject are separate": {},
+    "Historical %@ record: %@": {},
+    "Historical summaries only. They never authorize a mount, copy, eject, cleanup or replay. Open the owning feature to inspect its original receipt and current independent admission.": {},
+    "Historical summary — current operation state is not observed": {},
+    "Open Owning Feature": {},
+    "Outcome unknown — reconcile at the owning feature": {},
+    "Partial results — review issues": {},
+    "Preview Redacted Export": {},
+    "Projection last observed: %@": {},
+    "Provider start/end times and unavailable totals stay unknown. App-requested, receipt-created, helper-transition and result-observed times are different facts.": {},
+    "Recorded confirmed whole-device eject — historical only": {},
+    "Recorded failure — not rollback": {},
+    "Recorded read-only mount — not current mount authority": {},
+    "Recorded request — outcome not yet known": {},
+    "Recorded resource disposition: %@. Historical release is not current safe-removal confirmation.": {},
+    "Recorded unmount — not whole-device eject": {},
+    "Recorded work in progress — not a completion result": {},
+    "Recorded writable mount — not current mount authority": {},
+    "Recover Files": {},
+    "Redacted Summary Preview": {},
+    "Request refused": {},
+    "Result timestamp (%@): %@": {},
+    "Save Redacted Export…": {},
+    "Selected-folder analysis finished — not whole-disk usage": {},
+    "Simulate Reopen": {},
+    "Some Activity entries could not be safely read. They remain protected; no cleanup was attempted.": {},
+    "Some Activity summaries are damaged. Their original files are preserved and their slots cannot be evicted.": {},
+    "Some Activity summaries use a newer schema. They are preserved unchanged and cannot be overwritten or evicted.": {},
+    "Source timestamp (%@): %@": {},
+    "Storage Analysis": {},
+    "Summary observed this app session — still not execution authority": {},
+    "The Activity summary was published, but durable storage or the refreshed inventory could not be confirmed. No rollback or old-byte preservation is claimed. The operation result is unchanged.": {},
+    "The bounded redacted export could not be prepared. No operation result changed.": {},
+    "The original receipt, if retained, stays with this feature. History does not restore a job, select a device, or authorize an action. Use the feature’s current independent review.": {},
+    "This Activity summary exceeds the bounded schema or 64 KiB limit. The previous summary and owning feature result were preserved.": {},
+    "Typed details: %@": {},
+    "Unlock BitLocker": {},
+    "%@ · Not mounted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%@ · Not mounted"
+          }
+        }
+      }
+    },
+    "%@ · Read-only": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%@ · Read-only"
+          }
+        }
+      }
+    },
+    "%@ · Writable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%@ · Writable"
+          }
+        }
+      }
+    },
+    "%@ — %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ — %2$@"
+          }
+        }
+      }
+    },
+    "%@, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%lld files completed · %@ copied": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld files completed · %2$@ copied"
+          }
+        }
+      }
+    },
+    "%lld files copied · %lld skipped · %lld failed or conflicted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld files copied · %2$lld skipped · %3$lld failed or conflicted"
+          }
+        }
+      }
+    },
+    "A destination file may have been created, but its final identity could not be verified. Do not retry automatically. Review the item receipt and remaining temporary files.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "A destination file may have been created, but its final identity could not be verified. Do not retry automatically. Review the item receipt and remaining temporary files."
+          }
+        }
+      }
+    },
+    "A destination name already exists. Choose Skip or Keep both to make an explicit conflict decision.": {},
+    "A filename is incompatible with the destination. Check trailing spaces or periods, reserved Windows names, and forbidden characters. Rename the source explicitly, then choose it again.": {},
+    "A helper-owned operation began while copies were finishing. Native eject was not requested.": {},
+    "A helper-owned operation began while copies were finishing. The native disk request was not sent.": {},
+    "A helper-owned operation must finish or be reconciled before a native disk request can begin.": {},
+    "A helper-owned operation must finish or be reconciled before native eject can begin.": {},
+    "A partition reformat destroys the selected partition’s contents while preserving its siblings and partition-map geometry. Quick formatting does not securely erase prior data.": {},
+    "A whole-device erase destroys all existing volumes and data on the selected device. Quick formatting does not securely erase prior data.": {},
+    "APFS (Case-sensitive)": {},
+    "APFS (Encrypted)": {},
+    "About This Build": {},
+    "Access": {},
+    "Activity": {},
+    "Affected Contents": {},
+    "Affected Volumes": {},
+    "After this format is verified, TernDrive can mount its new NTFS volume automatically. This applies only to this operation; reconnecting a drive never repeats the format or enables writing to existing NTFS contents.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "After this format is verified, TernDrive can mount its new NTFS volume automatically. This applies only to this operation; reconnecting a drive never repeats the format or enables writing to existing NTFS contents."
+          }
+        }
+      }
+    },
+    "All Affected Contents": {},
+    "All existing partitions and files on the chosen physical device will be erased. Quick formatting does not securely erase previous contents.": {},
+    "All listed contents and every partition on this device will be destroyed. This action cannot be undone.": {},
+    "Another NTFS provider installation was found. Its mount ownership must be resolved before this app can provide write access.": {},
+    "Authorization was declined. Review the recorded operation state before trying again.": {},
+    "Automatic Mounting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Automatic Mounting"
+          }
+        }
+      }
+    },
+    "Automatic writing unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Automatic writing unavailable"
+          }
+        }
+      }
+    },
+    "Bundled helper not found": {},
+    "Cancel": {},
+    "Cancel Copy": {},
+    "Cancel Copy and Eject": {},
+    "Cancellation Pending": {},
+    "Cancelled Before Erase": {},
+    "Capacity": {},
+    "Check for External Removal": {},
+    "Check in Disk Operations": {},
+    "Checking External Removal": {},
+    "Checking installation…": {},
+    "Choose Files and Folders…": {},
+    "Choose a destination": {},
+    "Choose a device": {},
+    "Choose a device or volume in the sidebar to see its details.": {},
+    "Choose a physical device from the helper’s current device list. Selection in the inspection sidebar does not authorize an erase.": {},
+    "Close": {},
+    "Close files on the device in other apps, then start a new eject request.": {},
+    "Closing TernDrive does not interrupt a committed format or its mount worker. Open Disk Operations again to recover its recorded status.": {},
+    "Commas are unavailable in NTFS volume labels with this provider. Choose a label without commas.": {},
+    "Complete or reconcile the recorded operation before preparing another erase. A successful format is separate from a writable mount and safe removal.": {},
+    "Connect a drive to see its volumes here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Connect a drive to see its volumes here."
+          }
+        }
+      }
+    },
+    "Connect an external drive to inspect its volumes and available capabilities.": {},
+    "Connected native drives": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Connected native drives"
+          }
+        }
+      }
+    },
+    "Connection": {},
+    "Copies to a device being ejected are paused until its pending macOS request finishes.": {},
+    "Copy Cancelled": {},
+    "Copy Complete": {},
+    "Copy Files": {},
+    "Copy Files to This Volume…": {},
+    "Copy Files…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Copy Files…"
+          }
+        }
+      }
+    },
+    "Copy Finished with Issues": {},
+    "Copy Options": {},
+    "Copy cancelled before it started. Source files were preserved.": {},
+    "Copy completion does not mean the device is safe to remove. Use normal eject before disconnecting.": {},
+    "Copy files as your signed-in user. Source files are preserved; completed files remain after cancellation.": {},
+    "Copy in progress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Copy in progress"
+          }
+        }
+      }
+    },
+    "Copy in progress…": {},
+    "Copy results and saved helper operations appear here. Open Disk Operations to prepare a format or recover a recorded operation.": {},
+    "Copying bytes": {},
+    "Copying could not continue. Check the selected files, destination access, and available space, then review any partial receipt before trying again.": {},
+    "Copying to verified native mounts is available. App-managed formatting, mount changes, and eject remain unavailable while target binding is qualified. Use Finder for normal mount and eject in the meantime.": {},
+    "Copying was cancelled. Completed files remain and source files were preserved.": {},
+    "Could Not Unmount": {},
+    "Current locator": {},
+    "Destination": {},
+    "Details": {},
+    "Device": {},
+    "Device Discovery Unavailable": {},
+    "Device capacity": {},
+    "Device discovery unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Device discovery unavailable"
+          }
+        }
+      }
+    },
+    "Device information changed. Request a new plan and review the affected contents again.": {},
+    "Device information could not be read. No disk operations were attempted. Check system access permissions and reconnect the device.": {},
+    "Device information could not be read. Reconnect the device, then reopen TernDrive. No disk operations were attempted.": {},
+    "Device inspection · Helper-owned operations · Native file copying": {},
+    "Devices": {},
+    "Discovering devices…": {},
+    "Disk Operations": {},
+    "Disk changes not qualified": {},
+    "Disk operation in progress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Disk operation in progress"
+          }
+        }
+      }
+    },
+    "Draft Options": {},
+    "Eject Device": {},
+    "Eject Device…": {},
+    "Eject Outcome Unknown": {},
+    "Eject Unavailable": {},
+    "Eject is unavailable until the selected physical device and its protection checks are fully validated.": {},
+    "Eject the TernDrive Mount?": {},
+    "Eject was cancelled after unmount. Ejection is not confirmed; keep the device connected.": {},
+    "Eject was cancelled before unmount. Keep the device connected.": {},
+    "Eject…": {},
+    "Enter a volume label.": {},
+    "Erase Device…": {},
+    "Erase Entire Device": {},
+    "Erase Request Refused": {},
+    "Erase This Entire Device?": {},
+    "Every volume on this physical device will be unmounted normally. Close files in other apps first; busy volumes will not be forcibly unmounted.": {},
+    "Exact bytes": {},
+    "Existing NTFS contents": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Existing NTFS contents"
+          }
+        }
+      }
+    },
+    "Existing NTFS volumes remain read-only when macOS mounts them. Writable access after reconnecting requires independent health and provider checks that are not yet qualified.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Existing NTFS volumes remain read-only when macOS mounts them. Writable access after reconnecting requires independent health and provider checks that are not yet qualified."
+          }
+        }
+      }
+    },
+    "Existing contents are unknown. Unknown does not mean empty.": {},
+    "Existing partition only": {},
+    "External Devices": {},
+    "Files are copied to the selected volume’s top-level folder.": {},
+    "Filesystem": {},
+    "Finalizing receipt": {},
+    "Finder could not open this volume. Check that it is still connected.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Finder could not open this volume. Check that it is still connected."
+          }
+        }
+      }
+    },
+    "Finish App Copies, Then Eject": {},
+    "Finish copying in Finder first. TernDrive will wait for all of its own active copies, then normally unmount the volume, stop its worker, and eject the device. Busy media will be refused without forcing it.": {},
+    "Finishing copies and asking macOS to eject…": {},
+    "Fixture confirmation completed. No disk request was sent.": {},
+    "Fixture preview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Fixture preview"
+          }
+        }
+      }
+    },
+    "Fixture preview · No real devices are shown": {},
+    "For Windows-compatible filesystems, avoid names ending in a space or period, reserved Windows names, and characters such as colon or question mark. Finder error −50 can indicate an incompatible filename. TernDrive does not silently rename your source files.": {},
+    "Format": {},
+    "Format Accepted": {},
+    "Format an eligible external device as NTFS, then mount it for Finder copying and eject it through TernDrive.": {},
+    "Formatted and Verified": {},
+    "Formatting": {},
+    "Formatting requires an authenticated helper and a provider qualified on this Mac.": {},
+    "GUID Partition Map": {},
+    "Hardware": {},
+    "Hardware name": {},
+    "Helper registration is unavailable because this build has no configured peer signing requirement.": {},
+    "If the device was already removed outside TernDrive, the helper can release its resources only after verifying that its worker, mount, and original device are gone. This does not confirm a clean eject.": {},
+    "Inspecting files": {},
+    "Installation found; system approval is checked separately": {},
+    "Installation found; the helper must validate its exact build": {},
+    "Internal storage is protected.": {},
+    "Keep both": {},
+    "Keep the device connected and inspect its current state before retrying.": {},
+    "Keep the device connected until macOS confirms the result.": {},
+    "Keep the device connected until the request finishes.": {},
+    "Keep the device connected. Further mount changes wait for the pending macOS request to finish.": {},
+    "Keep the device connected. New copies remain blocked because the macOS request may still complete.": {},
+    "Last recorded: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Last recorded: %@"
+          }
+        }
+      }
+    },
+    "Local Setup": {},
+    "Local signing, authenticated communication, and system approval must be verified before privileged disk operations are enabled. Registration alone does not qualify a provider.": {},
+    "Mac OS Extended (Case-sensitive)": {},
+    "Mac OS Extended (Journaled)": {},
+    "Managed by macOS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Managed by macOS"
+          }
+        }
+      }
+    },
+    "Mode": {},
+    "Monitoring external drives": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Monitoring external drives"
+          }
+        }
+      }
+    },
+    "Mount Read-only": {},
+    "Mount Writable": {},
+    "Mount point": {},
+    "Mount writable after formatting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Mount writable after formatting"
+          }
+        }
+      }
+    },
+    "Mounted Read-only": {},
+    "Mounted Writable": {},
+    "Mounted volume": {},
+    "Mounting Writable": {},
+    "Mounting an existing NTFS filesystem is unavailable. A freshly formatted, helper-owned NTFS mount is managed in Disk Operations; a listed path alone does not establish safe write support.": {},
+    "NTFS copying preserves file bytes with optional verification. Extended attributes, resource forks, ACLs, ownership, and flags are not copied. Permissions follow the mount’s policy. Completed files can remain after cancellation; review each item result.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "NTFS copying preserves file bytes with optional verification. Extended attributes, resource forks, ACLs, ownership, and flags are not copied. Permissions follow the mount’s policy. Completed files can remain after cancellation; review each item result."
+          }
+        }
+      }
+    },
+    "NTFS-3G and macFUSE": {},
+    "NTFS-3G engine": {},
+    "Native Filesystems": {},
+    "New app copies are paused while the helper disk operation is running or its outcome is uncertain. Existing copies can finish normally.": {},
+    "New label": {},
+    "New partition capacity": {},
+    "No External Devices": {},
+    "No Operations Yet": {},
+    "No eligible writable destination is available. Connect a mounted external volume using APFS, Mac OS Extended, exFAT, or FAT32. NTFS copying is not qualified.": {},
+    "No external devices": {},
+    "No files selected": {},
+    "No recognized volumes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "No recognized volumes"
+          }
+        }
+      }
+    },
+    "Normal eject is available. TernDrive will finish or cancel its copies before asking macOS to unmount and eject this device.": {},
+    "Not installed in a known location": {},
+    "Not mounted": {},
+    "Not registered": {},
+    "Observed mount point": {},
+    "Only this volume will be unmounted. Other volumes on the device remain connected. Busy files cause a refusal; the app never forces unmount.": {},
+    "Open %@ in Finder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Open %@ in Finder"
+          }
+        }
+      }
+    },
+    "Open Login Items Settings…": {},
+    "Open TernDrive": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Open TernDrive"
+          }
+        }
+      }
+    },
+    "Open in Finder": {},
+    "Open this mounted volume in Finder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Open this mounted volume in Finder"
+          }
+        }
+      }
+    },
+    "Operation Availability": {},
+    "Operation Outcome Unknown": {},
+    "Operation in progress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Operation in progress"
+          }
+        }
+      }
+    },
+    "Outcome Unknown": {},
+    "Owned Mount Unmounted": {},
+    "Partition eligibility is unverified. APFS container editing and changes to sibling partitions are unavailable.": {},
+    "Partition map": {},
+    "Partition scheme": {},
+    "Plan expires": {},
+    "Prepare a Format": {},
+    "Prepare and Review…": {},
+    "Preparing to Erase": {},
+    "Previously Ejected": {},
+    "Privileged Helper": {},
+    "Protected": {},
+    "Protected Storage": {},
+    "Protected installation required": {},
+    "Provider": {},
+    "Provider and Plan Details": {},
+    "Providers": {},
+    "Publication is uncertain. Inspect this item before retrying.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Publication is uncertain. Inspect this item before retrying."
+          }
+        }
+      }
+    },
+    "Quit TernDrive": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Quit TernDrive"
+          }
+        }
+      }
+    },
+    "Read-only": {},
+    "Receipt: %@": {},
+    "Recent Item Results": {},
+    "Recorded Operations": {},
+    "Reformat Partition…": {},
+    "Refresh Device List": {},
+    "Refresh Status": {},
+    "Register Helper": {},
+    "Registered; check operation readiness": {},
+    "Registering…": {},
+    "Remaining temporary files: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Remaining temporary files: %@"
+          }
+        }
+      }
+    },
+    "Removed Externally": {},
+    "Report conflict without replacing": {},
+    "Request Failed": {},
+    "Request Unavailable": {},
+    "Requested scope": {},
+    "Review Format Draft": {},
+    "Review Format…": {},
+    "Review eject for this whole device": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Review eject for this whole device"
+          }
+        }
+      }
+    },
+    "Review recorded disk status": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Review recorded disk status"
+          }
+        }
+      }
+    },
+    "Review your intended format before local setup is complete.": {},
+    "Safe to remove": {},
+    "Scope": {},
+    "Select a Device": {},
+    "Select a volume in the sidebar to mount or unmount it.": {},
+    "Select volume %@": {},
+    "Selected volume": {},
+    "Settings…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Settings…"
+          }
+        }
+      }
+    },
+    "Signing is not configured for the authenticated helper. Complete local setup first.": {},
+    "Signing not configured": {},
+    "Simulate Device Change": {},
+    "Simulate Device Removal": {},
+    "Skip": {},
+    "Sources": {},
+    "Stop any active TernDrive copy before preparing or confirming an erase. The helper independently repeats identity and protection checks at execution.": {},
+    "Stopped After Erase Began": {},
+    "Stopped Before Erase": {},
+    "Stopping at a safe boundary…": {},
+    "Symbolic links and unsupported special files are reported, not followed. Metadata limitations appear in the receipt.": {},
+    "System and backup protection checks are incomplete. Disk operations remain unavailable.": {},
+    "System approval required": {},
+    "Target": {},
+    "Temporary-file cleanup was deferred because destination identity or access changed.": {},
+    "TernDrive": {},
+    "TernDrive is a personal-use utility. NTFS-3G is open source; macFUSE has separate terms. No disk operation is enabled by the presence of an installed tool alone.": {},
+    "The active copy will be cancelled at a safe boundary before eject begins. Completed files remain and source files are preserved.": {},
+    "The authenticated helper determines whether whole-device GPT/NTFS formatting and its owned writable mount are available. Existing-content NTFS mounting remains unavailable. Windows round trips and broader compatibility checks are still separate qualification work.": {},
+    "The copy to this volume will be cancelled at a safe boundary first. Completed files remain and source files are preserved.": {},
+    "The destination changed or disconnected. Copying stopped. Re-select the current mounted volume; cleanup on a replacement attachment was not attempted.": {},
+    "The destination is read-only. Choose a writable mounted volume.": {},
+    "The destination path could not be safely opened. Symbolic links in destination ancestors are not supported.": {},
+    "The destination ran out of space. Completed files remain; source files were preserved.": {},
+    "The device is still connected. Eject the whole device before removing it.": {},
+    "The device may be partially changed or a worker may remain. Do not repeat the operation automatically or assume the device is safe to remove.": {},
+    "The device reports read-only media.": {},
+    "The device topology or identity could not be fully validated. Disk operations remain unavailable.": {},
+    "The device, plan, or operation identity changed. Refresh and review the current information.": {},
+    "The erase request has a saved intent but no confirmed operation identifier. Its outcome is unknown. Do not erase again; the helper must reconcile the original request.": {},
+    "The helper connection did not return a confirmed result. Refresh status; committed work remains owned by the helper and will not be repeated.": {},
+    "The helper connection ended. Refresh status to recover recorded work, or refresh the device list for a new review. No erase request will be repeated.": {},
+    "The helper could not establish complete identity, topology, and storage-protection checks for this device.": {},
+    "The helper could not establish the outcome of the original erase request. Its saved intent remains unresolved; do not erase again.": {},
+    "The helper could not find this saved operation. Its saved result is history, not permission to mount or eject.": {},
+    "The helper did not discover an external physical device.": {},
+    "The helper is authenticated, but formatting is unavailable with this installed provider.": {},
+    "The helper is busy or retains an unresolved operation. Complete or reconcile it before starting another.": {},
+    "The helper is still admitting the original erase request. Refresh status again; no duplicate request will be sent.": {},
+    "The helper observed a writable mount for your user account. Open it in Finder to copy files.": {},
+    "The helper owns this operation. Progress describes confirmed stages; no percentage is estimated.": {},
+    "The helper recorded completed normal unmount, worker exit, and device eject. A historical result does not describe a later reconnection.": {},
+    "The helper recorded that formatting had not crossed its destructive boundary.": {},
+    "The helper refused this request before admitting a format. Refresh the device list and explicitly review a new plan to try again.": {},
+    "The helper still owns this operation. Refresh its status to continue observing; no operation will be repeated.": {},
+    "The helper verified that its original device, mount, and worker are gone and released its resources. It did not perform or confirm a clean eject, and copied files have not been verified.": {},
+    "The helper verified the format. Request a writable mount before copying files.": {},
+    "The installed helper does not support this operation or provider configuration.": {},
+    "The local copy receipt could not be written. Copying stopped so results would not be lost.": {},
+    "The operation receipt could not be saved. No automatic retry will occur. Check the existing operation before continuing.": {},
+    "The plan or connection expired. Request and review a fresh plan before erasing.": {},
+    "The request may have reached the helper. A saved intent never authorizes repeating the erase.": {},
+    "The request was cancelled before it reached macOS.": {},
+    "The selected files could not be opened. Choose them again using the file panel.": {},
+    "The signed app must be installed in its protected system location before its privileged helper can be registered.": {},
+    "The volume label contains a reserved name, control character, or character that NTFS does not allow. Avoid slashes, quotation marks, colons, asterisks, question marks, angle brackets, and vertical bars.": {},
+    "This device contains protected system, recovery, or backup storage, or its protection is uncertain.": {},
+    "This filesystem has not been qualified for safe copying. NTFS and FUSE destinations are unavailable in this build.": {},
+    "This filesystem or provider build has not been qualified for safe copying. NTFS copying requires TernDrive’s current verified mount and the qualified local provider.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "This filesystem or provider build has not been qualified for safe copying. NTFS copying requires TernDrive’s current verified mount and the qualified local provider."
+          }
+        }
+      }
+    },
+    "This is a draft, not an authorized format plan. The helper must independently validate the target, affected contents, provider, and options before confirmation becomes available.": {},
+    "This label cannot be used by the installed NTFS mount provider. Choose a shorter label without control characters.": {},
+    "This plan expired. Refresh the device list and review a new plan before erasing.": {},
+    "This provider supports existing GPT or MBR media with 512-byte logical sectors and known 512-byte or 4096-byte physical sectors.": {},
+    "This volume changed or is no longer mounted. Reconnect it and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "This volume changed or is no longer mounted. Reconnect it and try again."
+          }
+        }
+      }
+    },
+    "To change mount access, unmount the volume first. Unmounting does not eject the whole device.": {},
+    "Transfers": {},
+    "Type the hardware name exactly to confirm: %@": {},
+    "Unknown": {},
+    "Unknown registration state": {},
+    "Unmount Volume": {},
+    "Unmounted; Eject Not Confirmed": {},
+    "Unmounting Existing Volumes": {},
+    "Unmounting alone does not establish that the whole device is safe to remove.": {},
+    "Unmounting and Ejecting": {},
+    "Unsupported filesystem": {},
+    "Use TernDrive to eject this owned mount after Finder copying finishes. NTFS filenames must be Windows-compatible; trailing spaces or periods and reserved characters are refused.": {},
+    "Use a volume label of at most 32 UTF-16 code units.": {},
+    "Use this choice by default when reviewing a new NTFS format. TernDrive mounts only the volume created by that confirmed operation, after verification. You can change the choice in each review.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Use this choice by default when reviewing a new NTFS format. TernDrive mounts only the volume created by that confirmed operation, after verification. You can change the choice in each review."
+          }
+        }
+      }
+    },
+    "Verify copied bytes": {},
+    "Verifying bytes": {},
+    "Verifying the Format": {},
+    "Version": {},
+    "View Details": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "View Details"
+          }
+        }
+      }
+    },
+    "View this disk operation in TernDrive": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "View this disk operation in TernDrive"
+          }
+        }
+      }
+    },
+    "Volume": {},
+    "Volume Unmounted": {},
+    "Volume label": {},
+    "Volume name": {},
+    "Volumes": {},
+    "Waiting for macOS…": {},
+    "Waiting for the helper…": {},
+    "When a name already exists": {},
+    "Whole device": {},
+    "Whole device · GUID Partition Map": {},
+    "Whole-device GPT/NTFS is the available format path. Existing-partition formatting and mounting an existing NTFS filesystem are unavailable.": {},
+    "Workspace": {},
+    "You can copy to an already mounted native volume. For an NTFS mount created by TernDrive, open Disk Operations for its copy, Finder, and eject controls.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "You can copy to an already mounted native volume. For an NTFS mount created by TernDrive, open Disk Operations for its copy, Finder, and eject controls."
+          }
+        }
+      }
+    },
+    "You can copy to an already mounted native volume. For an NTFS mount created by TernDrive, open Disk Operations to copy in Finder and eject through its recorded helper operation.": {},
+    "Your external drives, close at hand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Your external drives, close at hand"
+          }
+        }
+      }
+    },
+    "macFUSE bridge": {},
+    "macOS confirmed that the device was ejected.": {},
+    "macOS mounts supported connected drives automatically. TernDrive keeps their status available in the menu bar while the main window is closed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "macOS mounts supported connected drives automatically. TernDrive keeps their status available in the menu bar while the main window is closed."
+          }
+        }
+      }
+    },
+    "macOS will request authorization after confirmation. Mounting writable is a separate step after a verified format.": {},
+    "macOS will request authorization after confirmation. Writing becomes available only after the helper verifies the format and the writable mount.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "macOS will request authorization after confirmation. Writing becomes available only after the helper verifies the format and the writable mount."
+          }
+        }
+      }
+    },
+    "macOS will select the mount location. The app verifies the observed access mode before reporting success. To change access mode, unmount first.": {}
+  },
+  "version": "1.1"
+}

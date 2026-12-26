@@ -1,0 +1,680 @@
+{
+  "schema": 1,
+  "time": "2026-09-26T23:23:46.753487+00:00",
+  "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g\n",
+  "architecture": "arm64",
+  "physicalTargetsEnabled": false,
+  "harnessSHA256": "dbafdc03a3e9722b1ffe9f37f142293e4b66db99dab14761221affb7bcdad811",
+  "sharedHarnessSHA256": "12678e97d07f481c87bc90ca860dcc9617cbb9adf19af3c5d392870daf3a4b87",
+  "cases": [
+    {
+      "format": "FAT32",
+      "status": "PASSED_OWNED_IMAGE_DESCRIPTOR_PARTITION_SUBSET",
+      "fixtureNonce": "4bed971b52c542019a196d1c0d8f9d5b",
+      "scope": "owned-image-same-type-partition",
+      "imageBytes": 536870912,
+      "target": {
+        "start": 1048576,
+        "bytes": 268435456
+      },
+      "sibling": {
+        "start": 270532608,
+        "bytes": 134217728
+      },
+      "before": {
+        "protectiveMBRAndPrimaryGPT": "c615f6fe4e7d2eaa3928fd27f63390ddaab836ad0d5f1e3a0a3f4f541c1101c6",
+        "backupGPT": "cdcd239069dcaf27a8b394cd04790ee8a7fa3e5bbef3b94aa9705ea74428b347",
+        "entireSibling": "2154a57953daff981278c22f53b7b48574761dd0ffc126b1a1ca78cf3e5f28a8",
+        "allBytesBeforeTarget": "96a3896560ad522f8bd17ba24b25fdd19d83bc503b2369e7b50613afa8b55b63",
+        "allBytesAfterTarget": "458444a4c7dc6fbb0a57f8385814fe4ff5b2da68f1205faf6a8702c5dfa69d26"
+      },
+      "wholeRegistryID": 4294979309,
+      "layoutBefore": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "targetRegistryID": 4294979317,
+      "exclusionBefore": [
+        {
+          "device": "/dev/disk12s1",
+          "flags": 0,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12s1",
+          "flags": 2,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 0,
+          "opened": true
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 2,
+          "errno": 16
+        }
+      ],
+      "formatter": {
+        "argv": [
+          "/sbin/newfs_msdos",
+          "-F",
+          "32",
+          "-v",
+          "FATPROOF",
+          "/dev/fd/3"
+        ],
+        "exit": 0,
+        "output": "",
+        "executableSHA256": "9c4967caa67cddcc6193025e521d7c8df6e13ab03a9fd172c34f894df7e77652"
+      },
+      "exclusionAfter": [
+        {
+          "device": "/dev/disk12s1",
+          "flags": 0,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12s1",
+          "flags": 2,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 0,
+          "opened": true
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 2,
+          "errno": 16
+        }
+      ],
+      "afterFormat": {
+        "protectiveMBRAndPrimaryGPT": "c615f6fe4e7d2eaa3928fd27f63390ddaab836ad0d5f1e3a0a3f4f541c1101c6",
+        "backupGPT": "cdcd239069dcaf27a8b394cd04790ee8a7fa3e5bbef3b94aa9705ea74428b347",
+        "entireSibling": "2154a57953daff981278c22f53b7b48574761dd0ffc126b1a1ca78cf3e5f28a8",
+        "allBytesBeforeTarget": "96a3896560ad522f8bd17ba24b25fdd19d83bc503b2369e7b50613afa8b55b63",
+        "allBytesAfterTarget": "458444a4c7dc6fbb0a57f8385814fe4ff5b2da68f1205faf6a8702c5dfa69d26"
+      },
+      "observed": {
+        "FilesystemName": "MS-DOS FAT32",
+        "FilesystemType": "msdos",
+        "VolumeName": "FATPROOF",
+        "WritableVolume": true,
+        "VolumeUUID": "83793F05-5BF5-311F-A3FC-F777E07775AF"
+      },
+      "layoutAfter": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "afterRemount": {
+        "protectiveMBRAndPrimaryGPT": "c615f6fe4e7d2eaa3928fd27f63390ddaab836ad0d5f1e3a0a3f4f541c1101c6",
+        "backupGPT": "cdcd239069dcaf27a8b394cd04790ee8a7fa3e5bbef3b94aa9705ea74428b347",
+        "entireSibling": "2154a57953daff981278c22f53b7b48574761dd0ffc126b1a1ca78cf3e5f28a8",
+        "allBytesBeforeTarget": "96a3896560ad522f8bd17ba24b25fdd19d83bc503b2369e7b50613afa8b55b63",
+        "allBytesAfterTarget": "458444a4c7dc6fbb0a57f8385814fe4ff5b2da68f1205faf6a8702c5dfa69d26"
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "reformatExisting": {
+        "exclusionBefore": [
+          {
+            "device": "/dev/disk12s1",
+            "flags": 0,
+            "errno": 16
+          },
+          {
+            "device": "/dev/disk12s1",
+            "flags": 2,
+            "errno": 16
+          },
+          {
+            "device": "/dev/disk12",
+            "flags": 0,
+            "opened": true
+          },
+          {
+            "device": "/dev/disk12",
+            "flags": 2,
+            "errno": 16
+          }
+        ],
+        "formatter": {
+          "argv": [
+            "/sbin/newfs_msdos",
+            "-F",
+            "32",
+            "-v",
+            "FATPROOF",
+            "/dev/fd/3"
+          ],
+          "exit": 0,
+          "output": "",
+          "executableSHA256": "9c4967caa67cddcc6193025e521d7c8df6e13ab03a9fd172c34f894df7e77652"
+        },
+        "exclusionAfter": [
+          {
+            "device": "/dev/disk12s1",
+            "flags": 0,
+            "errno": 16
+          },
+          {
+            "device": "/dev/disk12s1",
+            "flags": 2,
+            "errno": 16
+          },
+          {
+            "device": "/dev/disk12",
+            "flags": 0,
+            "opened": true
+          },
+          {
+            "device": "/dev/disk12",
+            "flags": 2,
+            "errno": 16
+          }
+        ],
+        "afterFormat": {
+          "protectiveMBRAndPrimaryGPT": "c615f6fe4e7d2eaa3928fd27f63390ddaab836ad0d5f1e3a0a3f4f541c1101c6",
+          "backupGPT": "cdcd239069dcaf27a8b394cd04790ee8a7fa3e5bbef3b94aa9705ea74428b347",
+          "entireSibling": "2154a57953daff981278c22f53b7b48574761dd0ffc126b1a1ca78cf3e5f28a8",
+          "allBytesBeforeTarget": "96a3896560ad522f8bd17ba24b25fdd19d83bc503b2369e7b50613afa8b55b63",
+          "allBytesAfterTarget": "458444a4c7dc6fbb0a57f8385814fe4ff5b2da68f1205faf6a8702c5dfa69d26"
+        },
+        "afterRemount": {
+          "protectiveMBRAndPrimaryGPT": "c615f6fe4e7d2eaa3928fd27f63390ddaab836ad0d5f1e3a0a3f4f541c1101c6",
+          "backupGPT": "cdcd239069dcaf27a8b394cd04790ee8a7fa3e5bbef3b94aa9705ea74428b347",
+          "entireSibling": "2154a57953daff981278c22f53b7b48574761dd0ffc126b1a1ca78cf3e5f28a8",
+          "allBytesBeforeTarget": "96a3896560ad522f8bd17ba24b25fdd19d83bc503b2369e7b50613afa8b55b63",
+          "allBytesAfterTarget": "458444a4c7dc6fbb0a57f8385814fe4ff5b2da68f1205faf6a8702c5dfa69d26"
+        },
+        "layoutAfter": [
+          {
+            "device": "disk12s1",
+            "offset": 1048576,
+            "size": 268435456,
+            "type": "Microsoft Basic Data"
+          },
+          {
+            "device": "disk12s2",
+            "offset": 270532608,
+            "size": 134217728,
+            "type": "Microsoft Basic Data"
+          }
+        ],
+        "oldCorpusRemovedAndNewCorpusVerified": true
+      },
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk12"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk12"
+        ]
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "exFAT",
+      "status": "PASSED_OWNED_IMAGE_DESCRIPTOR_PARTITION_SUBSET",
+      "fixtureNonce": "7ac9d339123540d3ae2f3266eb184f53",
+      "scope": "owned-image-same-type-partition",
+      "imageBytes": 536870912,
+      "target": {
+        "start": 1048576,
+        "bytes": 268435456
+      },
+      "sibling": {
+        "start": 270532608,
+        "bytes": 134217728
+      },
+      "before": {
+        "protectiveMBRAndPrimaryGPT": "13cd243addfe1e04caa5e39de8ca7ea9389b346e4c3bbe41d5b736beb52af28a",
+        "backupGPT": "ab2ada819d91273d31748439f7f6dab33f2f3085fe187ec16dd4b1e619dc3797",
+        "entireSibling": "dd3d9001f73f9d7030b5cf2576d368dfbeba0d37869bfd86f8fc601c811d3958",
+        "allBytesBeforeTarget": "88a7480601dea50c53c52dace92b649a12deeee035885dcd89c39bd73f9cc939",
+        "allBytesAfterTarget": "6aadd16e644dc66617787f8ceb6b1efabe86f1830ca288f8e23aaa6ce617dc53"
+      },
+      "wholeRegistryID": 4294979466,
+      "layoutBefore": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "targetRegistryID": 4294979474,
+      "exclusionBefore": [
+        {
+          "device": "/dev/disk12s1",
+          "flags": 0,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12s1",
+          "flags": 2,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 0,
+          "opened": true
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 2,
+          "errno": 16
+        }
+      ],
+      "formatter": {
+        "argv": [
+          "/sbin/newfs_exfat",
+          "-R",
+          "-v",
+          "EXFATPROOF",
+          "/dev/fd/3"
+        ],
+        "exit": 0,
+        "output": "Volume name      : EXFATPROOF\nPartition offset : 2048 sectors (1048576 bytes)\nVolume size      : 524288 sectors (268435456 bytes)\nBytes per sector : 512\nBytes per cluster: 32768\nFAT offset       : 128 sectors (65536 bytes)\n# FAT sectors    : 128\nNumber of FATs   : 1\nCluster offset   : 256 sectors (131072 bytes)\n# Clusters       : 8188\nVolume Serial #  : 6ab85410\nBitmap start     : 2\nBitmap file size : 1024\nUpcase start     : 3\nUpcase file size : 5836\nRoot start       : 4\n",
+        "executableSHA256": "93bd0b03913d2e93283ef057090681f2bb183e10ede50a60be4a8e508b994e85"
+      },
+      "exclusionAfter": [
+        {
+          "device": "/dev/disk12s1",
+          "flags": 0,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12s1",
+          "flags": 2,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 0,
+          "opened": true
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 2,
+          "errno": 16
+        }
+      ],
+      "afterFormat": {
+        "protectiveMBRAndPrimaryGPT": "13cd243addfe1e04caa5e39de8ca7ea9389b346e4c3bbe41d5b736beb52af28a",
+        "backupGPT": "ab2ada819d91273d31748439f7f6dab33f2f3085fe187ec16dd4b1e619dc3797",
+        "entireSibling": "dd3d9001f73f9d7030b5cf2576d368dfbeba0d37869bfd86f8fc601c811d3958",
+        "allBytesBeforeTarget": "88a7480601dea50c53c52dace92b649a12deeee035885dcd89c39bd73f9cc939",
+        "allBytesAfterTarget": "6aadd16e644dc66617787f8ceb6b1efabe86f1830ca288f8e23aaa6ce617dc53"
+      },
+      "observed": {
+        "FilesystemName": "ExFAT",
+        "FilesystemType": "exfat",
+        "VolumeName": "EXFATPROOF",
+        "WritableVolume": true,
+        "VolumeUUID": "2BBAE8C7-3ADC-31EF-A12E-D1981C37326A"
+      },
+      "layoutAfter": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "afterRemount": {
+        "protectiveMBRAndPrimaryGPT": "13cd243addfe1e04caa5e39de8ca7ea9389b346e4c3bbe41d5b736beb52af28a",
+        "backupGPT": "ab2ada819d91273d31748439f7f6dab33f2f3085fe187ec16dd4b1e619dc3797",
+        "entireSibling": "dd3d9001f73f9d7030b5cf2576d368dfbeba0d37869bfd86f8fc601c811d3958",
+        "allBytesBeforeTarget": "88a7480601dea50c53c52dace92b649a12deeee035885dcd89c39bd73f9cc939",
+        "allBytesAfterTarget": "6aadd16e644dc66617787f8ceb6b1efabe86f1830ca288f8e23aaa6ce617dc53"
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "reformatExisting": {
+        "exclusionBefore": [
+          {
+            "device": "/dev/disk12s1",
+            "flags": 0,
+            "errno": 16
+          },
+          {
+            "device": "/dev/disk12s1",
+            "flags": 2,
+            "errno": 16
+          },
+          {
+            "device": "/dev/disk12",
+            "flags": 0,
+            "opened": true
+          },
+          {
+            "device": "/dev/disk12",
+            "flags": 2,
+            "errno": 16
+          }
+        ],
+        "formatter": {
+          "argv": [
+            "/sbin/newfs_exfat",
+            "-R",
+            "-v",
+            "EXFATPROOF",
+            "/dev/fd/3"
+          ],
+          "exit": 0,
+          "output": "Volume name      : EXFATPROOF\nPartition offset : 2048 sectors (1048576 bytes)\nVolume size      : 524288 sectors (268435456 bytes)\nBytes per sector : 512\nBytes per cluster: 32768\nFAT offset       : 128 sectors (65536 bytes)\n# FAT sectors    : 128\nNumber of FATs   : 1\nCluster offset   : 256 sectors (131072 bytes)\n# Clusters       : 8188\nVolume Serial #  : 6ab85415\nBitmap start     : 2\nBitmap file size : 1024\nUpcase start     : 3\nUpcase file size : 5836\nRoot start       : 4\n",
+          "executableSHA256": "93bd0b03913d2e93283ef057090681f2bb183e10ede50a60be4a8e508b994e85"
+        },
+        "exclusionAfter": [
+          {
+            "device": "/dev/disk12s1",
+            "flags": 0,
+            "errno": 16
+          },
+          {
+            "device": "/dev/disk12s1",
+            "flags": 2,
+            "errno": 16
+          },
+          {
+            "device": "/dev/disk12",
+            "flags": 0,
+            "opened": true
+          },
+          {
+            "device": "/dev/disk12",
+            "flags": 2,
+            "errno": 16
+          }
+        ],
+        "afterFormat": {
+          "protectiveMBRAndPrimaryGPT": "13cd243addfe1e04caa5e39de8ca7ea9389b346e4c3bbe41d5b736beb52af28a",
+          "backupGPT": "ab2ada819d91273d31748439f7f6dab33f2f3085fe187ec16dd4b1e619dc3797",
+          "entireSibling": "dd3d9001f73f9d7030b5cf2576d368dfbeba0d37869bfd86f8fc601c811d3958",
+          "allBytesBeforeTarget": "88a7480601dea50c53c52dace92b649a12deeee035885dcd89c39bd73f9cc939",
+          "allBytesAfterTarget": "6aadd16e644dc66617787f8ceb6b1efabe86f1830ca288f8e23aaa6ce617dc53"
+        },
+        "afterRemount": {
+          "protectiveMBRAndPrimaryGPT": "13cd243addfe1e04caa5e39de8ca7ea9389b346e4c3bbe41d5b736beb52af28a",
+          "backupGPT": "ab2ada819d91273d31748439f7f6dab33f2f3085fe187ec16dd4b1e619dc3797",
+          "entireSibling": "dd3d9001f73f9d7030b5cf2576d368dfbeba0d37869bfd86f8fc601c811d3958",
+          "allBytesBeforeTarget": "88a7480601dea50c53c52dace92b649a12deeee035885dcd89c39bd73f9cc939",
+          "allBytesAfterTarget": "6aadd16e644dc66617787f8ceb6b1efabe86f1830ca288f8e23aaa6ce617dc53"
+        },
+        "layoutAfter": [
+          {
+            "device": "disk12s1",
+            "offset": 1048576,
+            "size": 268435456,
+            "type": "Microsoft Basic Data"
+          },
+          {
+            "device": "disk12s2",
+            "offset": 270532608,
+            "size": 134217728,
+            "type": "Microsoft Basic Data"
+          }
+        ],
+        "oldCorpusRemovedAndNewCorpusVerified": true
+      },
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk12"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk12"
+        ]
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "HFSPlus",
+      "status": "FAILED",
+      "fixtureNonce": "69317f6ceb104fc0967602631e47048e",
+      "scope": "owned-image-same-type-partition",
+      "imageBytes": 536870912,
+      "target": {
+        "start": 1048576,
+        "bytes": 268435456
+      },
+      "sibling": {
+        "start": 270532608,
+        "bytes": 134217728
+      },
+      "before": {
+        "protectiveMBRAndPrimaryGPT": "0de74c18bdb5051444c7f872b2bd17c599ee13c3fa8504fdae2c761c2968bea2",
+        "backupGPT": "5904ddffe8107f09b546232077fa9920e47c04b3ef724c2a8e90782ce7e9a6f3",
+        "entireSibling": "b78206bf64dcafc9b0f14db1b336116327f273511d45fb4965d94eb08e49646c",
+        "allBytesBeforeTarget": "6d8aeda4eed306c512d32708e5f35197dc29930900798f77371d2d5620011c0b",
+        "allBytesAfterTarget": "2ee95b430448dee7e187ff1726e7b3f25fcc60803c514343291587fb808836e0"
+      },
+      "wholeRegistryID": 4294979608,
+      "layoutBefore": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Apple_HFS"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "targetRegistryID": 4294979616,
+      "exclusionBefore": [
+        {
+          "device": "/dev/disk12s1",
+          "flags": 0,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12s1",
+          "flags": 2,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 0,
+          "opened": true
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 2,
+          "errno": 16
+        }
+      ],
+      "formatter": {
+        "argv": [
+          "/sbin/newfs_hfs",
+          "-J",
+          "-v",
+          "HFSPROOF",
+          "/dev/fd/3"
+        ],
+        "exit": 1,
+        "output": "newfs_hfs: cannot create filesystem on /dev/r3: No such file or directory\n",
+        "executableSHA256": "ea0e88daf8d64f018c7a540c4888584d812b0d71583f02621d15067a946f2e3d"
+      },
+      "exclusionAfter": [
+        {
+          "device": "/dev/disk12s1",
+          "flags": 0,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12s1",
+          "flags": 2,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 0,
+          "opened": true
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 2,
+          "errno": 16
+        }
+      ],
+      "afterFormat": {
+        "protectiveMBRAndPrimaryGPT": "0de74c18bdb5051444c7f872b2bd17c599ee13c3fa8504fdae2c761c2968bea2",
+        "backupGPT": "5904ddffe8107f09b546232077fa9920e47c04b3ef724c2a8e90782ce7e9a6f3",
+        "entireSibling": "b78206bf64dcafc9b0f14db1b336116327f273511d45fb4965d94eb08e49646c",
+        "allBytesBeforeTarget": "6d8aeda4eed306c512d32708e5f35197dc29930900798f77371d2d5620011c0b",
+        "allBytesAfterTarget": "2ee95b430448dee7e187ff1726e7b3f25fcc60803c514343291587fb808836e0"
+      },
+      "error": "Formatter refused inherited descriptor; no pathname fallback",
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk12"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk12"
+        ]
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    }
+  ]
+}

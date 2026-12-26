@@ -1,0 +1,107 @@
+# Existing NTFS mount candidate — 2026-09-27
+
+Status: **implemented and owned-image qualified subset; a Finder-extension revision is being qualified; production integration and Windows writable compatibility remain separate**. This is a new provider candidate. Frozen local7/local8 payloads, their Darwin/volume-icon patches, protected installation and physical disks were not changed by this work. The frozen table below records the earlier candidate; newer results are recorded separately.
+
+## The writable boundary
+
+The pinned NTFS-3G 2026.9.18 source archive is `bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf`. Upstream `ntfs_device_mount()` calls `ntfs_volume_startup()` first, opening its device writable for a writable request. It subsequently checks hibernation and `$LogFile`. `norecover` prevents the journal-reset branch but does not reject a dirty-bit-only volume and does not suppress `fix_txf_data()`'s nonresident root `$TXF_DATA` conversion. A writable health probe using that entry point can mutate the inspected filesystem.
+
+The isolated [builder](../../LocalSetup/NTFS/ExistingVolume/build-candidate.py) inserts mandatory admission in `ntfs_open()` **before its sole call to `ntfs_mount()`**. Writable execution accepts only literal `/dev/fd/3` and refuses recovery/hibernation-removal options. Admission uses `NTFS_MNT_RDONLY | NTFS_MNT_FORENSIC`, custom bounded read callbacks, denied/counting write callbacks, and no mutating ioctls. It closes that read-only libntfs volume before the upstream writable call. Refusal exits 78 with the fixed `TERNDRIVE_EXISTING_REFUSED_V1 reason=<fixed-token> writes=0` marker; a denied write attempt instead exits 79. Successful admission emits a different marker. Helper integration must bind these meanings to the exact candidate, require process exit/log completion and absence of a mount, and retain uncertainty for subsequent engine failures.
+
+## Original conservative admission scope
+
+[The guard](../../LocalSetup/NTFS/ExistingVolume/ntfs-existing-admission.h) admits only NTFS 3.1 with zero volume flags, logical sectors of 512 bytes, clusters of 4096 bytes, 1024-byte MFT records, and matching primary/backup boot sectors describing the exact held extent. Extents are bounded to 512 GiB and the initialized MFT to 131,072 records. Whole physical allocation bitmaps, mapping pairs and directory enumeration are bounded; scanning has a monotonic time budget. Regular-file fixtures are additionally limited to 1 GiB, one link and the ordinary user's ownership.
+
+The guard rejects dirty/unsupported flags; active, short or unknown hibernation headers; dirty, malformed, cached-metadata or unknown journal states; encryption/compression/sparse-user markers; reparse points including WOF; attribute lists and extension records; logged utility streams including nonresident `$TXF_DATA`; unknown attribute types; malformed attributes/runlists, crosslinked/unallocated/unaccounted clusters and detected inconsistent MFT/directory references. The standard all-hole `$BadClus:$Bad` stream is handled explicitly, as are the fixed system view-index records created by the pinned formatter. Every cluster is checked; the backup boot sector is outside the cluster count and grants no exception for the final ordinary cluster.
+
+This is deliberately narrower than all valid NTFS. It is not a complete NTFS consistency checker, malware scanner or proof of arbitrary Windows feature compatibility. Exceeding a bound or encountering unsupported/unknown state refuses writing without repair. The older health probe's `clean-synthetic-subset` result remains insufficient for production admission; this candidate does not turn that probe into a write authorization.
+
+## Descriptor and privilege contract
+
+The new [launcher](../../LocalSetup/NTFS/ExistingVolume/launcher.c) has two closed commands: `mount-existing-kernel UID GID TOKEN LABEL` and `mount-existing-readonly UID GID TOKEN LABEL`. Its worker location is fixed at `/Library/Application Support/TernDrive/Providers/NTFS/2026.9.18-existing1/bin/ntfs-3g`. The launcher requires authenticated helper/root entry, validates fixed argument shapes and inherited block descriptors, creates a no-follow protected mount namespace, drops all credentials, closes unrelated descriptors, and executes an ordinary-user worker with fixed environment and options. It shares the frozen reviewed label encoder and `native_xattr,streams_interface=openxattr,windows_names,norecover` preset and fixed protected app icon path. No caller can supply an executable, device pathname, mount destination or arbitrary options.
+
+Writable mode retains fd3 `O_RDWR`; optional fd4 must be `O_RDONLY` and match block identity (`st_rdev`, `st_dev`, `st_ino`). Invalid-present fd4 refuses. When fd4 is absent, inspection uses only `pread`/read/seek through the same retained fd3, with no writable callback. This fallback preserves exclusive IOMedia ownership. Root independently observed that both block and raw read-only partition opens return `EBUSY` under the retained exclusive partition lease on this host. A helper-owned whole-device read-only pin remains separate. No device node is reopened or chmodded after credential drop.
+
+Read-only mode requires fd3 `O_RDONLY` and no inspection descriptor. The isolated Darwin adapter duplicates the inherited capability for either access mode. It uses `fstat(3)` for the literal operand: on this host `stat("/dev/fd/3")` reports a different `st_dev` for regular files. Ordinary path operands retain upstream behavior, but this worker rejects them before mounting. The qualified volume-icon forwarding patch is applied unchanged.
+
+## Evidence and limitations
+
+The exact source and artifact hashes, complete case results, full-image hashes, failed attempts and cleanup receipts are recorded with the fixture evidence. The current candidate is ad-hoc signed for ordinary-user fixture execution. Personal signing, protected ownership, helper plans/auto-mount lifecycle and installed UI integration require their own exact-artifact checks.
+
+The preflight matrix includes clean populated and empty images, independent read-only and retained-exclusive descriptor paths, dirty flags, unsupported version/flags, hibernation, malformed journal, backup/geometry corruption, crosslinked and unallocated data, malformed runs/sizes, an orphan final cluster, nonresident TXF, EFS/compression/reparse/WOF markers, attribute-list/extension/unknown attributes and invalid descriptor contracts. Synthetic feature markers prove refusal of those encodings; they are not genuine encrypted/compressed Windows histories. Actual worker refusal cases additionally exercise recovery and hibernation-removal options. Every refused image is hashed in full before and after.
+
+The mount matrix starts with already populated files, including Unicode and literal `._` companions. It writes and renames a new file with native attributes, normally unmounts, independently reads bytes offline, remounts writable using only the retained fd3 inspection fallback, and checks all original/new bytes and attributes. A final `O_RDONLY` mount refuses file creation and leaves the full image hash unchanged. Normal unmount, worker exit and owned-image detach are recorded separately. No physical drive, installed helper or genuine Windows round trip is inferred from these results.
+
+An independent C review identified a mistaken final-cluster exemption in allocation accounting. It was removed, and a fixture that sets just that ordinary cluster's bitmap bit now refuses with an unchanged image. The reviewer verified closure and reported no remaining actionable source finding. Earlier candidate attempts remain historical: one regular-file mount stopped before opening because of the Darwin `stat`/`fstat` difference; the first GPT wrapper attempt stopped before worker launch because the current OS uses `WholeDisk` instead of `Whole`. That exact self-owned attachment was rebound by backing image/partition UUID/size and normally detached; its separate recovery receipt is retained.
+
+A genuine Windows Server Evaluation VM workstream produced a separate owned MBR/NTFS fixture and explicit leases. Its read-only, failed 256 MiB check and passed 512 MiB round-trip results are recorded below; NTFS-3G-only tests do not establish Windows compatibility.
+
+## Frozen fixture candidate and results
+
+[Portable evidence](../../Tests/ProviderQualification/NTFS/existing_mount_evidence_2026-09-27.json) binds the source files, raw records, historical failures and cleanup receipts. Its SHA-256 is `035c7daad9bcab98a4fde850f562bedd04ce0fc20cfa1e60eaeaa43b26f06bfd`.
+
+| Artifact/result | Frozen identity or observed result |
+| --- | --- |
+| Candidate directory | `.build/existing-ntfs-candidate/candidate-bq4enrav` |
+| Build record SHA-256 | `0a2a997c9f295b5b9f727f07d2e5f6c34cc5e23e78a5d4ff6a191fea8cc20972` |
+| Worker SHA-256 | `6a87a7564fdf088f29433f5d42001ba39756505c5439811b48a40e06649452b0` |
+| Launcher SHA-256 | `e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7` |
+| Guard source SHA-256 | `f559c5c66314517f91a9dabdb3cfce98d526f2678c2557ac01f4abd6942a5e6d` |
+| Launcher source SHA-256 | `f0bd241311069d9715f74622044253f77802735f1f6de8fa4c459a008ba80b59` |
+| Fixed label/options header SHA-256 | `cd029138296f2887d539191e0f3f8d9a30c0b5dacdccc875c8375caf50a03cf1` |
+| Builder SHA-256 | `51c236f57147bc0b51533c9cb976ffc10673ff25c7ad291c65dc49e31c52e954` |
+| macFUSE library SHA-256 | `e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655` (unchanged) |
+| Immutable admission | 30/30; zero write callbacks and unchanged whole-image hashes |
+| Actual worker refusals | 29/29; exit 78, fixed refusal marker, zero writes, no mounts/live workers, unchanged hashes |
+| Regular-image mount matrix | 29/29 checks; three normal unmounts and worker exits |
+| Owned GPT/block matrix | 29/29 checks; three normal unmounts and worker exits; normal owned-image detach |
+| Launcher boundary | Seven compile/ordinary-user refusal/self-check cases; privileged execution not claimed |
+| Shared label/options boundary | 557 cases, including malformed UTF-8 and option-injection attempts |
+
+The block matrix formats/populates a **regular 512 MiB file offline**, copies its exact extent into a newly constructed self-owned GPT Microsoft Basic Data partition, and attaches only that image. It binds image inode/size, GPT UUID/offset/length, IOMedia generation, block descriptor identity and actual mount identity. Writable passes retain exclusive partition fd3 and a separate whole read-only pin; competing raw readers/writers are observed refused. No formatter runs on the attached block device. The read-only phase uses an actual `O_RDONLY` block descriptor. Before normal image detach, the harness checks normal filesystem unmount and worker exit, releases pins and revalidates the exact backing image association. This is fixture cleanup, not installed helper eject qualification.
+
+All entrypoints are explicit opt-in tests with no device/path arguments:
+
+```sh
+python3 LocalSetup/NTFS/ExistingVolume/build-candidate.py --build-existing-candidate
+python3 Tests/ProviderQualification/NTFS/existing_worker_refusals.py --run-owned-worker-refusals
+python3 Tests/ProviderQualification/NTFS/existing_mount.py --run-owned-existing-mount
+python3 Tests/ProviderQualification/NTFS/existing_block_mount.py --run-owned-existing-block-mount
+python3 Tests/ProviderQualification/NTFS/existing_launcher_check.py
+```
+
+Building again creates a new candidate and changes the `latest.json` pointer; it does not replace the frozen directory. Mount tests require the shared qualification slot. Do not infer qualification for a rebuilt or personally signed binary from the hashes above; bind and repeat the relevant exact-artifact checks.
+
+## Genuine Windows observations
+
+The Windows Server 2022 Evaluation fixture was formatted and populated by the Microsoft NTFS driver, cleanly checked and offlined, then handed over after QEMU exited. Its original 1,071,644,672-byte partition had SHA-256 `fe4196fb466cac9f42dce22b017742ba808129e2d716c5cb2c515e3556089706`. The frozen worker mounted it with a real `O_RDONLY` descriptor: **all 66 Windows-origin file hashes and sizes matched**, creation returned `EROFS`, normal unmount completed and the worker exited zero. The complete partition hash was unchanged. Raw result: `.build/provider-native-xattrs/fixture-windows-readonly-q0zrfb5q/result.json`, SHA-256 `2de50aed84654579e46b7a1bee85235d69a4499b4590edc63d3b1a35cd872f4f`. This is genuine Windows **read-only** compatibility evidence, not writable admission.
+
+Immutable inspection found volume flag `0x0080`, a clean offline journal and two resident `$TXF_DATA` streams, at the root and `$Extend/$RmMetadata/$Txf`. The original guard refused the volume. Controlled, separately owned Windows clones established a bidirectional mapping: documented per-volume `fsutil 8dot3name set T:0` changed the flag from 128 to zero; `set T:1` changed it back to 128. The global setting stayed 2, all 66 hashes survived and both clones passed read-only `chkdsk` before normal offline/shutdown. These observations identify short-name-creation policy; they do not establish TxF inactivity. Exact resident payload matching alone is insufficient to admit transactional metadata. Resident/nonresident logged utility streams remain denied.
+
+A separate 256 MiB NTFS-3G-origin fixture passed all five file hashes in Windows, including Unicode and a literal `._` file, and Windows wrote a return file. **The Windows check failed:** read-only `chkdsk` exited 3 and requested a log-file size adjustment. No repair or `/scan` ran. The return image was quarantined after ordinary guest shutdown; immutable macOS diagnostics still reported a clean 1,339,392-byte journal and resident root TxF, with no writes or full-image change. Thus a clean dirty bit/journal probe cannot overrule a failed Windows check. The formatter's size formula drops from a 2 MiB journal at 200 MiB to approximately volume/200 above that threshold; the resulting 1308 KiB matches this fixture's report. This is an investigated compatibility hypothesis, not yet a proven fix. The complete failed record remains in Windows case `664b027b-e912-4e23-9678-f473a1d943d9`.
+
+## Finder attribute-list revision
+
+An actual Finder folder duplicate copied ten synthetic WAV files with exact payloads and native Finder/resource-fork attributes and created no `._` companions. Its next writable mount was refused by the original guard: Finder's persistent copy-source/checkpoint streams forced an NTFS attribute list and an extension record on the copied directory. The failed attempt is preserved at `.build/provider-native-xattrs/fixture-existing-media-a6om9a0m/result.json`; normal unmount/worker exit completed. An earlier attempt stopped at an overly strict NFC filename spelling assertion; Finder had emitted the equivalent NFD spelling. The fixture now starts with explicit NFD spelling and continues to require exact destination names.
+
+The revised guard validates every allocated raw record and its allocation first. It then checks base-only attribute lists of at most 64 KiB, 256 entries and 32 extension records, with bounded aligned lengths/names, zero padding, exact record sequences, base ownership, unique attribute instances and complete one-to-one attribute coverage. Nested lists, cycles, stale/inactive references and split nonresident streams remain refused. All coverage checks finish before directory enumeration begins; every new pass shares the monotonic inspection budget. Independent review caught and closed a premature directory-enumeration ordering issue. The new source retains the same read-only callbacks and zero-write refusal boundary.
+
+The isolated engine additionally names `0x0080` as the qualified short-name policy flag and preserves its existing value in every volume flag write, even when a caller omits it. The guard accepts only zero or that policy bit; dirty and all other unknown flags still refuse. A direct fixture test exercised the actual libntfs flag writer through dirty/clean transitions for both policy settings and verified both on-disk volume records afterward. The existing production/fresh provider payloads were not edited.
+
+The final revised ad-hoc candidate is `.build/existing-ntfs-candidate/candidate-0j40bglt`, worker SHA-256 `83d2f2188a40781465ca4e4a2726b05cc4380423103e303e8099032d7306509b`, build record `befddb3224b1b7b591172223830a82fe91b6ed06564b64a4ca52017c82912224`, guard `f6452ace09a52fdff0704b1bd94b87c8660bf58c02f6c31db528df4a69eb7389`, builder `e462d892c6e3abd3385402511d0bdb473af63363f80a70ed776c2e082800f2b4`. Launcher and macFUSE library hashes remain exactly those in the earlier table.
+
+[Revised portable evidence](../../Tests/ProviderQualification/NTFS/existing_mount_revision_2026-09-27.json) preserves the successful and failed records. The final worker passed 33 immutable admission cases, 31 actual-worker refusals, 21 attribute-list cases including 20 actual-worker refusals, and both real volume-flag writer cases. Refused cases left complete image hashes unchanged. The actual Finder **folder** duplicate then passed 193 checks through writable/read-only remounts, including ten exact payload names/hashes, native metadata, no generated AppleDouble companions and separate literal `._` preservation. Its three mounts preserved short-name policy 128. The regular-image matrix passed 31 checks with policy zero; the block matrix passed 29 checks and normal owned-GPT detach. A repeat genuine Windows read-only pass verified all 66 files and unchanged full-image bytes. These were ten normal mount/unmount/worker-exit lifecycles in total.
+
+The failed fixture-only 64 MiB flag-oracle reuse at 256 MiB is also preserved; it stopped before mount. A new regular-file oracle validates the harness's explicit 64/256/512 MiB sizes and both protected MFT volume records. No production source change was needed for that harness error. The final normally detached 512 MiB modified block extent was extracted into a new owned regular partition image and leased separately for the Windows journal-size comparison.
+
+## Passed 512 MiB Windows round trip, renewed write admission still refused
+
+Windows case `57c2ab33-4ab9-42a0-9783-a128541d5b00` imported the exact final worker's populated 512 MiB block extent after normal unmount and detach. Microsoft NTFS verified all five original default-stream sizes/hashes, including Unicode and a literal `._` file, wrote `WindowsRoundTrip.txt`, reported a clear dirty bit and passed read-only `chkdsk` with exit zero and “found no problems.” Its journal was 2620 KiB. The guest offlined normally, shut down and QEMU exited zero. No format, repair or scan command ran. This supports the size-related journal hypothesis but does not explain every cause of the preserved 256 MiB failure or qualify a formatter change.
+
+The independently leased Windows return had SHA-256 `d7c686935fd88b9a813b6c07dc0591e8caaf76d39f224b2aa1d86c5ed14b6ddb`. Immutable diagnostics found flags zero, no hibernation, a clean 2,682,880-byte `$LogFile` and resident root `$TXF_DATA`. The current production admission probe refused `unsupported-attribute-type`, with zero write callbacks and identical full-image hashes. A real `O_RDONLY` mount using the same `83d2f218…` worker then verified all **six** files, refused creation with `EROFS`, unmounted normally and exited zero. The full return-image hash remained unchanged. The exact lease was released after verification.
+
+This is an observed **macOS writable → Windows read/write/check → macOS read-only** round trip for an owned 512 MiB NTFS-3G-origin volume. It does not establish renewed writable admission after Windows adds TxF, generic Windows-created writing, metadata preservation across Windows or physical-device compatibility. The ordinary Windows-created 66-file fixture likewise remains read-only under this guard.
+
+[Windows round-trip evidence](../../Tests/ProviderQualification/NTFS/existing_windows_roundtrip_2026-09-27.json), SHA-256 `5af6ca789cd09161e93f5da263f1c75e36b0af95c5aca0cb47c0477c4c3d0836`, binds the guest events, incoming lease release, immutable diagnostics, six-file read-only proof and previous 256 MiB failure. It also preserves an initial new-return snapshot compilation refusal: the fixture helper originally allowed only the first Windows lease. The helper now has an exact two-case path/inode/size allowlist; that failed attempt created no mount or worker.
+
+Further read-only inventory of the original Windows-created fixture found `$Tops` (100-byte unnamed stream and 1 MiB `$T` stream), a 64 KiB `$TxfLog.blf`, and two 2 MiB transaction-log containers. The complete 95-record/directory-index observation is `.build/existing-ntfs-fixtures/windows-txf-inventory-ofu53jel/result.json`, SHA-256 `552eb058f6de84fa6508584085e95430fc70d9fec2cb533dca392d86b8baf4f0`; full-image bytes remained unchanged and write callbacks were zero. This rules out an absent-log shortcut for the fixture. The initial diagnostic's overly small MFT bitmap buffer bound refused before emitting a report; its unchanged-image failure receipt is retained separately. [TxF source research](ntfs-txf-admission-research.md) records the format gaps and next Windows state-oracle experiment. No frozen guard or engine bytes changed during that investigation.

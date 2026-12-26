@@ -1,0 +1,77 @@
+--- a/src/ntfs-3g_common.c
++++ b/src/ntfs-3g_common.c
+@@ -678,7 +678,13 @@
+ 				
+ 				/* Canonicalize device name (mtab, etc) */
+ 				popts->arg_device = optarg;
+-				if (!ntfs_realpath_canonicalize(optarg,
++				/* The helper passes only admitted descriptor 3. Darwin realpath
++				 * rewrites fdescfs operands to nonexistent /dev/fd/basename paths.
++				 * Preserve this exact inherited descriptor; all other inputs keep
++				 * upstream canonicalization and the helper never admits them. */
++				if (!strcmp(optarg, "/dev/fd/3")) {
++					memcpy(popts->device, "/dev/fd/3", sizeof("/dev/fd/3"));
++				} else if (!ntfs_realpath_canonicalize(optarg,
+ 						popts->device)) {
+ 					ntfs_log_perror("%s: Failed to access "
+ 					     "volume '%s'", EXEC_NAME, optarg);
+--- a/src/ntfs-3g.c
++++ b/src/ntfs-3g.c
+@@ -4439,6 +4439,24 @@
+ 		goto err_out;
+ 	}
+ 
++#if defined(__APPLE__) && defined(__MACH__)
++	/* macFUSE has no Linux fuseblk backend. Only the helper's fixed,
++	 * inherited writable block descriptor uses ordinary userspace FUSE.
++	 * All other block operands retain the upstream privilege policy. */
++	if (!strcmp(opts.device, "/dev/fd/3") && S_ISBLK(sbuf.st_mode)) {
++		struct stat inherited;
++		int inherited_flags = fcntl(3, F_GETFL);
++
++		if (inherited_flags >= 0 &&
++		    (inherited_flags & O_ACCMODE) == O_RDWR &&
++		    !fstat(3, &inherited) && S_ISBLK(inherited.st_mode) &&
++		    inherited.st_dev == sbuf.st_dev &&
++		    inherited.st_ino == sbuf.st_ino &&
++		    inherited.st_rdev == sbuf.st_rdev)
++			fstype = FSTYPE_FUSE;
++	}
++#endif
++
+ #if !(defined(__sun) && defined (__SVR4))
+ 	/* Always use fuseblk for block devices unless it's surely missing. */
+ 	if (S_ISBLK(sbuf.st_mode) && (fstype != FSTYPE_FUSE))
+--- a/libntfs-3g/unix_io.c
++++ b/libntfs-3g/unix_io.c
+@@ -140,7 +140,29 @@
+ 	 */ 
+ 	if (!NDevBlock(dev) && (flags & O_RDWR) == O_RDWR)
+ 		flags |= O_EXCL;
+-	*(int*)dev->d_private = open(dev->d_name, flags);
++#if defined(__APPLE__) && defined(__MACH__)
++	/* The fixed helper operand delegates an already-open capability. Darwin
++	 * open("/dev/fd/3") rechecks vnode permissions after the UID drop; dup
++	 * retains the admitted open file without reopening the device node. */
++	if (!strcmp(dev->d_name, "/dev/fd/3") && flags == O_RDWR &&
++	    S_ISBLK(sbuf.st_mode)) {
++		struct stat inherited;
++		int inherited_flags = fcntl(3, F_GETFL);
++
++		if (inherited_flags >= 0 &&
++		    (inherited_flags & O_ACCMODE) == O_RDWR &&
++		    !fstat(3, &inherited) && S_ISBLK(inherited.st_mode) &&
++		    inherited.st_dev == sbuf.st_dev &&
++		    inherited.st_ino == sbuf.st_ino &&
++		    inherited.st_rdev == sbuf.st_rdev) {
++			*(int*)dev->d_private = dup(3);
++		} else {
++			errno = EBADF;
++			*(int*)dev->d_private = -1;
++		}
++	} else
++#endif
++		*(int*)dev->d_private = open(dev->d_name, flags);
+ 	if (*(int*)dev->d_private == -1) {
+ 		err = errno;
+ 			/* if permission error and rw, retry read-only */

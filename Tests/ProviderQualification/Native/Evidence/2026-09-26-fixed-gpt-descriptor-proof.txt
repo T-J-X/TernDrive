@@ -1,0 +1,28 @@
+Building for debugging...
+[Computing dependencies]
+[3 / 21] FilesystemProviders
+[6 / 19] FilesystemProvidersTests-product
+[13 / 24] HelperRuntime
+[18 / 28] HelperRuntime
+[19 / 29] HelperRuntime
+[23 / 29] HelperRuntimeTests-product
+[26 / 30] HelperRuntimeTests-product
+Build complete! (2.02 secs)
+◇ Test run started.
+↳ Testing Library Version: 2078
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test ownedImageFixedGPTAndTerminalEject() started.
+FIXED GPT INDEPENDENT APPLE READBACK:
+    start     size  index  contents
+        0        1         PMBR
+        1        1         Pri GPT header
+        2       32         Pri GPT table
+       34     2014         
+     2048  1044480      1  GPT part - EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+  1046528     2015         
+  1048543       32         Sec GPT table
+  1048575        1         Sec GPT header
+
+OWNED IMAGE FIXED GPT PASSED: exclusive descriptor write; cache sync; independent Apple GPT header/backup/table readback; exact IOMedia extent; normal unmount; terminal descriptor eject
+✔ Test ownedImageFixedGPTAndTerminalEject() passed after 2.293 seconds.
+✔ Test run with 1 test in 0 suites passed after 2.293 seconds.

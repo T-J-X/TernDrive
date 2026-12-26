@@ -1,0 +1,41 @@
+{
+  "recordedAtUTC": "2026-09-30T05:51:33.016144+00:00",
+  "method": "documented Codex app-server JSON-RPC over private stdio",
+  "cliVersion": "0.148.0",
+  "status": "saved-chats-initial-turns-blocked",
+  "blocker": "The installed Codex CLI's ChatGPT backend returned HTTP 400: The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account.",
+  "requested": {
+    "model": "gpt-6.1-sol",
+    "reasoningEffort": "ultra",
+    "mode": "Fast",
+    "requestTier": "priority"
+  },
+  "automaticImplementationStarted": false,
+  "threads": {
+    "orchestrator": {
+      "id": "01a0f0da-79a9-7821-b403-0e0d9d051780",
+      "title": "TernDrive \u2014 polish orchestration",
+      "model": "gpt-6.1-sol",
+      "reasoningEffort": "ultra",
+      "requestedServiceTier": "priority",
+      "initialTurnStatus": "failed",
+      "persistedReadBackId": "01a0f0da-79a9-7821-b403-0e0d9d051780",
+      "successfulInference": false,
+      "fastTierVerified": false
+    },
+    "worker": {
+      "id": "01a0f0da-8042-70a0-b5f9-11bc0e404b66",
+      "title": "TernDrive \u2014 polish implementation",
+      "model": "gpt-6.1-sol",
+      "reasoningEffort": "ultra",
+      "requestedServiceTier": "priority",
+      "initialTurnStatus": "failed",
+      "persistedReadBackId": "01a0f0da-8042-70a0-b5f9-11bc0e404b66",
+      "successfulInference": false,
+      "fastTierVerified": false
+    }
+  },
+  "projectAndUserDefaultsVerified": true,
+  "modelSubstituted": false,
+  "physicalMediaTouched": false
+}

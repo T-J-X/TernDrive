@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "generator": "built-in image_gen",
+  "reference": "/tmp/codex-remote-attachments/01a0dfe6-56fa-7330-b74b-c736c75664ca/3B7B9EBA-67F3-4E22-9298-327AB0FA0F82/1-Photo-1.jpg",
+  "variants": {
+    "teal": {
+      "path": "/Users/terry/.codex/generated_images/01a0e078-22aa-7d91-bc5e-334e124329e8/exec-11881ad2-a169-4c4d-b967-3318676fcb07.png",
+      "prompt": "Use case: background-extraction. Asset type: production macOS application icon, 1024 × 1024 RGBA PNG. Input image 1 is the edit target and the exact visual reference. Create a faithful, clean app-icon master from this image. Preserve the complete glossy deep teal rounded squircle, its raised rim and subtle cyan highlights, the warm ivory folded-paper origami tern flying toward the right, its tiny dark eye, small orange beak, two swept wings, exactly three teal cutouts in the left wing, and the elegant forked tail. Keep the reference's composition, proportions, colors, realistic paper folds and shading. Change only the exterior white background to genuine transparent alpha, with clean antialiased edges. Keep the whole icon centered at the same scale with approximately 60–70 pixels of transparent padding around the squircle inside the 1024px square canvas. The teal tile remains opaque. Preserve crisp readable details at small Dock sizes; no letters, words, watermark, border outside the icon, or extra objects."
+    },
+    "midnight": {
+      "path": "/Users/terry/.codex/generated_images/01a0e078-22aa-7d91-bc5e-334e124329e8/exec-64f65074-a75b-4c31-8461-0ff7b9746f54.png",
+      "prompt": "Use case: precise-object-edit. Edit target: the attached TernDrive application icon. Create the Midnight color variant. Change only the glossy tile and its rim from teal to deep midnight navy blue, with restrained cool sapphire highlights. Preserve the exact cream ivory origami tern shape, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions, tail, silhouette, placement, tile geometry and transparent padding. The bird and composition must be identical to the reference. Keep the tile opaque and exterior genuinely transparent. Production macOS app icon, square 1024 × 1024 RGBA PNG, crisp clean edges, no words, no extra objects, no new background."
+    },
+    "ice": {
+      "path": "/Users/terry/.codex/generated_images/01a0e078-22aa-7d91-bc5e-334e124329e8/exec-e219df1b-302a-41ae-a527-ff1b29b0bad5.png",
+      "prompt": "Use case: precise-object-edit. Edit target: attached TernDrive application icon. Create the Ice color variant. Change only the glossy tile and rim from teal to pale frosted ice blue and cool silver-blue glass, with a medium blue edge and enough gentle blue depth behind the ivory bird for clear contrast. Preserve the exact warm cream ivory origami tern, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions and placement, forked tail, squircle geometry and transparent padding. Keep the bird and composition identical. The icy tile is opaque and the exterior is genuinely transparent alpha. Production macOS app icon, square 1024 × 1024 RGBA PNG. Crisp edges. No text, no extras, no background beyond the icon."
+    },
+    "copper": {
+      "path": "/Users/terry/.codex/generated_images/01a0e078-22aa-7d91-bc5e-334e124329e8/exec-d90163ef-f789-41a2-abc6-2f6ddacded15.png",
+      "prompt": "Use case: precise-object-edit. Edit target: attached TernDrive application icon. Create the Copper color variant. Change only the glossy tile and rim from teal to rich burnished copper, warm bronze and subtle amber highlights, with dark copper depth for contrast. Preserve the exact cream ivory origami tern, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions, placement, tail, and squircle geometry. Keep the bird and composition identical to the reference. Tile opaque; exterior genuinely transparent alpha with completely clean empty transparent padding and no stray colored pixels. Production macOS app icon, square 1024 × 1024 RGBA PNG, crisp antialiased perimeter, no text, no extra objects."
+    },
+    "forest": {
+      "path": "/Users/terry/.codex/generated_images/01a0e078-22aa-7d91-bc5e-334e124329e8/exec-994f2fe9-8976-41cd-9fae-d8e3f0e5cd9d.png",
+      "prompt": "Use case: precise-object-edit. Edit target: attached TernDrive application icon. Create the Forest color variant. Change only the glossy tile and rim from teal to deep forest emerald green, with restrained fresh green glass highlights and dark pine shadows. Preserve the exact cream ivory origami tern, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions, placement, tail, and squircle geometry. Keep bird and composition identical. Tile opaque; exterior genuine transparent alpha with clean empty padding and no stray marks. Production macOS icon, square 1024 × 1024 RGBA PNG, crisp antialiased edges, no text, no extras."
+    },
+    "purple": {
+      "path": "/Users/terry/.codex/generated_images/01a0e078-22aa-7d91-bc5e-334e124329e8/exec-5434feb6-c8f1-408f-8893-82d96ffffe0d.png",
+      "prompt": "Use case: precise-object-edit. Edit target: attached TernDrive application icon. Create the Purple color variant. Change only the glossy tile and rim from teal to rich plum-violet purple with luminous restrained lavender highlights and deep aubergine shadows. Preserve the exact cream ivory origami tern, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions, placement, tail, and squircle geometry. Keep bird and composition identical. Tile opaque; exterior genuine transparent alpha with completely clean empty padding and no stray colored pixels. Production macOS icon, square 1024 × 1024 RGBA PNG, crisp antialiased edges, no text, no extra objects."
+    }
+  }
+}

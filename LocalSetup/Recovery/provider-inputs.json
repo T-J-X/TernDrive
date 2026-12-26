@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "state": "unsigned-owned-image-qualified; final signature and production pin pending",
+  "provider": "photorec-local1",
+  "source": {
+    "url": "https://www.cgsecurity.org/testdisk-7.2.tar.bz2",
+    "sha256": "f8343be20cb4001c5d91a2e3bcd918398f00ae6d8310894a5a9f2feb813c283f",
+    "license": "GPL-2.0-or-later",
+    "retainedArchive": ".local/RecoveryProviders/testdisk-7.2.tar.bz2"
+  },
+  "artifacts": [
+    {
+      "source": ".local/RecoveryProviders/photorec-build-97e8257f-1d56-4502-af1a-7d861930cef1/bin/terndrive-photorec",
+      "destination": "/Library/Application Support/TernDrive/Providers/photorec-local1/bin/terndrive-photorec",
+      "sha256": "0e2d78466ca3c9110016acd6ed682d415415bb5823c4c52a0b893f6de0fec202",
+      "mode": "0755",
+      "owner": "root:wheel",
+      "requiresPersonalSignature": true
+    }
+  ],
+  "runtimeDependencies": [
+    "/usr/lib/libz.1.dylib",
+    "/usr/lib/libSystem.B.dylib"
+  ],
+  "qualification": ".local/RecoveryProviders/proof-1d86ab84-e90b-41eb-bdd6-b66d56d9de2f/report.json",
+  "adapterSHA256": {
+    "terndrive_recovery_entry.h": "b04927deee4dcdeefdf30092f5eae41e87bf48054a811a762b5bb37ce2339d34",
+    "terndrive_recovery_contract.h": "7b01fcf8a9896d05cd4ccb4d7de8db9f25ea47fbb406611c1ace812c1070365e",
+    "build_provider.py": "9ea395e9dc934a10c7097553c31a5d72ba8f9b9ee5cb04cf8c6f3f79205cabe0"
+  }
+}

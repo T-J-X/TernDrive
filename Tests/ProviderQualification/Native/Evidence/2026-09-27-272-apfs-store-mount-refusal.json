@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g\n",
+  "architecture": "arm64",
+  "physicalTargetsEnabled": false,
+  "harnessSHA256": "7e7b01f9467fc246c425c7518a738e5ce62d7989145464b961111df2c60f5dea",
+  "sharedHarnessSHA256": "12678e97d07f481c87bc90ca860dcc9617cbb9adf19af3c5d392870daf3a4b87",
+  "cases": [
+    {
+      "format": "APFS",
+      "status": "FAILED",
+      "fixtureNonce": "e3c4bedbf0b74354ac7554469af7b545",
+      "scope": "owned-image-same-type-partition",
+      "imageBytes": 536870912,
+      "target": {
+        "start": 1048576,
+        "bytes": 268435456
+      },
+      "sibling": {
+        "start": 270532608,
+        "bytes": 134217728
+      },
+      "before": {
+        "protectiveMBRAndPrimaryGPT": "5ca1293a22b726bccbf02b96749706f75d71bcda86e0b8479320e3c271a61afe",
+        "backupGPT": "919f623ac2a06a18b988aea7551ce64a4faf86ccb2f8c42e8a640887a082828b",
+        "entireSibling": "7e7d74303447e9fb9ae0f8831e5e0680bdd47cf9b776be7beff086e2efcd22ef",
+        "allBytesBeforeTarget": "824965d5e17bdb3ad5bc8e21984068becbe79c96381abf8ee0c8833657f9184d",
+        "allBytesAfterTarget": "5058f80c3039d7800918fcec834e1a187a9f7dd0bc90c11afd58e2736b05665d"
+      },
+      "wholeRegistryID": 4294977986,
+      "layoutBefore": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Apple_APFS"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "targetRegistryID": 4294977994,
+      "exclusionBefore": [
+        {
+          "device": "/dev/disk12s1",
+          "flags": 0,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12s1",
+          "flags": 2,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 0,
+          "opened": true
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 2,
+          "errno": 16
+        }
+      ],
+      "formatter": {
+        "argv": [
+          "/System/Library/Filesystems/apfs.fs/Contents/Resources/newfs_apfs",
+          "-i",
+          "-v",
+          "APFSPROOF",
+          "/dev/fd/3"
+        ],
+        "exit": 0,
+        "output": "nx_mount:1181: fd/3 initializing cache w/hash_size 32768 and cache size 65536\nnx_mount:1506: fd/3 checkpoint search: largest xid 1, best xid 1 @ 1\nnx_mount:1533: fd/3 stable checkpoint indices: desc 0 data 0\nnx_mount:1626: fd/3 sanity checking all container state... please be patient.\nspaceman_trim_free_blocks:4149: fd/3 scan took 0.000005 s, trims took 0.000000 s\nspaceman_trim_free_blocks:4153: fd/3 65168 blocks free in 2 extents, avg 32584.00\nspaceman_trim_free_blocks:4162: fd/3 65168 blocks trimmed in 2 extents (0 us/trim, 2000000 trims/s)\nspaceman_trim_free_blocks:4165: fd/3 trim distribution 1:0 2+:0 4+:0 16+:0 64+:0 256+:2\nspaceman_fxc_print_stats:475: fd/3 smfree 65168/65536 table 1/127 blocks 65168 65168:65168:65168 100.00% range 368:65168 99.43% scans 1\napfs_newfs:31882: fd/3s1 FS will NOT be encrypted.\n",
+        "executableSHA256": "18f1d2083331820cb3a276adcf1dc3885e48415f8c98dc85aabec37fd44e1e62"
+      },
+      "exclusionAfter": [
+        {
+          "device": "/dev/disk12s1",
+          "flags": 0,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12s1",
+          "flags": 2,
+          "errno": 16
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 0,
+          "opened": true
+        },
+        {
+          "device": "/dev/disk12",
+          "flags": 2,
+          "errno": 16
+        }
+      ],
+      "afterFormat": {
+        "protectiveMBRAndPrimaryGPT": "5ca1293a22b726bccbf02b96749706f75d71bcda86e0b8479320e3c271a61afe",
+        "backupGPT": "919f623ac2a06a18b988aea7551ce64a4faf86ccb2f8c42e8a640887a082828b",
+        "entireSibling": "7e7d74303447e9fb9ae0f8831e5e0680bdd47cf9b776be7beff086e2efcd22ef",
+        "allBytesBeforeTarget": "824965d5e17bdb3ad5bc8e21984068becbe79c96381abf8ee0c8833657f9184d",
+        "allBytesAfterTarget": "5058f80c3039d7800918fcec834e1a187a9f7dd0bc90c11afd58e2736b05665d"
+      },
+      "error": "/usr/sbin/diskutil mount exited 1: Volume on disk12s1 failed to mount because it appears to be\nan APFS Physical Store (or is the APFS Container already mounted?)\nSee \"diskutil apfs list\"\n",
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "/dev/disk12s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk12"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk12"
+        ]
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    }
+  ]
+}

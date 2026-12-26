@@ -1,0 +1,109 @@
+--- a/src/ntfs-3g.c
++++ b/src/ntfs-3g.c
+@@ -4241,6 +4241,10 @@
+ 	return 0;
+ }
+ 
++#if defined(__APPLE__) && defined(__MACH__)
++#include "ntfs-macfuse-volicon.h"
++#endif
++
+ static struct fuse *mount_fuse(char *parsed_options)
+ {
+ 	struct fuse *fh = NULL;
+@@ -4278,6 +4282,14 @@
+ 		if (fuse_opt_add_arg(&args, "-odebug") == -1)
+ 			goto err;
+ 	
++#if defined(__APPLE__) && defined(__MACH__)
++	/* Library options are separate from fuse_mount() options on Darwin. */
++	if (ntfs_macos_add_volume_icon(&args, parsed_options) == -1) {
++		ntfs_log_error("Invalid macFUSE volume icon option.\n");
++		goto err;
++	}
++#endif
++
+ 	fh = fuse_new(ctx->fc, &args , &ntfs_3g_ops, sizeof(ntfs_3g_ops), NULL);
+ 	if (!fh)
+ 		goto err;
+--- /dev/null
++++ b/src/ntfs-macfuse-volicon.h
+@@ -0,0 +1,78 @@
++/* Personal Darwin adapter: forward only volicon to the FUSE library layer. */
++#ifndef NTFS_MACFUSE_VOLICON_H
++#define NTFS_MACFUSE_VOLICON_H
++
++#include <fuse_opt.h>
++#include <limits.h>
++#include <stddef.h>
++#include <stdlib.h>
++#include <string.h>
++
++struct ntfs_macos_icon_option {
++	char *path;
++};
++
++static int ntfs_macos_capture_icon(void *data, const char *arg, int key,
++				  struct fuse_args *outargs)
++{
++	struct ntfs_macos_icon_option *icon = data;
++	const char *path;
++	(void)outargs;
++	if (key != 1)
++		return 0;
++	if (strncmp(arg, "volicon=", sizeof("volicon=") - 1))
++		return -1;
++	path = arg + sizeof("volicon=") - 1;
++	if (icon->path || !path[0] || strnlen(path, PATH_MAX) == PATH_MAX)
++		return -1;
++	icon->path = strdup(path);
++	return icon->path ? 0 : -1;
++}
++
++static int ntfs_macos_add_volume_icon(struct fuse_args *destination,
++				      const char *mount_options)
++{
++	struct ntfs_macos_icon_option icon = { NULL };
++	struct fuse_args parsed = FUSE_ARGS_INIT(0, NULL);
++	const struct fuse_opt options[] = {
++		FUSE_OPT_KEY("volicon=", 1),
++		FUSE_OPT_KEY("volicon", 1),
++		FUSE_OPT_END
++	};
++	char *option = NULL;
++	char *escaped = NULL;
++	int result = -1;
++	size_t length;
++
++	if (fuse_opt_add_arg(&parsed, "ntfs-3g") == -1 ||
++	    fuse_opt_add_arg(&parsed, "-o") == -1 ||
++	    fuse_opt_add_arg(&parsed, mount_options) == -1 ||
++	    fuse_opt_parse(&parsed, &icon, options, ntfs_macos_capture_icon) == -1)
++		goto out;
++	if (!icon.path) {
++		result = 0;
++		goto out;
++	}
++	length = strnlen(icon.path, PATH_MAX);
++	if (!length || length == PATH_MAX)
++		goto out;
++	option = malloc(sizeof("volicon=") + length);
++	if (!option)
++		goto out;
++	memcpy(option, "volicon=", sizeof("volicon=") - 1);
++	memcpy(option + sizeof("volicon=") - 1, icon.path, length + 1);
++	/* Escape decoded commas/backslashes so the path cannot add other flags. */
++	if (fuse_opt_add_opt_escaped(&escaped, option) == -1 ||
++	    fuse_opt_add_arg(destination, "-o") == -1 ||
++	    fuse_opt_add_arg(destination, escaped) == -1)
++		goto out;
++	result = 0;
++out:
++	free(escaped);
++	free(option);
++	free(icon.path);
++	fuse_opt_free_args(&parsed);
++	return result;
++}
++
++#endif

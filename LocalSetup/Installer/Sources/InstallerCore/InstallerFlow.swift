@@ -1,0 +1,106 @@
+import Foundation
+
+/// UI state describes only boundaries the installer has actually reached.
+public enum InstallerPhase: Sendable, Equatable {
+    case ready, checking(String), needsEject, installing, verifying
+    case installed(InstalledHelperReadiness, String?), cancelled(String?), failed(String)
+}
+
+/// One installation attempt at a time. Cancellation is cooperative before the system installer begins.
+@MainActor public final class InstallerFlow {
+    public private(set) var phase: InstallerPhase = .ready
+    public private(set) var isBusy = false
+    public private(set) var canCancel = false
+    public private(set) var logURL: URL?
+    public var changed: (@MainActor () -> Void)?
+    private let binding: InstallerPayloadBinding?
+    private let service: any InstallerServicing
+    private var cancellationRequested = false
+
+    public init(binding: InstallerPayloadBinding?, service: any InstallerServicing) {
+        self.binding = binding; self.service = service
+    }
+
+    public func cancelBeforeInstallation() {
+        guard isBusy, canCancel else { return }
+        cancellationRequested = true
+        update(.checking("Finishing the current check before cancelling…"))
+    }
+
+    public func run() async {
+        guard !isBusy else { return }
+        isBusy = true; canCancel = true; cancellationRequested = false
+        var previous: InstalledApplication?, stage: StagedInstallerPackage?, unregistered = false
+        var packageInstalled = false
+        defer { isBusy = false; canCancel = false; changed?() }
+        do {
+            guard let binding else { throw InstallerFailure.noPayload }
+            guard binding.isValid else { throw InstallerFailure.invalidPayload }
+            update(.checking("Checking the signed installer and its complete package…"))
+            let prepared = try await service.stage(binding)
+            stage = prepared; logURL = prepared.log
+            try cancellationBoundary()
+            previous = try await service.installedApplication()
+            update(.checking("Asking TernDrive to close normally…"))
+            try await service.quitApplication(expected: previous)
+            try cancellationBoundary()
+            if let previous {
+                update(.checking("Checking that the helper has no active operations or mounted filesystems…"))
+                unregistered = try await service.unregister(expected: previous, stage: prepared)
+            }
+            try cancellationBoundary()
+            canCancel = false
+            update(.installing)
+            try await service.install(stage: prepared, binding: binding)
+            packageInstalled = true
+            update(.verifying)
+            try await service.verifyInstalled(binding)
+            let readiness: InstalledHelperReadiness
+            var attention: String?
+            do { readiness = try await service.registerAndCheck(stage: prepared) }
+            catch {
+                readiness = .unavailable
+                attention = (error as? InstallerFailure)?.message ?? "TernDrive is installed. Its helper setup still needs attention."
+            }
+            do { try await service.launchApplication() }
+            catch { attention = (error as? InstallerFailure)?.message ?? "TernDrive is installed but could not be opened. Open it from Applications." }
+            update(.installed(readiness, attention))
+        } catch {
+            let failure = error as? InstallerFailure
+            if error is CancellationError || failure == .administratorCancelled {
+                var restoration: String?
+                if unregistered, !packageInstalled, let previous, let stage {
+                    update(.checking("Restoring the previous app’s helper registration…"))
+                    do { try await service.restoreRegistration(expected: previous, stage: stage) }
+                    catch { restoration = "The previous app is unchanged, but its helper needs attention. Open TernDrive to finish helper setup." }
+                }
+                update(.cancelled(restoration))
+            } else if failure == .needsEject {
+                update(.needsEject)
+            } else {
+                update(.failed(failure?.message ?? "The installer could not finish this step. Review the log before retrying."))
+            }
+        }
+    }
+
+    public func openInstalledApplication() async {
+        guard !isBusy, let binding else { return }
+        isBusy = true; changed?()
+        defer { isBusy = false; changed?() }
+        do { try await service.verifyInstalled(binding); try await service.launchApplication() }
+        catch { update(.failed((error as? InstallerFailure)?.message ?? "TernDrive could not be opened.")) }
+    }
+
+    public func openCurrentApplicationForEject() async {
+        guard !isBusy, phase == .needsEject else { return }
+        isBusy = true; changed?()
+        defer { isBusy = false; changed?() }
+        do { try await service.launchApplication() }
+        catch { update(.failed((error as? InstallerFailure)?.message ?? "TernDrive could not be opened.")) }
+    }
+
+    private func cancellationBoundary() throws {
+        if cancellationRequested { throw CancellationError() }
+    }
+    private func update(_ value: InstallerPhase) { phase = value; changed?() }
+}

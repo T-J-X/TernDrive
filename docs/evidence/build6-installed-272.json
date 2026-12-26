@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-installed-owned-image-subset",
+  "observedAt": "2026-09-27T01:06:45.480304+00:00",
+  "host": {
+    "macOS": "27.2",
+    "build": "26B5091g",
+    "architecture": "arm64",
+    "xcode": "27.0 (27A5252f)",
+    "swift": "6.4",
+    "macFUSE": "5.4.0",
+    "backend": "kernel"
+  },
+  "installedIdentity": {
+    "observedAt": "2026-09-27T01:02:44.908189+00:00",
+    "version": "0.1.0",
+    "build": "6",
+    "appSHA256": "53af8b0bc786d930dcfb7b5ee0dfd1462388884c983e3cba7bcebb3db7fb0568",
+    "helperSHA256": "3b7aca39d8da3a9a4f92c7a0a05a3aefd7b569006901e30452fc1b91cd7a18dd",
+    "providerManifestSHA256": "d19ef959b1a02eac231e1856dd2022e87af717b66d5087d42da4a0d4c50d7bba",
+    "protectedArtifactAndAncestorCount": 22,
+    "providerArtifactCount": 5,
+    "exactSignaturesVerified": true,
+    "finderAliasTarget": "/Library/Application Support/TernDrive/TernDrive.app",
+    "finderAliasIsPrivilegedTrustAnchor": false
+  },
+  "packageSHA256": "29f322e0e2b5297cbec694a618d031d4602a6429d99a59058c481a8e90ca0702",
+  "providerArtifacts": [
+    {
+      "relativePath": "bin/ntfs-3g",
+      "sha256": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631"
+    },
+    {
+      "relativePath": "sbin/mkntfs",
+      "sha256": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93"
+    },
+    {
+      "relativePath": "bin/ntfsinfo",
+      "sha256": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847"
+    },
+    {
+      "relativePath": "lib/libfuse.2.dylib",
+      "sha256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655"
+    },
+    {
+      "relativePath": "libexec/ntfs-worker-launcher",
+      "sha256": "7f746027feb87618631fb78ee5cf8f38813122550e07a1a226032c0f57785c7c"
+    }
+  ],
+  "startupReceipt": {
+    "epoch": "A355D40A-E2E9-4980-8558-1649C38A4870",
+    "schema": 1,
+    "helperSHA256": "3b7aca39d8da3a9a4f92c7a0a05a3aefd7b569006901e30452fc1b91cd7a18dd"
+  },
+  "handshake": {
+    "catalogRevision": 39,
+    "diskCount": 36,
+    "invocationID": "87EF6DAD-C343-4A26-BE6E-0CA4BEAB183C",
+    "mode": "--helper-smoke",
+    "mutationAvailable": true,
+    "observedAt": "2026-09-27T01:05:02Z",
+    "protectionComplete": true,
+    "protocolVersion": 1,
+    "setupState": "enabled",
+    "status": "authenticated-root-handshake-and-catalog-passed"
+  },
+  "qualification": {
+    "invocationID": "72B410B4-EC6F-400F-ADDA-7483AADEC28F",
+    "jobID": "38AA0725-6ECF-4EBD-8B7F-13F84AC47AFE",
+    "invocationStartedAt": "2026-09-27T01:05:17Z",
+    "completionFirstObservedAt": "2026-09-27T01:06:13.223812+00:00",
+    "result": {
+      "verified": "root-owned-image-GPT-NTFS-user-writable-mount-normal-unmount-worker-exit-exclusive-descriptor-eject-whole-termination-and-partition-retirement",
+      "workerMayExist": false,
+      "nativeExtendedAttributesObserved": true,
+      "passed": true,
+      "registryID": 4295016393,
+      "stage": "verified",
+      "schema": 1,
+      "fixtureNonce": "55249D3F-E0C4-4A3B-8F43-46AC4A7F6E69",
+      "wholeTerminationWithTerminalDescriptor": true,
+      "partitionTerminationObserved": true,
+      "physicalDeviceTouched": false,
+      "normalCleanup": true,
+      "wholeTerminationObserved": true
+    }
+  },
+  "postQualification": {
+    "observedAt": "2026-09-27T01:06:45.480304+00:00",
+    "attachedImageCount": 4,
+    "noOwnedQualificationImageAssociation": true,
+    "noMacFUSEMount": true,
+    "noNTFSWorker": true,
+    "gui": {
+      "pid": 56605,
+      "onscreenWindowCount": 1,
+      "executable": "/Library/Application Support/TernDrive/TernDrive.app/Contents/MacOS/TernDrive",
+      "terminated": false
+    },
+    "sourceOrPhysicalGUITransferExercised": false,
+    "rootFixtureFileCleanup": "attested by authenticated helper; not independently enumerated as ordinary user"
+  },
+  "maintenance": {
+    "priorQuiescentUnregistration": {
+      "invocationID": "39FD975C-2609-4F20-B356-D66C7FE1FBA2",
+      "mode": "--helper-unregister-smoke",
+      "mutationAvailable": true,
+      "observedAt": "2026-09-27T01:01:06Z",
+      "protocolVersion": 1,
+      "setupState": "notRegistered",
+      "status": "quiescent-unregistration-request-completed"
+    },
+    "sameInstalledBytesRecovery": {
+      "invocationID": "E81F4AA8-4994-4FAF-ADE1-98C224B380C5",
+      "mode": "--helper-recover-unstarted-smoke",
+      "observedAt": "2026-09-27T01:04:41Z",
+      "setupState": "notRegistered",
+      "status": "known-unstarted-helper-registration-removed"
+    },
+    "retryRegistration": {
+      "invocationID": "B3131BDF-2E47-41DA-8302-82BD399A9611",
+      "mode": "--helper-register-smoke",
+      "observedAt": "2026-09-27T01:04:49Z",
+      "setupState": "enabled",
+      "status": "registration-request-completed"
+    },
+    "reason": "Positive exact-helper CODESIGNING code4 pre-main launch-constraint crash; kernel corroboration; only read-only demand launch attempted; no binary/authentication changes for retry."
+  },
+  "scopeLimits": [
+    "Self-created disposable GPT image only; no physical device touched.",
+    "Partition driver retired during exclusive whole open, then whole termination observed with terminal descriptor; not physical unplug with both original leases.",
+    "Root fixture cleanup is the authenticated helper result, not independent ordinary-user directory inspection.",
+    "No positive installed GUI copy integration or existing NTFS writable attachment mount.",
+    "No Windows read/write/check round trip."
+  ],
+  "sourceValidation": {
+    "fullCoreExecuted": 214,
+    "fullCoreOptInSkipped": 4,
+    "finalChangedBoundaryTransferTests": 36,
+    "finalChangedBoundaryHelperTests": 35,
+    "fullUITestsPassed": 38,
+    "nativeAttributeFinderChecksPassed": 30,
+    "standaloneTransferCasesPassed": 24,
+    "offlineHashesMatched": 285,
+    "readonlyHealthCasesPassed": 21
+  }
+}

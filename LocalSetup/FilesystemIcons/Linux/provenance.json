@@ -1,0 +1,28 @@
+{
+  "generatedOn": "2026-09-27",
+  "generatorSHA256": "0fcbf286b651a41ab424dbd146d875dbf5ebaaad94876a811fb9cda97f968af1",
+  "artworkSHA256": "ac377c2fe2f33ce2ff01c4a1ee78a096b75ed802fa126e25643a1d23c1a271af",
+  "mediaWritten": false,
+  "assets": {
+    "EXT2": {
+      "path": "LocalSetup/FilesystemIcons/Linux/EXT2.icns",
+      "sha256": "6fac6211ef565403a6a08c38c5a024424e28bc5ef6219b19bc78d82de655bf62",
+      "bytes": 144262
+    },
+    "EXT3": {
+      "path": "LocalSetup/FilesystemIcons/Linux/EXT3.icns",
+      "sha256": "477587a3368f3d6b1b632d1847caca7a08091eb87618a5c6c9b3241c232f1830",
+      "bytes": 147482
+    },
+    "EXT4": {
+      "path": "LocalSetup/FilesystemIcons/Linux/EXT4.icns",
+      "sha256": "29185382d43a0a517b3818bab58e802bd0a47dacb54a13e0e054dfb84c972891",
+      "bytes": 141314
+    },
+    "BTRFS": {
+      "path": "LocalSetup/FilesystemIcons/Linux/BTRFS.icns",
+      "sha256": "073802bfce592240c6b4003db44f54ad5fe7431560427de425796c3cc03a5d52",
+      "bytes": 142965
+    }
+  }
+}

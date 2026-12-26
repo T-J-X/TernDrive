@@ -1,0 +1,205 @@
+"""Owned GPT image lifecycle shared by Linux provider qualification frontends.
+
+No command-line interface and no arbitrary device input. Only create()'s fresh
+regular image can be attached; identifiers must originate in its attach plist.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import re
+import stat
+import struct
+import subprocess
+import uuid
+import zlib
+
+ROOT = Path(__file__).resolve().parents[3] / ".local/LinuxProviders"
+ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+def command(args):
+    result = subprocess.run([str(a) for a in args], capture_output=True, env=ENV, check=True)
+    return result.stdout
+
+def disk_info(path):
+    return plistlib.loads(command(["/usr/sbin/diskutil", "info", "-plist", path]))
+
+class OwnedBlockFixture:
+    @classmethod
+    def create(cls, source, filesystem, expected_sha256):
+        source = Path(source)
+        if not os.getuid() or os.getuid() != os.geteuid() or filesystem not in ("ext2", "ext3", "ext4", "btrfs"):
+            raise RuntimeError("ordinary-user known filesystem required")
+        if source.resolve() != source or ROOT not in source.parents:
+            raise RuntimeError("source must be an absolute owned research fixture")
+        meta = source.lstat()
+        if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_nlink != 1 or
+                meta.st_size % 512 or not 1048576 <= meta.st_size <= 536870912 or digest(source) != expected_sha256):
+            raise RuntimeError("source image identity/hash/size refused")
+        self = cls()
+        self.root = ROOT / ("owned-block-" + str(uuid.uuid4()))
+        self.root.mkdir(mode=0o700)
+        self.image = self.root / "gpt.raw"
+        self.mount = self.root / "mount"
+        self.mount.mkdir(mode=0o700)
+        self.partition_fd = self.whole_pin = None
+        self.whole_device = self.partition_device = None
+        self.media_identity = None
+        self.report = {"filesystem": filesystem, "source": str(source), "sourceSHA256": expected_sha256,
+                       "image": str(self.image), "physicalDeviceTouched": False,
+                       "status": "creating", "partitionOffset": 1048576, "partitionBytes": meta.st_size}
+        sectors = meta.st_size // 512 + 4096
+        first, last = 2048, 2048 + meta.st_size // 512 - 1
+        partition_uuid = uuid.uuid4()
+        entry = struct.pack("<16s16sQQQ72s", uuid.UUID("0fc63daf-8483-4772-8e79-3d69d8477de4").bytes_le,
+                            partition_uuid.bytes_le, first, last, 0,
+                            ("TernDrive " + filesystem).encode("utf-16le").ljust(72, b"\0"))
+        entries = entry.ljust(128 * 128, b"\0")
+        entries_crc = zlib.crc32(entries)
+        disk_uuid = uuid.uuid4()
+        def header(current, backup, array_lba):
+            result = bytearray(struct.pack("<8sIIIIQQQQ16sQIII", b"EFI PART", 0x10000, 92, 0, 0,
+                current, backup, 34, sectors - 34, disk_uuid.bytes_le, array_lba, 128, 128, entries_crc))
+            struct.pack_into("<I", result, 16, zlib.crc32(result))
+            return bytes(result).ljust(512, b"\0")
+        mbr = bytearray(512)
+        mbr[446:462] = struct.pack("<B3sB3sII", 0, b"\0\2\0", 0xEE, b"\xff\xff\xff", 1, sectors - 1)
+        mbr[510:512] = b"\x55\xaa"
+        with self.image.open("xb") as target:
+            target.truncate(sectors * 512)
+            target.seek(0); target.write(mbr)
+            target.seek(512); target.write(header(1, sectors - 1, 2))
+            target.seek(1024); target.write(entries)
+            target.seek((sectors - 33) * 512); target.write(entries)
+            target.seek((sectors - 1) * 512); target.write(header(sectors - 1, 1, sectors - 33))
+            target.seek(first * 512)
+            with source.open("rb") as original:
+                while data := original.read(1048576): target.write(data)
+            target.flush(); os.fsync(target.fileno())
+        self.image_identity = self.image.stat()
+        self.report.update(status="prepared", imageSHA256Before=digest(self.image),
+                           partitionUUID=str(partition_uuid).upper(), imageBytes=sectors * 512)
+        self.save()
+        return self
+
+    def save(self):
+        (self.root / "block-fixture.json").write_text(json.dumps(self.report, indent=2) + "\n")
+
+    def check_image(self):
+        st = self.image.lstat()
+        if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_nlink != 1 or
+            (st.st_dev, st.st_ino, st.st_size) !=
+            (self.image_identity.st_dev, self.image_identity.st_ino, self.image_identity.st_size)):
+            raise RuntimeError("owned GPT image changed")
+
+    def attach(self):
+        self.check_image()
+        if self.whole_device is not None: raise RuntimeError("already attached")
+        raw = command(["/usr/bin/hdiutil", "attach", "-readonly", "-nomount", "-plist",
+                       "-imagekey", "diskimage-class=CRawDiskImage", self.image])
+        (self.root / "attach.plist").write_bytes(raw)
+        attached = plistlib.loads(raw)
+        nodes = [x["dev-entry"] for x in attached["system-entities"] if "dev-entry" in x]
+        if not nodes or any(not re.fullmatch(r"/dev/disk[0-9]+(?:s[0-9]+)?", n) for n in nodes):
+            raise RuntimeError("unexpected attach identifiers; preserve image")
+        infos = {n: disk_info(n) for n in nodes}
+        wholes = [n for n, i in infos.items() if i.get("WholeDisk", i.get("Whole")) is True]
+        parts = [n for n, i in infos.items() if i.get("WholeDisk", i.get("Whole")) is False and i.get("Content") == "Linux Filesystem"]
+        if len(wholes) != 1 or len(parts) != 1:
+            raise RuntimeError("unexpected owned GPT topology; preserve attachment")
+        self.whole_device, self.partition_device = wholes[0], parts[0]
+        self.report.update(wholeDevice=self.whole_device, partitionDevice=self.partition_device,
+                           attachInfo={n: self._summary(i) for n, i in infos.items()})
+        self.save()
+        self.revalidate()
+        # Reserve descriptor 3 for the data partition, and retain a separate whole pin.
+        self.partition_fd = os.open(self.partition_device, os.O_RDONLY | os.O_NOFOLLOW)
+        if self.partition_fd != 3: raise RuntimeError("descriptor 3 already occupied")
+        self.whole_pin = os.open(self.whole_device, os.O_RDONLY | os.O_NOFOLLOW)
+        self.partition_stat = os.fstat(self.partition_fd)
+        self.whole_stat = os.fstat(self.whole_pin)
+        self.report.update(status="attached-readonly-pinned", partitionFD=self.partition_fd, wholePinFD=self.whole_pin)
+        self.save()
+        self.revalidate()
+
+    @staticmethod
+    def _summary(info):
+        return {k: info.get(k) for k in ("DeviceIdentifier", "DeviceNode", "WholeDisk", "Whole", "PartOfWhole",
+            "ParentWholeDisk", "Content", "DiskUUID", "TotalSize", "DiskSize", "DeviceBlockSize",
+            "MediaReadOnly", "Writable", "MountPoint", "BusProtocol", "PartitionMapPartitionOffset")}
+
+    def revalidate(self):
+        self.check_image()
+        raw = command(["/usr/bin/hdiutil", "info", "-plist"])
+        images = plistlib.loads(raw).get("images", [])
+        matching = [i for i in images if i.get("image-path") == str(self.image)]
+        if len(matching) != 1:
+            raise RuntimeError("owned backing-image association missing")
+        devices = {e.get("dev-entry") for e in matching[0].get("system-entities", [])}
+        if self.whole_device not in devices or self.partition_device not in devices:
+            raise RuntimeError("owned image device association changed")
+        tree = plistlib.loads(command(["/usr/sbin/ioreg", "-a", "-r", "-c", "IOMedia"]))
+        wanted = {self.whole_device.removeprefix("/dev/"), self.partition_device.removeprefix("/dev/")}
+        media = {}
+        def walk(nodes):
+            for node in nodes:
+                name = node.get("BSD Name")
+                if name in wanted:
+                    if name in media: raise RuntimeError("ambiguous IOMedia identity")
+                    media[name] = {k: node.get(k) for k in ("IORegistryEntryID", "BSD Name", "Whole", "Size", "Content")}
+                walk(node.get("IORegistryEntryChildren", []))
+        walk(tree)
+        if set(media) != wanted or any(not value["IORegistryEntryID"] for value in media.values()):
+            raise RuntimeError("owned IOMedia identity missing")
+        if self.media_identity is None:
+            self.media_identity = media; self.report["ioMediaIdentity"] = media; self.save()
+        elif self.media_identity != media:
+            raise RuntimeError("owned IOMedia generation changed")
+        whole, part = disk_info(self.whole_device), disk_info(self.partition_device)
+        parent = part.get("ParentWholeDisk", part.get("PartOfWhole"))
+        if (whole.get("WholeDisk", whole.get("Whole")) is not True or part.get("WholeDisk", part.get("Whole")) is not False or
+            parent != whole.get("DeviceIdentifier") or
+            part.get("DiskUUID", "").upper() != self.report["partitionUUID"] or
+            part.get("TotalSize", part.get("DiskSize")) != self.report["partitionBytes"] or
+            whole.get("TotalSize", whole.get("DiskSize")) != self.report["imageBytes"] or
+            part.get("PartitionMapPartitionOffset") != self.report["partitionOffset"] or
+            part.get("BusProtocol") != "Disk Image" or
+            part.get("MountPoint") or whole.get("MountPoint") or
+            not (part.get("MediaReadOnly") is True or part.get("Writable") is False)):
+            raise RuntimeError("owned readonly partition topology changed")
+        if self.partition_fd is not None:
+            for fd, path, expected in ((self.partition_fd, self.partition_device, self.partition_stat),
+                                      (self.whole_pin, self.whole_device, self.whole_stat)):
+                for observed in (os.fstat(fd), os.stat(path, follow_symlinks=False)):
+                    if not stat.S_ISBLK(observed.st_mode) or observed.st_rdev != expected.st_rdev:
+                        raise RuntimeError("retained block descriptor changed")
+        return self._summary(part)
+
+    def detach(self):
+        self.revalidate()
+        mounts = command(["/sbin/mount"]).decode().splitlines()
+        if any(" on " + str(self.mount) + " (" in row for row in mounts):
+            raise RuntimeError("owned FUSE mount still present")
+        # Caller has verified normal FUSE unmount and worker exit. hdiutil returns
+        # EBUSY with the image's block pins open. This is explicit harness image
+        # cleanup, not production consuming-descriptor eject qualification.
+        self.report["detachMethod"] = "close block pins after normal FUSE unmount/worker exit; revalidate owned backing-image/GPT/IOMedia association; normal hdiutil pathname detach; not production terminal-descriptor eject"
+        for fd in (self.partition_fd, self.whole_pin):
+            if fd is not None: os.close(fd)
+        self.partition_fd = self.whole_pin = None
+        self.report["status"] = "pins-released-for-owned-image-cleanup"; self.save()
+        self.revalidate()
+        self.report["detachOutput"] = command(["/usr/bin/hdiutil", "detach", self.whole_device]).decode()
+        remaining = plistlib.loads(command(["/usr/bin/hdiutil", "info", "-plist"])).get("images", [])
+        if any(i.get("image-path") == str(self.image) for i in remaining):
+            raise RuntimeError("own image remains attached after detach")
+        after = digest(self.image)
+        self.report.update(status="detached", imageSHA256After=after,
+                           imageHashUnchanged=after == self.report["imageSHA256Before"])
+        self.save()
+        if after != self.report["imageSHA256Before"]: raise RuntimeError("whole image bytes changed")

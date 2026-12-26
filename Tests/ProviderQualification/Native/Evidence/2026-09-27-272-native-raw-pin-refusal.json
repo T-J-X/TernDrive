@@ -1,0 +1,204 @@
+{
+  "schema": 1,
+  "time": "2026-09-27T00:37:38.205897+00:00",
+  "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g\n",
+  "physicalTargetsEnabled": false,
+  "rootActionsEnabled": false,
+  "harnessSHA256": "e0b5639830c0e3f4132a0601553af97a4b7b02dd9e07dd09eea4fc36d6927a86",
+  "formatterHarnessSHA256": "dbafdc03a3e9722b1ffe9f37f142293e4b66db99dab14761221affb7bcdad811",
+  "sharedHarnessSHA256": "12678e97d07f481c87bc90ca860dcc9617cbb9adf19af3c5d392870daf3a4b87",
+  "cases": [
+    {
+      "format": "FAT32",
+      "status": "FAILED",
+      "fixtureNonce": "2e9f1522874243b7b625b62f96040ad3",
+      "userID": 501,
+      "stages": [
+        "exclusiveToReadOnlyHandoff"
+      ],
+      "preservationBefore": {
+        "protectiveMBRAndPrimaryGPT": "ce1a29c6e8740b5534a930cfa82a1342e252737b99c715880a2cfa1213f1e9e0",
+        "backupGPT": "f72caf9e9253d176dbec7eb8a887b3d49b444cdbb779769ad6ef5cb21b39bcb5",
+        "entireSibling": "9a1ed1ee8b7eda05cd68ac57fcafa3f7951ef8931132fce7f05d6b06a41517ac",
+        "allBytesBeforeTarget": "fd24fc181aae89bfcc3dc6082dd22dc309ba1f6747e0c496b4044fcd4e32ad5a",
+        "allBytesAfterTarget": "d2b4f21f062a5eb806f9915ca0c84f224de0f1c7c881674f1c21c6f6519c7dfb"
+      },
+      "wholeRegistryID": 4294997964,
+      "layoutBefore": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "formatter": {
+        "argv": [
+          "/sbin/newfs_msdos",
+          "-F",
+          "32",
+          "-v",
+          "FATPROOF",
+          "/dev/fd/3"
+        ],
+        "exit": 0,
+        "output": "",
+        "executableSHA256": "9c4967caa67cddcc6193025e521d7c8df6e13ab03a9fd172c34f894df7e77652"
+      },
+      "targetRegistryID": 4294997972,
+      "preservationAfterFormat": {
+        "protectiveMBRAndPrimaryGPT": "ce1a29c6e8740b5534a930cfa82a1342e252737b99c715880a2cfa1213f1e9e0",
+        "backupGPT": "f72caf9e9253d176dbec7eb8a887b3d49b444cdbb779769ad6ef5cb21b39bcb5",
+        "entireSibling": "9a1ed1ee8b7eda05cd68ac57fcafa3f7951ef8931132fce7f05d6b06a41517ac",
+        "allBytesBeforeTarget": "fd24fc181aae89bfcc3dc6082dd22dc309ba1f6747e0c496b4044fcd4e32ad5a",
+        "allBytesAfterTarget": "d2b4f21f062a5eb806f9915ca0c84f224de0f1c7c881674f1c21c6f6519c7dfb"
+      },
+      "error": "[Errno 9] Bad file descriptor",
+      "cleanupError": "[Errno 9] Bad file descriptor",
+      "diskArbitration": [
+        {
+          "operation": "mount_rw",
+          "registryID": 4294997972,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1291,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1295,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "status": 0,
+          "callbackError": "[Errno 9] Bad file descriptor",
+          "elapsedSeconds": 0.2143
+        }
+      ],
+      "retainedFixture": "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/macntfs-native-pin-handoff-jmrswztw/2e9f1522874243b7b625b62f96040ad3.img"
+    }
+  ],
+  "retainedFixtureRecovery": {
+    "cleanup": {
+      "ioctl": "DKIOCEJECT",
+      "consumedDescriptor": [
+        18446744072537529132,
+        1291,
+        16777252
+      ],
+      "associationAbsent": true,
+      "ownedFileRemoved": true
+    },
+    "events": [
+      {
+        "operation": "mount_rw",
+        "registryID": 4294997972,
+        "pinsBefore": {
+          "whole": [
+            18446744072537529132,
+            1291,
+            16777252
+          ],
+          "target": [
+            18446744072537529132,
+            1293,
+            16777253
+          ]
+        },
+        "callbackReceived": true,
+        "wholeNodeKind": "raw",
+        "targetNodeKind": "block",
+        "status": 0,
+        "pinsAtCallback": {
+          "whole": [
+            18446744072537529132,
+            1291,
+            16777252
+          ],
+          "target": [
+            18446744072537529132,
+            1293,
+            16777253
+          ]
+        },
+        "elapsedSeconds": 0.1703
+      },
+      {
+        "operation": "unmount_target",
+        "registryID": 4294997972,
+        "pinsBefore": {
+          "whole": [
+            18446744072537529132,
+            1291,
+            16777252
+          ],
+          "target": [
+            18446744072537529132,
+            1293,
+            16777253
+          ]
+        },
+        "callbackReceived": true,
+        "wholeNodeKind": "raw",
+        "targetNodeKind": "block",
+        "status": 0,
+        "pinsAtCallback": {
+          "whole": [
+            18446744072537529132,
+            1291,
+            16777252
+          ],
+          "target": [
+            18446744072537529132,
+            1293,
+            16777253
+          ]
+        },
+        "elapsedSeconds": 0.3615
+      },
+      {
+        "operation": "unmount_whole",
+        "registryID": 4294997964,
+        "pinsBefore": {
+          "whole": [
+            18446744072537529132,
+            1291,
+            16777252
+          ],
+          "target": [
+            18446744072537529132,
+            1293,
+            16777253
+          ]
+        },
+        "callbackReceived": true,
+        "wholeNodeKind": "raw",
+        "targetNodeKind": "block",
+        "status": 0,
+        "pinsAtCallback": {
+          "whole": [
+            18446744072537529132,
+            1291,
+            16777252
+          ],
+          "target": [
+            18446744072537529132,
+            1293,
+            16777253
+          ]
+        },
+        "elapsedSeconds": 0.0003
+      }
+    ],
+    "harnessSHA256": "0bd8024f566a1ae034d3d014637e3abdce72eadefd5318369488e9bdfb1661f7",
+    "method": "Exact nonce-created fixture, same whole and target registry IDs revalidated, raw whole + block target read pins, public DA mount/unmount, normal whole unmount, consuming exclusive-whole descriptor eject; no force/pathname eject"
+  }
+}

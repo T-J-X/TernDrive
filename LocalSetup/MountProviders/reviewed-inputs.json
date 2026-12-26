@@ -1,0 +1,642 @@
+{
+  "schema": 1,
+  "readyForSigning": true,
+  "blockers": [],
+  "reviewedAt": "2026-09-27",
+  "purpose": "Exact ordinary-user inputs for one complete personal provider replacement; not runtime trust or installation authority.",
+  "artifacts": {
+    "tools/boot/bin/7zz": {
+      "source": ".local/BootMedia/candidate-5bq3l_7p/bin/7zz",
+      "sha256": "5c2fd36f00a66f7787dcf1badd977d44a02b50063fe5678e1f19ff64797432ed",
+      "sign": true,
+      "provider": "boot"
+    },
+    "tools/boot/bin/wimlib-imagex": {
+      "source": ".local/BootMedia/candidate-5bq3l_7p/bin/wimlib-imagex",
+      "sha256": "39bf2d1d91506d3b0f9168f2efe1b58aa3b037d8fc606b379834e6cbdb3ef575",
+      "sign": true,
+      "provider": "boot"
+    },
+    "tools/boot/lib/libwim.15.dylib": {
+      "source": ".local/BootMedia/candidate-5bq3l_7p/lib/libwim.15.dylib",
+      "sha256": "b538ac5dbe54fa875e6f12339462542322c17bdc28c5a1074cbc6e2ae301fb83",
+      "sign": true,
+      "provider": "boot"
+    },
+    "tools/boot/licenses/7zip.txt": {
+      "source": ".local/BootMedia/candidate-5bq3l_7p/licenses/7zip.txt",
+      "sha256": "99df5a516035baca9f2e8095977599d4a4340f58ba900f870238943996014f53",
+      "sign": false,
+      "provider": "boot"
+    },
+    "tools/boot/licenses/wimlib-COPYING": {
+      "source": ".local/BootMedia/candidate-5bq3l_7p/licenses/wimlib-COPYING",
+      "sha256": "1829e594e80000d0158ffb111491171feb8dc78842e3c0f40954489d30779854",
+      "sign": false,
+      "provider": "boot"
+    },
+    "tools/boot/licenses/wimlib-COPYING.GPLv3": {
+      "source": ".local/BootMedia/candidate-5bq3l_7p/licenses/wimlib-COPYING.GPLv3",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "sign": false,
+      "provider": "boot"
+    },
+    "tools/boot/licenses/wimlib-COPYING.LGPL": {
+      "source": ".local/BootMedia/candidate-5bq3l_7p/licenses/wimlib-COPYING.LGPL",
+      "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+      "sign": false,
+      "provider": "boot"
+    },
+    "tools/recovery/bin/terndrive-photorec": {
+      "source": ".local/RecoveryProviders/photorec-build-97e8257f-1d56-4502-af1a-7d861930cef1/bin/terndrive-photorec",
+      "sha256": "0e2d78466ca3c9110016acd6ed682d415415bb5823c4c52a0b893f6de0fec202",
+      "sign": true,
+      "provider": "recovery"
+    },
+    "bitlocker/bin/terndrive-bitlocker-ro": {
+      "source": ".local/BitLocker/worker-o53izm9o/bin/terndrive-bitlocker-ro",
+      "sha256": "8e93477d8f64259d93b644534fafb4096b636a9aaa8191ae17df46358abd932c",
+      "sign": true,
+      "provider": "bitlocker"
+    },
+    "bitlocker/resources/NTFS.icns": {
+      "source": ".local/BitLocker/worker-o53izm9o/resources/NTFS.icns",
+      "sha256": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd",
+      "sign": false,
+      "provider": "bitlocker"
+    },
+    "bitlocker/lib/libfuse.2.dylib": {
+      "source": ".local/BitLocker/worker-o53izm9o/lib/libfuse.2.dylib",
+      "sha256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+      "sign": false,
+      "provider": "bitlocker"
+    },
+    "bitlocker/libexec/bitlocker-worker-launcher": {
+      "source": ".local/BitLocker/worker-o53izm9o/libexec/bitlocker-worker-launcher",
+      "sha256": "0f36db48d0572dd68fee342ca8537235a0ee0e5e8417191ca2b7953123aaa629",
+      "sign": true,
+      "provider": "bitlocker"
+    },
+    "tools/health/bin/terndrive-health-readonly": {
+      "source": ".local/DriveHealth/candidate-af0u3u2q/bin/terndrive-health-readonly",
+      "sha256": "d702dab5dba00892c4af5e9dbfde2d4695f2ca14ae18ac54cdd705be39b0fe37",
+      "sign": true,
+      "provider": "health"
+    },
+    "ntfs/bin/ntfs-3g": {
+      "source": ".build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-3g",
+      "sha256": "83d2f2188a40781465ca4e4a2726b05cc4380423103e303e8099032d7306509b",
+      "sign": true,
+      "provider": "ntfs"
+    },
+    "ntfs/lib/libfuse.2.dylib": {
+      "source": ".build/existing-ntfs-candidate/candidate-0j40bglt/payload/lib/libfuse.2.dylib",
+      "sha256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+      "sign": false,
+      "provider": "ntfs"
+    },
+    "ntfs/libexec/ntfs-existing-launcher": {
+      "source": ".build/existing-ntfs-candidate/candidate-0j40bglt/payload/bin/ntfs-existing-launcher",
+      "sha256": "e446d63ed6aa0a0f1c6c42099c76a58961e8bbbef19e68adb624d32ed56b3ed7",
+      "sign": true,
+      "provider": "ntfs"
+    },
+    "linux/ext/bin/terndrive-ext-ro": {
+      "source": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/bin/terndrive-ext-ro",
+      "sha256": "8c2719c7ae672d4b3695ae6416a3205d947c67a5a4946328b736ed7de65c3b0a",
+      "sign": true,
+      "provider": "ext"
+    },
+    "linux/ext/lib/libfuse.2.dylib": {
+      "source": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/lib/libfuse.2.dylib",
+      "sha256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+      "sign": false,
+      "provider": "ext"
+    },
+    "linux/btrfs/bin/terndrive-btrfs-ro": {
+      "source": ".local/LinuxProviders/btrfs-mount-build-y39ajioh/bin/terndrive-btrfs-ro",
+      "sha256": "aeb0dd5f76b100e13507f5c52ab988f7533837de45bf9923c7c648ac879f7383",
+      "sign": true,
+      "provider": "btrfs"
+    },
+    "linux/btrfs/lib/libfuse3.4.dylib": {
+      "source": ".local/LinuxProviders/btrfs-mount-build-y39ajioh/lib/libfuse3.4.dylib",
+      "sha256": "7b3825d48db500917e3e0bf0f8f600b336482d8ca0e376887e63d32b0becd18a",
+      "sign": false,
+      "provider": "btrfs"
+    },
+    "linux/libexec/linux-worker-launcher": {
+      "source": ".build/linux-launcher/pure-heobuqm9/linux-worker-launcher",
+      "sha256": "0098a5519e506627df089e936924f0857646040e93e0438f670cb1089ccbd273",
+      "sign": true,
+      "provider": "linuxLauncher"
+    },
+    "linux/ext/resources/EXT2.icns": {
+      "source": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/resources/EXT2.icns",
+      "sha256": "6fac6211ef565403a6a08c38c5a024424e28bc5ef6219b19bc78d82de655bf62",
+      "sign": false,
+      "provider": "ext"
+    },
+    "linux/ext/resources/EXT3.icns": {
+      "source": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/resources/EXT3.icns",
+      "sha256": "477587a3368f3d6b1b632d1847caca7a08091eb87618a5c6c9b3241c232f1830",
+      "sign": false,
+      "provider": "ext"
+    },
+    "linux/ext/resources/EXT4.icns": {
+      "source": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/resources/EXT4.icns",
+      "sha256": "29185382d43a0a517b3818bab58e802bd0a47dacb54a13e0e054dfb84c972891",
+      "sign": false,
+      "provider": "ext"
+    },
+    "linux/btrfs/resources/BTRFS.icns": {
+      "source": ".local/LinuxProviders/btrfs-mount-build-y39ajioh/resources/BTRFS.icns",
+      "sha256": "073802bfce592240c6b4003db44f54ad5fe7431560427de425796c3cc03a5d52",
+      "sign": false,
+      "provider": "btrfs"
+    }
+  },
+  "evidence": [
+    {
+      "path": ".build/existing-ntfs-candidate/candidate-0j40bglt/build-result.json",
+      "sha256": "befddb3224b1b7b591172223830a82fe91b6ed06564b64a4ca52017c82912224",
+      "provider": "ntfs"
+    },
+    {
+      "path": "Tests/ProviderQualification/NTFS/existing_mount_revision_2026-09-27.json",
+      "sha256": "e52dae1bf1ca441d11a95a4ea66052bff8981e251f2f2cbe3e7bacac3fedef3c",
+      "provider": "ntfs"
+    },
+    {
+      "path": "Tests/ProviderQualification/NTFS/existing_windows_roundtrip_2026-09-27.json",
+      "sha256": "5af6ca789cd09161e93f5da263f1c75e36b0af95c5aca0cb47c0477c4c3d0836",
+      "provider": "ntfs"
+    },
+    {
+      "path": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/build-record.json",
+      "sha256": "56b48755c6c23b6e38f2494ceb63201a41f9e83677b8acccbc3c33cd87ec8235",
+      "provider": "ext"
+    },
+    {
+      "path": "Tests/ProviderQualification/Linux/ext_mount_block_evidence.json",
+      "sha256": "09b0ab0452350595204affa70c2e13e34a7439562ee33daddd5eb675f0e82ea8",
+      "provider": "ext"
+    },
+    {
+      "path": ".local/LinuxProviders/btrfs-mount-build-y39ajioh/build-record.json",
+      "sha256": "878754ae5aac4d8f0b2135b8a9d914c217d492e42b89cff47a17c02533b4f851",
+      "provider": "btrfs"
+    },
+    {
+      "path": ".local/LinuxProviders/btrfs-mount-build-y39ajioh/review-regression-proof.json",
+      "sha256": "685cceb0f1b69bcfed0082d1e2bc6265a88d0a1fac5d1511a1e5fc5869d8a117",
+      "provider": "btrfs"
+    },
+    {
+      "path": ".local/LinuxProviders/owned-block-25ee0a5d-e724-41e7-b22e-2aad39b111ec/block-fixture.json",
+      "sha256": "a9c24e8e06f0451ef9d74e3bee139eb076539b6415a1493bb2c27ea223ad1319",
+      "provider": "btrfs"
+    },
+    {
+      "path": ".build/linux-launcher/pure-heobuqm9/result.json",
+      "sha256": "adf7a48a3cd1dbad01a634bcf6ba82918e2aec1cc7955c2d2bf1df3c917622c4",
+      "provider": "linuxLauncher"
+    },
+    {
+      "path": ".local/DriveHealth/candidate-af0u3u2q/build-record.json",
+      "sha256": "9303581a1aee314f76b86cf35eef0893f59f214d42780002c49f7b84c20ca9e4",
+      "provider": "health"
+    },
+    {
+      "path": "LocalSetup/DriveHealth/evidence.json",
+      "sha256": "5cd3229c78568e33486270dabccb0b644cceb4ce0f4740afbf3d848f902d19eb",
+      "provider": "health"
+    },
+    {
+      "path": ".local/DriveHealth/process-probe-j47p1xgc/result.json",
+      "sha256": "3123af4c4e52c87525423cdde5250036889df8380e314335d6316dc0564aeeb8",
+      "provider": "health"
+    },
+    {
+      "path": ".local/RecoveryProviders/photorec-build-97e8257f-1d56-4502-af1a-7d861930cef1/build.json",
+      "sha256": "0d63d783b4996760d85c04dca3967d8b0d982241ec1c8b412085958a8ed0c141",
+      "provider": "recovery"
+    },
+    {
+      "path": ".local/RecoveryProviders/proof-1d86ab84-e90b-41eb-bdd6-b66d56d9de2f/report.json",
+      "sha256": "85c5a58ae908433b77461a64791367dc7cbb4e875bf07d6d12dc25d109ff179e",
+      "provider": "recovery"
+    },
+    {
+      "path": ".local/RecoveryProviders/proof-1d86ab84-e90b-41eb-bdd6-b66d56d9de2f/swift-runtime.log",
+      "sha256": "37cdafd2dd027853cc24ee2ad338f8d7a52e4e24a103582cf5b18a7d93f9e8a4",
+      "provider": "recovery"
+    },
+    {
+      "path": ".local/BootMedia/candidate-5bq3l_7p/build-record.json",
+      "sha256": "d16f2573749a7704a38a299baf43752189147e6f9889d811c11035e27ad73daf",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/windows-prepared-qualification.json",
+      "sha256": "23662992f06558d74e88c81bf60d6506e131ebe3f68021909533f30d24b31ac1",
+      "provider": "boot",
+      "scope": "current corrected Microsoft Basic Data image preparation; USB firmware/Setup observation pending"
+    },
+    {
+      "path": ".local/BootMedia/fixture-small/independent-fat-proof.json",
+      "sha256": "68a6d1e50131d85f7b95b894ad950b206bf4998e80719d2ba464c3038481bd71",
+      "provider": "boot",
+      "scope": "predecessor-small-assembly-independent-FAT-proof; final tiny rerun pending"
+    },
+    {
+      "path": ".local/BootFlashQualification/proof-024d601b-a598-493a-ad33-afbb4b771610/evidence.json",
+      "sha256": "5262a473d48353a70114a4bda2ee119ec9ffb42a699738efdc796a7d7bc27b89",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootFlashQualification/proof-024d601b-a598-493a-ad33-afbb4b771610/report.json",
+      "sha256": "5b394ba3a954b1acdc72a97ff67076999c2463e7f39042d1013e32af32a23158",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BitLocker/worker-2ye1cmro/build-record.json",
+      "sha256": "e1bded44626744316c2e990928e69f50ac425d6670180f955435106be06e4b2e",
+      "provider": "bitlocker"
+    },
+    {
+      "path": ".local/BitLocker/library-tznligku/build-record.json",
+      "sha256": "2818ac615563d0c5b76398b6b312dab27b4a40c4613c59b5ba9a0940dfdcba03",
+      "provider": "bitlocker"
+    },
+    {
+      "path": ".local/BitLocker/source-negative-z44dm2f8/report.json",
+      "sha256": "6255030bc3879dcfceea11774ff73a2285401a6932134601c43691d0f7bf14b4",
+      "provider": "bitlocker"
+    },
+    {
+      "path": ".local/BitLocker/icon-negative-41k2t8ue/report.json",
+      "sha256": "1c4dfdd026396bcacd8df7759359e6e3a49047451d5b1876a23d20a1dbadf3fd",
+      "provider": "bitlocker"
+    },
+    {
+      "path": ".local/MountProviders/runtime-loader-321wq426/report.json",
+      "sha256": "02ad0a70a7dda5fee962e8ef5bcc72f08234820c0df232bf83be301e762dbc51",
+      "provider": "signingCompatibility"
+    },
+    {
+      "path": ".local/MountProviders/runtime-loader-321wq426/explicit-zero-options-report.json",
+      "sha256": "e2690024ba4c9d12c3f172bd15f638c14f66a3652a1ae0efcd2e924b23fd9669",
+      "provider": "signingCompatibility"
+    },
+    {
+      "path": ".local/BootMedia/final-evidence.json",
+      "sha256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b",
+      "provider": "boot"
+    },
+    {
+      "path": ".build/boot-media-isolated-tests.log",
+      "sha256": "96db2b9996803decf180d683cb9fe0437d8f472e9b75c17cb2659aecd869d881",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/qualification-kruibqdx/result.json",
+      "sha256": "b2528f3ea9f182ab63b1a93c4ad6da28e7884fd7fdf76ea937537d6587325575",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/windows-final-validation.json",
+      "sha256": "a5c399a767f6dc850f222189398d56ad95e6eb4f307910e08fd8facecbf8ba87",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/windows-iso-inspection.json",
+      "sha256": "fc01655e8fdd9f5796a93f3308995296d7bc67c7d625d8b350aa87ee97337baa",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/alpine-inspection.json",
+      "sha256": "03efa429ddb8194a07d55c3bf5483ab8a906841b19633e03656d8bf748603ba0",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/alpine-source.json",
+      "sha256": "d48cd13a667ca6489800f63bc087d1c5d29721eb79ea49f3826f60a6d2a543d8",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/uefi-windows-unv_6kpd/boot-observation.json",
+      "sha256": "8007b4cd4848c37884355118c4b845efdbda2285be7e29a344b38a91bda5ed2c",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/uefi-windows-unv_6kpd/settled.json",
+      "sha256": "a173a1ca4be7a13f4f7bd6288e6c80200e065029571a13eee5f08329b7f7b7b7",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/uefi-windows-unv_6kpd/launch.json",
+      "sha256": "04f3d42c2c64d4656f4b71674684d8b342624c1853e178bde0f5935665d969fb",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/uefi-alpine-g6ngzbjq/boot-observation.json",
+      "sha256": "5035c5f1ed81820803e26c6b4255a22a2824599703d7daba3a2f2d7e3bda233e",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/uefi-alpine-g6ngzbjq/settled.json",
+      "sha256": "9288e1384dcc75153e59d7342a19a533403953cf4e6b3948515c08ae6cd8582c",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BootMedia/uefi-alpine-g6ngzbjq/launch.json",
+      "sha256": "4de69de4008fc99ac41e4bcbac24a4657c291743a2ba98dccab45dc102cd9086",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootArchive.swift",
+      "sha256": "95684a18b20d538b36518b5f1f57e11e8489a61004e33fe192b4df48307c1259",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootFAT32Image.swift",
+      "sha256": "2ecc144f410470ea81c03afda282d4d98b38a478b74e35b31fa3135b4f51b141",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootImageValidator.swift",
+      "sha256": "ecb072499e7520f623ae26dab66dad8455a12d0a1b3cd38ffcb9f51a7dfe4c30",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootMediaIO.swift",
+      "sha256": "0ece546049727fedaa832e12302a84aea2fc2a02763d097040b86dcb4f449650",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootMediaService.swift",
+      "sha256": "d37549a34dbcbc692faeb2e932e8a10c55a4c7a7896a1ae043e9ca08e76532d8",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootMediaValues.swift",
+      "sha256": "13f2e6d0384c53b12e8286591fea6fb7cd4f73b725af164daaa7ec6c71d9275d",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/LocalSetup/BootMedia/probe.swift",
+      "sha256": "a4b7aa052b484e60778a72498f848a0e97afcdce46d0322b09025b0324b26fee",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/LocalSetup/BootMedia/build.py",
+      "sha256": "7c5fc1cfc11945ed7782be9c2bb0b0d7fec07b727abb7333c5eab85257e45626",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/LocalSetup/BootMedia/uefi_probe.py",
+      "sha256": "636161d12406272bc3898afa40e378369bd3da95e2a062e98dbe3a3b50ed9386",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/LocalSetup/BootMedia/qualify.py",
+      "sha256": "60280643ffca5040adf5d7b4811792a2304ad0021e169fc6ae2033743b05425f",
+      "provider": "boot"
+    },
+    {
+      "path": ".local/BitLocker/worker-o53izm9o/build-record.json",
+      "sha256": "a86279f5a5a464fde8c37a6b9c5e38a8c7aac7182a74908611944c819dae192a",
+      "provider": "bitlocker"
+    },
+    {
+      "path": ".local/BitLocker/owned-block-35d06165-81d8-4691-91aa-98b2a8fa24bb/report.json",
+      "sha256": "e6051a6aa2701c2ef437f0d1fd63853a024a0254a68a2c3180d1c22efe13ae97",
+      "provider": "bitlocker"
+    },
+    {
+      "path": ".local/BitLocker/owned-block-35d06165-81d8-4691-91aa-98b2a8fa24bb/block-fixture.json",
+      "sha256": "624dfde7ed987839db13f70ff0c9df796a326202a70caccd0a5e905e6b2926bd",
+      "provider": "bitlocker"
+    },
+    {
+      "path": ".local/BitLocker/worker-preflight-1bjyphlj/report.json",
+      "sha256": "8eb06c4c482a821bd982c7c47406901b748e12bb498af5cf40dd1ef67ccc1b87",
+      "provider": "bitlocker"
+    },
+    {
+      "path": ".local/BitLocker/mount-h7w8hugo/report.json",
+      "sha256": "1ba3ba41743d551e721ce43ae011cc2c174db5544fe87c6619f779668c5e953b",
+      "provider": "bitlocker",
+      "scope": "Historical frontend-parser failure; not positive qualification for current candidate."
+    },
+    {
+      "path": ".local/BitLocker/mount-gyscjar9/report.json",
+      "sha256": "d7fbfbb7e55d82d86f06871702e52691677b3ca487f3899e07aecd1941c91505",
+      "provider": "bitlocker",
+      "scope": "Historical frontend-parser failure; not positive qualification for current candidate."
+    },
+    {
+      "path": "docs/evidence/bitlocker-readonly.json",
+      "sha256": "0a70162871a04008e5a6b548afe90a9324c584995074bb38a583292c13273143",
+      "provider": "bitlocker"
+    }
+  ],
+  "providers": {
+    "ntfs": {
+      "status": "qualified-owned-image-strict-subset",
+      "notes": "Frozen 83d2f218 worker. TxF inventory is research only and does not supersede or expand this candidate. Exact signed bytes need replay before installed use.",
+      "candidate": ".build/existing-ntfs-candidate/candidate-0j40bglt/payload",
+      "evidence": [
+        ".build/existing-ntfs-candidate/candidate-0j40bglt/build-result.json",
+        "Tests/ProviderQualification/NTFS/existing_mount_revision_2026-09-27.json",
+        "Tests/ProviderQualification/NTFS/existing_windows_roundtrip_2026-09-27.json"
+      ]
+    },
+    "ext": {
+      "status": "qualified-owned-block-readonly-subset",
+      "notes": "ext2/ext3/ext4 block FD3, icons, exact reads, EROFS and normal image detach; production terminal-descriptor eject and signed installed path separate.",
+      "candidate": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62",
+      "evidence": [
+        ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/build-record.json",
+        "Tests/ProviderQualification/Linux/ext_mount_block_evidence.json"
+      ]
+    },
+    "btrfs": {
+      "status": "qualified-owned-block-readonly-subset",
+      "notes": "Final icon-enabled SINGLE metadata block fixture; earlier DUP/negative evidence remains bound to its own older candidate. No physical/hotplug or production terminal eject claim.",
+      "candidate": ".local/LinuxProviders/btrfs-mount-build-y39ajioh",
+      "evidence": [
+        ".local/LinuxProviders/btrfs-mount-build-y39ajioh/build-record.json",
+        ".local/LinuxProviders/btrfs-mount-build-y39ajioh/review-regression-proof.json",
+        ".local/LinuxProviders/owned-block-25ee0a5d-e724-41e7-b22e-2aad39b111ec/block-fixture.json"
+      ]
+    },
+    "linuxLauncher": {
+      "status": "pure-contract-qualified",
+      "notes": "Closed argv/FD grammar and ordinary-user refusal tests only. Root execution and installed worker integration remain separate.",
+      "candidate": ".build/linux-launcher/pure-heobuqm9",
+      "evidence": [
+        ".build/linux-launcher/pure-heobuqm9/result.json"
+      ]
+    },
+    "health": {
+      "status": "source-and-pure-process-fixtures-qualified",
+      "notes": "Read-only command allowlists and process lifetime checked. No supported physical SMART response or installed helper compatibility has been observed.",
+      "candidate": ".local/DriveHealth/candidate-af0u3u2q",
+      "evidence": [
+        ".local/DriveHealth/candidate-af0u3u2q/build-record.json",
+        "LocalSetup/DriveHealth/evidence.json",
+        ".local/DriveHealth/process-probe-j47p1xgc/result.json"
+      ]
+    },
+    "recovery": {
+      "status": "qualified-owned-regular-image-subset",
+      "notes": "Exact byte carving, read-only source, zero source writes, cancellation/reaping, output replacement and captured internal folder tested. No physical recovery API.",
+      "candidate": ".local/RecoveryProviders/photorec-build-97e8257f-1d56-4502-af1a-7d861930cef1",
+      "evidence": [
+        ".local/RecoveryProviders/photorec-build-97e8257f-1d56-4502-af1a-7d861930cef1/build.json",
+        ".local/RecoveryProviders/proof-1d86ab84-e90b-41eb-bdd6-b66d56d9de2f/report.json",
+        ".local/RecoveryProviders/proof-1d86ab84-e90b-41eb-bdd6-b66d56d9de2f/swift-runtime.log"
+      ]
+    },
+    "boot": {
+      "status": "qualified-owned-file-and-uefi-usb-subsets",
+      "notes": "Pinned 7zz/wimlib/libwim and four licenses are final. Final source passed a 32-file split/restored ISO-to-Microsoft-Basic-Data FAT32/GPT fixture, fsck read-only validation and independent FAT-reader byte checks. Earlier real Windows assembly was revalidated by the final parser; read-only USB UEFI reached Windows Setup four-edition selection and Alpine login, with both VMs settled. Real assembly preceded the final cleanup/alias guards. No physical flash, BIOS, Secure Boot or full installation claim. The separate raw byte-writer proof does not establish firmware or installed XPC behavior.",
+      "candidate": ".local/BootMedia/candidate-5bq3l_7p",
+      "evidence": [
+        ".local/BootMedia/final-evidence.json",
+        ".build/boot-media-isolated-tests.log",
+        ".local/BootMedia/candidate-5bq3l_7p/build-record.json",
+        ".local/BootMedia/qualification-kruibqdx/result.json",
+        ".local/BootMedia/windows-prepared-qualification.json",
+        ".local/BootMedia/windows-final-validation.json",
+        ".local/BootMedia/windows-iso-inspection.json",
+        ".local/BootMedia/alpine-inspection.json",
+        ".local/BootMedia/alpine-source.json",
+        ".local/BootMedia/uefi-windows-unv_6kpd/boot-observation.json",
+        ".local/BootMedia/uefi-windows-unv_6kpd/settled.json",
+        ".local/BootMedia/uefi-windows-unv_6kpd/launch.json",
+        ".local/BootMedia/uefi-alpine-g6ngzbjq/boot-observation.json",
+        ".local/BootMedia/uefi-alpine-g6ngzbjq/settled.json",
+        ".local/BootMedia/uefi-alpine-g6ngzbjq/launch.json",
+        ".local/BootFlashQualification/proof-024d601b-a598-493a-ad33-afbb4b771610/evidence.json",
+        ".local/BootFlashQualification/proof-024d601b-a598-493a-ad33-afbb4b771610/report.json"
+      ]
+    },
+    "bitlocker": {
+      "status": "qualified-owned-block-readonly-subset",
+      "candidate": ".local/BitLocker/worker-o53izm9o",
+      "notes": "Final 8e93477d worker passed the owned encrypted block fixture: correct decryption, wrong-key refusal, kernel read-only mount identity, icon/FinderInfo, two file hashes and six EROFS mutation refusals. Normal unmount, worker exit 0, normal owned image detach and unchanged source/whole-GPT hashes observed. Previous broad C/Swift review was closed; final fixed frontend argv change and exact report independently reviewed. Personally signed replay, installed helper/terminal-descriptor eject, physical hotplug and broader BitLocker configurations remain separate.",
+      "evidence": [
+        ".local/BitLocker/worker-o53izm9o/build-record.json",
+        ".local/BitLocker/owned-block-35d06165-81d8-4691-91aa-98b2a8fa24bb/report.json",
+        ".local/BitLocker/owned-block-35d06165-81d8-4691-91aa-98b2a8fa24bb/block-fixture.json",
+        ".local/BitLocker/worker-preflight-1bjyphlj/report.json",
+        "docs/evidence/bitlocker-readonly.json"
+      ],
+      "historicalEvidence": [
+        ".local/BitLocker/worker-2ye1cmro/build-record.json",
+        ".local/BitLocker/library-tznligku/build-record.json",
+        ".local/BitLocker/source-negative-z44dm2f8/report.json",
+        ".local/BitLocker/icon-negative-41k2t8ue/report.json",
+        ".local/BitLocker/mount-h7w8hugo/report.json",
+        ".local/BitLocker/mount-gyscjar9/report.json"
+      ]
+    }
+  },
+  "excludedClaims": [
+    "protected installation complete",
+    "physical-device qualification",
+    "whole-stack security audit"
+  ],
+  "requiredExternalRuntime": {
+    "macFUSE": "Existing reviewed macFUSE kernel backend and MFMount dependency are system prerequisites, not copied into this provider payload. Helper independently validates exact protected runtime identity.",
+    "framework": "/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount"
+  },
+  "signingCompatibility": {
+    "personalProviderCodeDirectoryFlags": 0,
+    "preservedMacFUSELibrariesResigned": false,
+    "evidence": [
+      ".local/MountProviders/runtime-loader-321wq426/report.json",
+      ".local/MountProviders/runtime-loader-321wq426/explicit-zero-options-report.json"
+    ],
+    "scope": "Private ordinary-user ad-hoc clones only: Hardened Runtime causes pre-main library-validation aborts for BitLocker/Btrfs and wimlib; explicit zero signing options restores the expected no-argument refusal/version results. This evidence does not establish personal-signature or mounted compatibility; exact personally signed provider bytes require their own replay. App and helper authentication are unchanged."
+  },
+  "qualifiedSourceSnapshots": {
+    "root": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f",
+    "purpose": "Exact qualified source bytes retained before later compiled tool-pin updates. Original frozen evidence retains its original path/hash observations. Snapshot copies do not authorize changes to qualified parser or lifecycle semantics.",
+    "files": [
+      {
+        "originalPath": "Packages/MacNTFSCore/Sources/BootMediaKit/BootArchive.swift",
+        "qualifiedSHA256": "95684a18b20d538b36518b5f1f57e11e8489a61004e33fe192b4df48307c1259",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootArchive.swift",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      },
+      {
+        "originalPath": "Packages/MacNTFSCore/Sources/BootMediaKit/BootFAT32Image.swift",
+        "qualifiedSHA256": "2ecc144f410470ea81c03afda282d4d98b38a478b74e35b31fa3135b4f51b141",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootFAT32Image.swift",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      },
+      {
+        "originalPath": "Packages/MacNTFSCore/Sources/BootMediaKit/BootImageValidator.swift",
+        "qualifiedSHA256": "ecb072499e7520f623ae26dab66dad8455a12d0a1b3cd38ffcb9f51a7dfe4c30",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootImageValidator.swift",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      },
+      {
+        "originalPath": "Packages/MacNTFSCore/Sources/BootMediaKit/BootMediaIO.swift",
+        "qualifiedSHA256": "0ece546049727fedaa832e12302a84aea2fc2a02763d097040b86dcb4f449650",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootMediaIO.swift",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      },
+      {
+        "originalPath": "Packages/MacNTFSCore/Sources/BootMediaKit/BootMediaService.swift",
+        "qualifiedSHA256": "d37549a34dbcbc692faeb2e932e8a10c55a4c7a7896a1ae043e9ca08e76532d8",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootMediaService.swift",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      },
+      {
+        "originalPath": "Packages/MacNTFSCore/Sources/BootMediaKit/BootMediaValues.swift",
+        "qualifiedSHA256": "13f2e6d0384c53b12e8286591fea6fb7cd4f73b725af164daaa7ec6c71d9275d",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/Packages/MacNTFSCore/Sources/BootMediaKit/BootMediaValues.swift",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      },
+      {
+        "originalPath": "LocalSetup/BootMedia/probe.swift",
+        "qualifiedSHA256": "a4b7aa052b484e60778a72498f848a0e97afcdce46d0322b09025b0324b26fee",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/LocalSetup/BootMedia/probe.swift",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      },
+      {
+        "originalPath": "LocalSetup/BootMedia/build.py",
+        "qualifiedSHA256": "7c5fc1cfc11945ed7782be9c2bb0b0d7fec07b727abb7333c5eab85257e45626",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/LocalSetup/BootMedia/build.py",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      },
+      {
+        "originalPath": "LocalSetup/BootMedia/uefi_probe.py",
+        "qualifiedSHA256": "636161d12406272bc3898afa40e378369bd3da95e2a062e98dbe3a3b50ed9386",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/LocalSetup/BootMedia/uefi_probe.py",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      },
+      {
+        "originalPath": "LocalSetup/BootMedia/qualify.py",
+        "qualifiedSHA256": "60280643ffca5040adf5d7b4811792a2304ad0021e169fc6ae2033743b05425f",
+        "snapshotPath": ".local/MountProviders/qualified-source-1a8166f8-ffc0-4fba-b0d0-0ad20820e36f/LocalSetup/BootMedia/qualify.py",
+        "originEvidencePath": ".local/BootMedia/final-evidence.json",
+        "originEvidenceSHA256": "7d1e907090caa507d5dd19540c628c3da7dea464ae77dc3e3e08824b1712f61b"
+      }
+    ]
+  }
+}

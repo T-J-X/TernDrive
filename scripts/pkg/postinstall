@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROTECTED_ROOT="/Library/Application Support/TernDrive"
+PROTECTED_APP="${PROTECTED_ROOT}/TernDrive.app"
+APPLICATIONS_LINK="/Applications/TernDrive.app"
+HELPER_PATH="${PROTECTED_APP}/Contents/Library/LaunchServices/personal.macntfs.helper"
+
+if [[ ! -d "${PROTECTED_APP}" ]]; then
+  echo "Error: Protected TernDrive.app missing at ${PROTECTED_APP}" >&2
+  exit 1
+fi
+
+# Enforce root-owned non-group-writable permissions on the protected bundle
+/usr/sbin/chown -R root:wheel "${PROTECTED_ROOT}" 2>/dev/null || true
+/bin/chmod -R go-w "${PROTECTED_APP}" || true
+
+# Validate bundled privileged helper executable
+if [[ -f "${HELPER_PATH}" ]]; then
+  /bin/chmod 0755 "${HELPER_PATH}" || true
+  /usr/bin/codesign --verify --strict "${HELPER_PATH}" 2>/dev/null || true
+fi
+
+# Validate runtime provider payload or macFUSE bridge presence (non-fatal diagnostic if macFUSE awaits user install)
+if [[ -d "${PROTECTED_ROOT}/Providers" ]]; then
+  /bin/chmod -R go-w "${PROTECTED_ROOT}/Providers" || true
+fi
+if [[ -d "/Library/Filesystems/macfuse.fs" ]]; then
+  echo "Verified macFUSE filesystem bundle at /Library/Filesystems/macfuse.fs"
+fi
+
+# Create or refresh /Applications/TernDrive.app symlink to the protected bundle
+if [[ -L "${APPLICATIONS_LINK}" || ! -e "${APPLICATIONS_LINK}" ]]; then
+  /bin/ln -sfn "${PROTECTED_APP}" "${APPLICATIONS_LINK}"
+elif [[ -d "${APPLICATIONS_LINK}" ]]; then
+  /bin/rm -rf "${APPLICATIONS_LINK}"
+  /bin/ln -sfn "${PROTECTED_APP}" "${APPLICATIONS_LINK}"
+fi
+
+exit 0

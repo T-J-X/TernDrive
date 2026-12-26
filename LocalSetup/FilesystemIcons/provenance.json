@@ -1,0 +1,60 @@
+{
+  "generatedOn": "2026-09-27",
+  "generator": "LocalSetup/FilesystemIcons/generate.swift",
+  "sourceArtwork": "App/Features/Devices/FilesystemIconArtwork.swift",
+  "labelsIdentifyFilesystemOnly": true,
+  "externalMediaModified": false,
+  "desktopIntegrationEnabled": false,
+  "asset": {
+    "path": "App/Resources/FilesystemIcons/NTFS.icns",
+    "representations": [
+      {
+        "points": 16,
+        "scale": 1
+      },
+      {
+        "points": 16,
+        "scale": 2
+      },
+      {
+        "points": 32,
+        "scale": 1
+      },
+      {
+        "points": 32,
+        "scale": 2
+      },
+      {
+        "points": 128,
+        "scale": 1
+      },
+      {
+        "points": 128,
+        "scale": 2
+      },
+      {
+        "points": 256,
+        "scale": 1
+      },
+      {
+        "points": 256,
+        "scale": 2
+      },
+      {
+        "points": 512,
+        "scale": 1
+      },
+      {
+        "points": 512,
+        "scale": 2
+      }
+    ]
+  },
+  "sha256": {
+    "App/Features/Devices/FilesystemIconArtwork.swift": "ac377c2fe2f33ce2ff01c4a1ee78a096b75ed802fa126e25643a1d23c1a271af",
+    "App/Features/Devices/FilesystemDriveIcon.swift": "f2024d7f8ffb1b5fb2c3bd47289c1b1857bd55686eaf63322373dde5b8875c06",
+    "LocalSetup/FilesystemIcons/generate.swift": "b52b456068d0aaba7c2c764431e1c4f106454062f37592d7c07e3ddd030802de",
+    "App/Resources/FilesystemIcons/NTFS.icns": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd"
+  },
+  "fixedHostDriveColor": "sRGB grayscale 0.6; app keeps semantic secondary style"
+}

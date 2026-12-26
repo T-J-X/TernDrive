@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "createdAtUTC": "2026-09-27T042256Z",
+  "generator": "built-in image_gen",
+  "packaging": "Native /usr/bin/sips resizing only; creative edits were image_gen outputs.",
+  "reference": "/tmp/codex-remote-attachments/01a0dfe6-56fa-7330-b74b-c736c75664ca/3B7B9EBA-67F3-4E22-9298-327AB0FA0F82/1-Photo-1.jpg",
+  "referenceSHA256": "1c8fad885b39b4093a1a3a99a1b699d07d1094f69adcac7050b3719befcdc0f1",
+  "previousAssets": "App/Resources/Branding/Previous/2026-09-27T042256Z",
+  "generated": {
+    "teal": {
+      "width": 1254,
+      "height": 1254,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "92da1c084612b21713df67ee4e8f8ac9f0a0ec638ce35ea3809789ee3be3ad96",
+      "path": "App/Resources/Branding/Generated/2026-09-27T042256Z/teal.png",
+      "prompt": "Use case: background-extraction. Asset type: production macOS application icon, 1024 \u00d7 1024 RGBA PNG. Input image 1 is the edit target and the exact visual reference. Create a faithful, clean app-icon master from this image. Preserve the complete glossy deep teal rounded squircle, its raised rim and subtle cyan highlights, the warm ivory folded-paper origami tern flying toward the right, its tiny dark eye, small orange beak, two swept wings, exactly three teal cutouts in the left wing, and the elegant forked tail. Keep the reference's composition, proportions, colors, realistic paper folds and shading. Change only the exterior white background to genuine transparent alpha, with clean antialiased edges. Keep the whole icon centered at the same scale with approximately 60\u201370 pixels of transparent padding around the squircle inside the 1024px square canvas. The teal tile remains opaque. Preserve crisp readable details at small Dock sizes; no letters, words, watermark, border outside the icon, or extra objects."
+    },
+    "midnight": {
+      "width": 1254,
+      "height": 1254,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "31391a855737c4b0abded093532042007fc7c6fbf4d6ab9b229e11563f2aecb2",
+      "path": "App/Resources/Branding/Generated/2026-09-27T042256Z/midnight.png",
+      "prompt": "Use case: precise-object-edit. Edit target: the attached TernDrive application icon. Create the Midnight color variant. Change only the glossy tile and its rim from teal to deep midnight navy blue, with restrained cool sapphire highlights. Preserve the exact cream ivory origami tern shape, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions, tail, silhouette, placement, tile geometry and transparent padding. The bird and composition must be identical to the reference. Keep the tile opaque and exterior genuinely transparent. Production macOS app icon, square 1024 \u00d7 1024 RGBA PNG, crisp clean edges, no words, no extra objects, no new background."
+    },
+    "ice": {
+      "width": 1254,
+      "height": 1254,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "e200b215dd251487349846a98a71ab44b3c81ca72d991b7ee68b08cad3442c8b",
+      "path": "App/Resources/Branding/Generated/2026-09-27T042256Z/ice.png",
+      "prompt": "Use case: precise-object-edit. Edit target: attached TernDrive application icon. Create the Ice color variant. Change only the glossy tile and rim from teal to pale frosted ice blue and cool silver-blue glass, with a medium blue edge and enough gentle blue depth behind the ivory bird for clear contrast. Preserve the exact warm cream ivory origami tern, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions and placement, forked tail, squircle geometry and transparent padding. Keep the bird and composition identical. The icy tile is opaque and the exterior is genuinely transparent alpha. Production macOS app icon, square 1024 \u00d7 1024 RGBA PNG. Crisp edges. No text, no extras, no background beyond the icon."
+    },
+    "copper": {
+      "width": 1254,
+      "height": 1254,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "880e535123d7d2ebae6ae42d2bef714e0042b4109610434fd106645b45c97ca8",
+      "path": "App/Resources/Branding/Generated/2026-09-27T042256Z/copper.png",
+      "prompt": "Use case: precise-object-edit. Edit target: attached TernDrive application icon. Create the Copper color variant. Change only the glossy tile and rim from teal to rich burnished copper, warm bronze and subtle amber highlights, with dark copper depth for contrast. Preserve the exact cream ivory origami tern, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions, placement, tail, and squircle geometry. Keep the bird and composition identical to the reference. Tile opaque; exterior genuinely transparent alpha with completely clean empty transparent padding and no stray colored pixels. Production macOS app icon, square 1024 \u00d7 1024 RGBA PNG, crisp antialiased perimeter, no text, no extra objects."
+    },
+    "forest": {
+      "width": 1254,
+      "height": 1254,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "0667ac3a2fde2e328f56fcf36ddfbd444d3e1549b323c12b6673b6d4cbc5f447",
+      "path": "App/Resources/Branding/Generated/2026-09-27T042256Z/forest.png",
+      "prompt": "Use case: precise-object-edit. Edit target: attached TernDrive application icon. Create the Forest color variant. Change only the glossy tile and rim from teal to deep forest emerald green, with restrained fresh green glass highlights and dark pine shadows. Preserve the exact cream ivory origami tern, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions, placement, tail, and squircle geometry. Keep bird and composition identical. Tile opaque; exterior genuine transparent alpha with clean empty padding and no stray marks. Production macOS icon, square 1024 \u00d7 1024 RGBA PNG, crisp antialiased edges, no text, no extras."
+    },
+    "purple": {
+      "width": 1254,
+      "height": 1254,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "7e0c4ca45f8e6a2a75064122b0fac9ab2d39c634279c5a1da432b9300e108404",
+      "path": "App/Resources/Branding/Generated/2026-09-27T042256Z/purple.png",
+      "prompt": "Use case: precise-object-edit. Edit target: attached TernDrive application icon. Create the Purple color variant. Change only the glossy tile and rim from teal to rich plum-violet purple with luminous restrained lavender highlights and deep aubergine shadows. Preserve the exact cream ivory origami tern, folded-paper shading, tiny dark eye, orange beak, exactly three left-wing cutouts, all bird proportions, placement, tail, and squircle geometry. Keep bird and composition identical. Tile opaque; exterior genuine transparent alpha with completely clean empty padding and no stray colored pixels. Production macOS icon, square 1024 \u00d7 1024 RGBA PNG, crisp antialiased edges, no text, no extra objects."
+    }
+  },
+  "variants": {
+    "teal": {
+      "width": 1024,
+      "height": 1024,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "bb6dc67122b9ba5a1d93270dd8d2fddee6a4326f4e3714b7b315810ca97b4cdd",
+      "path": "App/Resources/AlternateAppIcons/teal.png"
+    },
+    "midnight": {
+      "width": 1024,
+      "height": 1024,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "3e0e32e332f4fc994e34cbffd82cd239265d4caf6cdff20d5886e9c422e3f092",
+      "path": "App/Resources/AlternateAppIcons/midnight.png"
+    },
+    "ice": {
+      "width": 1024,
+      "height": 1024,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "acabfda116397a459a7d73e414186122cc8b7e4dbe0a8b00bbc07d07049d81ba",
+      "path": "App/Resources/AlternateAppIcons/ice.png"
+    },
+    "copper": {
+      "width": 1024,
+      "height": 1024,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "9927acd13881e72df3836065b22dc5807cc106af75275252cffcdd6ed1d4fa60",
+      "path": "App/Resources/AlternateAppIcons/copper.png"
+    },
+    "forest": {
+      "width": 1024,
+      "height": 1024,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "a800410b5edad71da9e211378846b62f7e2a0331166384f6502a1783774add53",
+      "path": "App/Resources/AlternateAppIcons/forest.png"
+    },
+    "purple": {
+      "width": 1024,
+      "height": 1024,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "15874cbc1822e6190613a626b7f16fbe6d3458407c64cf08639b8db9bf045186",
+      "path": "App/Resources/AlternateAppIcons/purple.png"
+    }
+  },
+  "appIconSlots": {
+    "icon_16x16@1x.png": {
+      "width": 16,
+      "height": 16,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "ab0eeea549ec4a8cbba3816a24029589dba8f77aefe39f3f08d91a813d685ece"
+    },
+    "icon_16x16@2x.png": {
+      "width": 32,
+      "height": 32,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "2a65e0e099efe8468b0bf94691a375de06eaa2bc69b699fc4f2b6d83f76cf776"
+    },
+    "icon_32x32@1x.png": {
+      "width": 32,
+      "height": 32,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "2a65e0e099efe8468b0bf94691a375de06eaa2bc69b699fc4f2b6d83f76cf776"
+    },
+    "icon_32x32@2x.png": {
+      "width": 64,
+      "height": 64,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "5a12b203311eca2f8dfa50c52dfd2fc3abd9e7c9b671e53c2c594b70ff84bc9c"
+    },
+    "icon_128x128@1x.png": {
+      "width": 128,
+      "height": 128,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "d0635adf1cfae03aa33735f093092c85ea8f5c88c4cf547b003eff80a31082fa"
+    },
+    "icon_128x128@2x.png": {
+      "width": 256,
+      "height": 256,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "16edcb2c9ca19f604f6d3aa997f356a1c92eb38ea284d16ccdc8a7f689df1d32"
+    },
+    "icon_256x256@1x.png": {
+      "width": 256,
+      "height": 256,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "16edcb2c9ca19f604f6d3aa997f356a1c92eb38ea284d16ccdc8a7f689df1d32"
+    },
+    "icon_256x256@2x.png": {
+      "width": 512,
+      "height": 512,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "181cc79fda184437cbf1fb8b31ba3a4e2e87594457eadfd507e712e99ae609d7"
+    },
+    "icon_512x512@1x.png": {
+      "width": 512,
+      "height": 512,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "181cc79fda184437cbf1fb8b31ba3a4e2e87594457eadfd507e712e99ae609d7"
+    },
+    "icon_512x512@2x.png": {
+      "width": 1024,
+      "height": 1024,
+      "bitsPerSample": 8,
+      "colorType": 6,
+      "sha256": "bb6dc67122b9ba5a1d93270dd8d2fddee6a4326f4e3714b7b315810ca97b4cdd"
+    }
+  },
+  "master": {
+    "width": 1024,
+    "height": 1024,
+    "bitsPerSample": 8,
+    "colorType": 6,
+    "sha256": "bb6dc67122b9ba5a1d93270dd8d2fddee6a4326f4e3714b7b315810ca97b4cdd",
+    "path": "App/Resources/Branding/TernDrive-icon-master.png"
+  },
+  "contentsSHA256": "8109aaaedf8c04b7acf5f79fd27623eab7f4d621b8f64ce5ec75b64188455131",
+  "previousAssetHashes": {
+    "AppIcon.appiconset/Contents.json": "8109aaaedf8c04b7acf5f79fd27623eab7f4d621b8f64ce5ec75b64188455131",
+    "AppIcon.appiconset/icon_128x128@1x.png": "0ca6aa9498802bd6d217c87b5104872f35228954f9313b8fce62ec98ec2aa4b0",
+    "AppIcon.appiconset/icon_128x128@2x.png": "57a3d8c35b2ae8a77b958f544b8007fe0d7b42a77ece118d44369ce5380cc7e0",
+    "AppIcon.appiconset/icon_16x16@1x.png": "0addd672fdde974fa2335d333c512b2f79c8672f01339b86b901dfa35984079c",
+    "AppIcon.appiconset/icon_16x16@2x.png": "9bf3e3313885ba2baaa0c3571cf1ef40e739fe83fc99a5d7148a3a579072afef",
+    "AppIcon.appiconset/icon_256x256@1x.png": "57a3d8c35b2ae8a77b958f544b8007fe0d7b42a77ece118d44369ce5380cc7e0",
+    "AppIcon.appiconset/icon_256x256@2x.png": "4eb602d0d3f8f2ef8d44b4c94d93fec3c84da883afe86840ddb73c3709a2ea4b",
+    "AppIcon.appiconset/icon_32x32@1x.png": "9bf3e3313885ba2baaa0c3571cf1ef40e739fe83fc99a5d7148a3a579072afef",
+    "AppIcon.appiconset/icon_32x32@2x.png": "7b9d42d2bdbd8045dfe5a7eb9dda0881dbd934f55ce2b0a98d6d2c644e48a141",
+    "AppIcon.appiconset/icon_512x512@1x.png": "4eb602d0d3f8f2ef8d44b4c94d93fec3c84da883afe86840ddb73c3709a2ea4b",
+    "AppIcon.appiconset/icon_512x512@2x.png": "a18369fdc62bb9c68eafcb388c1d5e0b4c70753bb850c4dff3e86d441cbd3cf9",
+    "TernDrive-icon-master.png": "af1efba5ece9c0c624f24f3f4ed88081b172d16bef4aa18464f43ba85c31df9d"
+  }
+}

@@ -1,0 +1,476 @@
+import CryptoKit
+import Darwin
+import Foundation
+
+private struct TransferAbort: Error {
+    let failure: TransferFailure
+    let relativePath: String
+}
+
+private enum CollisionSearch: Error { case found }
+
+/// Entire lifetime, including descriptor destruction, stays on TransferCoordinator.ioQueue.
+final class TransferWorker {
+    private let plan: TransferPlan
+    private let registry: TransferMountRegistry
+    private let receiptDirectory: URL
+    private let cancellation: TransferCancellation
+    private let progress: @Sendable (TransferProgress) -> Void
+    private let checkpoint: TransferCheckpointHandler
+    private var root: Int32 = -1
+    private var journal: Int32 = -1
+    private var journalURL: URL
+    private var recentItems: [TransferItemReceipt] = []
+    private var itemCount = 0
+    private var copiedFiles = 0
+    private var skippedItems = 0
+    private var failedItems = 0
+    private var bytesCopied: UInt64 = 0
+    private var wasCancelled = false
+    private var cleanupDeferred: [String] = []
+    private var lastProgress = ContinuousClock.now
+    private let itemEncoder = JSONEncoder()
+
+    init(plan: TransferPlan, registry: TransferMountRegistry, receiptDirectory: URL,
+         cancellation: TransferCancellation, progress: @escaping @Sendable (TransferProgress) -> Void,
+         checkpoint: @escaping TransferCheckpointHandler) {
+        self.plan = plan
+        self.registry = registry
+        self.receiptDirectory = receiptDirectory
+        self.cancellation = cancellation
+        self.progress = progress
+        self.checkpoint = checkpoint
+        journalURL = receiptDirectory.appendingPathComponent("\(plan.id.uuidString).jsonl")
+    }
+
+    func run() throws -> TransferReceipt {
+        guard getuid() != 0, geteuid() == getuid() else { throw TransferFailure.privilegedProcess }
+        root = try TransferFS.directory(plan.destination.directory)
+        defer { close(root) }
+        try validate(parent: root, relativeParent: "")
+        try FileManager.default.createDirectory(at: receiptDirectory, withIntermediateDirectories: true)
+        let receiptRoot = try TransferFS.directory(receiptDirectory)
+        defer { close(receiptRoot) }
+        journal = openat(receiptRoot, journalURL.lastPathComponent, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard journal >= 0 else { throw TransferFailure.receiptUnavailable }
+        defer { close(journal) }
+
+        for source in plan.sources {
+            do {
+                try cancellation.check()
+                let sourceParent = try TransferFS.directory(source.deletingLastPathComponent())
+                defer { close(sourceParent) }
+                let name = source.lastPathComponent
+                guard !name.isEmpty, name != ".", name != ".." else { throw TransferFailure.invalidPath }
+                // Conservatively reject either nesting direction, including a single source in the destination tree.
+                guard try !TransferFS.isAncestor(root, of: sourceParent) else { throw TransferFailure.nestedSourceAndDestination }
+                if let info = try TransferFS.entry(sourceParent, name), FileIdentity(info).kind == S_IFDIR {
+                    let sourceDirectory = openat(sourceParent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+                    guard sourceDirectory >= 0 else { throw TransferFS.failure("open source directory") }
+                    defer { close(sourceDirectory) }
+                    guard try !TransferFS.isAncestor(sourceDirectory, of: root) else { throw TransferFailure.nestedSourceAndDestination }
+                }
+                try process(sourceParent: sourceParent, sourceName: name, destinationParent: root,
+                            destinationName: name, relativeParent: "", depth: 0)
+            } catch {
+                let abort = error as? TransferAbort
+                let failure = abort?.failure ?? (error as? TransferFailure) ?? .io(operation: "source admission", code: EIO)
+                if failure == .receiptUnavailable { throw failure }
+                try record(path: abort?.relativePath ?? source.lastPathComponent,
+                           outcome: failure == .cancelled ? .cancelled : .failed, failure: failure)
+                if failure == .cancelled { wasCancelled = true; break }
+                if failure == .identityChanged { break }
+                if case .publicationUncertain = failure { break }
+            }
+        }
+        guard fsync(journal) == 0 else { throw TransferFailure.receiptUnavailable }
+        return TransferReceipt(jobID: plan.id, destination: plan.destination.mount, copiedFiles: copiedFiles,
+                               skippedItems: skippedItems, failedItems: failedItems, bytesCopied: bytesCopied,
+                               cancelled: wasCancelled, recentItems: recentItems, itemCount: itemCount,
+                               journalURL: journalURL, cleanupDeferred: cleanupDeferred)
+    }
+
+    private func validate(parent: Int32, relativeParent: String, checkCancellation: Bool = true) throws {
+        if checkCancellation { try cancellation.check() }
+        guard getuid() != 0, geteuid() == getuid(), registry.contains(plan.destination.mount) else {
+            throw TransferFailure.identityChanged
+        }
+        let reopened: Int32
+        do { reopened = try TransferFS.directory(plan.destination.directory) }
+        catch { throw TransferFailure.identityChanged }
+        defer { close(reopened) }
+        guard FileIdentity(try TransferFS.info(root)) == plan.destination.identity,
+              FileIdentity(try TransferFS.info(reopened)) == plan.destination.identity,
+              FilesystemIdentity(try TransferFS.filesystem(root)) == plan.destination.filesystem,
+              FilesystemIdentity(try TransferFS.filesystem(parent)) == plan.destination.filesystem else {
+            throw TransferFailure.identityChanged
+        }
+        var current = dup(root)
+        guard current >= 0 else { throw TransferFS.failure("dup destination") }
+        defer { close(current) }
+        for component in relativeParent.split(separator: "/") {
+            let next = openat(current, String(component), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard next >= 0 else { throw TransferFailure.identityChanged }
+            close(current)
+            current = next
+        }
+        guard FileIdentity(try TransferFS.info(current)) == FileIdentity(try TransferFS.info(parent)) else {
+            throw TransferFailure.identityChanged
+        }
+    }
+
+    private func process(sourceParent: Int32, sourceName: String, destinationParent: Int32,
+                         destinationName: String, relativeParent: String, depth: Int) throws {
+        let path = joined(relativeParent, destinationName)
+        do {
+            try validate(parent: destinationParent, relativeParent: relativeParent)
+            guard depth <= 128 else { throw TransferFailure.tooDeep }
+            guard let initial = try TransferFS.entry(sourceParent, sourceName) else { throw TransferFailure.sourceChanged }
+            let kind = FileIdentity(initial).kind
+            try plan.destination.policy.validate(name: destinationName, relativePath: path,
+                                                  byteCount: kind == S_IFREG ? UInt64(max(0, initial.st_size)) : nil)
+            emit(.enumerating, path: path, force: false)
+            if kind == S_IFLNK || (kind == S_IFREG && initial.st_nlink > 1) {
+                try record(path: path, outcome: .skipped, warnings: ["Symbolic and hard links are not followed or preserved."])
+                return
+            }
+            guard kind == S_IFREG || kind == S_IFDIR else { throw TransferFailure.unsupportedFileType }
+            guard let chosen = try chooseName(destinationName, in: destinationParent, relativeParent: relativeParent) else {
+                try record(path: path, outcome: .skipped)
+                return
+            }
+            if kind == S_IFDIR {
+                try copyDirectory(sourceParent: sourceParent, sourceName: sourceName, initial: initial,
+                                  destinationParent: destinationParent, destinationName: chosen,
+                                  relativeParent: relativeParent, depth: depth)
+            } else {
+                try copyFile(sourceParent: sourceParent, sourceName: sourceName, initial: initial,
+                             destinationParent: destinationParent, destinationName: chosen, relativeParent: relativeParent)
+            }
+        } catch {
+            if let abort = error as? TransferAbort { throw abort }
+            let failure = error as? TransferFailure ?? .io(operation: "copy item", code: EIO)
+            if failure == .cancelled || failure == .identityChanged || failure == .receiptUnavailable {
+                throw TransferAbort(failure: failure, relativePath: path)
+            }
+            if case .publicationUncertain(let publishedPath) = failure {
+                throw TransferAbort(failure: failure, relativePath: publishedPath)
+            }
+            let outcome: TransferItemOutcome = failure == .conflict ? (plan.conflicts == .skip ? .skipped : .conflict) : .failed
+            try record(path: path, outcome: outcome, failure: failure)
+        }
+    }
+
+    private func copyDirectory(sourceParent: Int32, sourceName: String, initial: stat,
+                               destinationParent: Int32, destinationName: String, relativeParent: String, depth: Int) throws {
+        let source = openat(sourceParent, sourceName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard source >= 0 else { throw TransferFS.failure("open source directory") }
+        defer { close(source) }
+        guard FileIdentity(try TransferFS.info(source)) == FileIdentity(initial) else { throw TransferFailure.sourceChanged }
+        try validate(parent: destinationParent, relativeParent: relativeParent)
+        guard mkdirat(destinationParent, destinationName, 0o700) == 0 else {
+            if errno == EEXIST { throw TransferFailure.conflict }
+            throw TransferFS.failure("create directory")
+        }
+        let destination = openat(destinationParent, destinationName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard destination >= 0 else { throw TransferFS.failure("open destination directory") }
+        defer { close(destination) }
+        let path = joined(relativeParent, destinationName)
+        try record(path: path, outcome: .directoryCreated, warnings: ["Directories are per-item transactions; completed children remain after cancellation."])
+        try TransferFS.eachName(source) { child in
+            try process(sourceParent: source, sourceName: child, destinationParent: destination,
+                        destinationName: child, relativeParent: path, depth: depth + 1)
+        }
+        guard TransferFS.sameContentObservation(initial, try TransferFS.info(source)) else { throw TransferFailure.sourceChanged }
+        try validate(parent: destination, relativeParent: path)
+        // macFUSE may emulate directory attributes through name-based AppleDouble writes too.
+        // Apply the destination's metadata restriction to every item, not just staged files.
+        let warnings = TransferFS.applyMetadata(from: source, to: destination, info: initial,
+                                               preserveExtendedAttributes: plan.destination.publication != .exclusiveHardLink)
+        try record(path: path, outcome: .directoryCreated, warnings: warnings)
+    }
+
+    private func copyFile(sourceParent: Int32, sourceName: String, initial: stat,
+                          destinationParent: Int32, destinationName: String, relativeParent: String) throws {
+        let source = openat(sourceParent, sourceName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard source >= 0 else { throw TransferFS.failure("open source file") }
+        defer { close(source) }
+        let before = try TransferFS.info(source)
+        guard TransferFS.sameContentObservation(initial, before), FileIdentity(before).kind == S_IFREG,
+              before.st_nlink == 1 else { throw TransferFailure.sourceChanged }
+        let originalPath = joined(relativeParent, destinationName)
+        if TransferFS.isFinderAlias(source) {
+            try record(path: originalPath, outcome: .skipped, warnings: ["Finder aliases are not followed or copied."])
+            return
+        }
+        let space = try TransferFS.filesystem(destinationParent)
+        let available = space.f_bavail.multipliedReportingOverflow(by: UInt64(space.f_bsize))
+        if !available.overflow, UInt64(before.st_size) > available.partialValue { throw TransferFailure.noSpace }
+        try validate(parent: destinationParent, relativeParent: relativeParent)
+        let temporaryName = ".macntfs-\(plan.id.uuidString)-\(UUID().uuidString).partial"
+        let destination = openat(destinationParent, temporaryName, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard destination >= 0 else { throw TransferFS.failure("create temporary file") }
+        defer { close(destination) }
+        let temporaryIdentity = FileIdentity(try TransferFS.info(destination))
+        var published = false
+        var temporaryRemoved = false
+        defer {
+            if !temporaryRemoved { cleanup(parent: destinationParent, relativeParent: relativeParent, name: temporaryName, identity: temporaryIdentity) }
+        }
+
+        var buffer = [UInt8](repeating: 0, count: 1_048_576)
+        var sourceHash = SHA256()
+        var copied: UInt64 = 0
+        emit(.copying, path: originalPath, force: true)
+        try checkpoint(.init(kind: .beforeRead, relativePath: originalPath, bytesCopied: 0))
+        while true {
+            try validate(parent: destinationParent, relativeParent: relativeParent)
+            let count = read(source, &buffer, buffer.count)
+            if count < 0 {
+                if errno == EINTR { continue }
+                throw TransferFS.failure("read source")
+            }
+            if count == 0 { break }
+            guard copied + UInt64(count) <= UInt64(before.st_size) else { throw TransferFailure.sourceChanged }
+            if plan.verifyBytes {
+                buffer.withUnsafeBytes { raw in
+                    if let base = raw.baseAddress {
+                        sourceHash.update(bufferPointer: UnsafeRawBufferPointer(start: base, count: count))
+                    }
+                }
+            }
+            try writeAll(destination, bytes: buffer, count: count)
+            copied += UInt64(count)
+            bytesCopied += UInt64(count)
+            try checkpoint(.init(kind: .afterWrite, relativePath: originalPath, bytesCopied: copied))
+            emit(.copying, path: originalPath, force: false)
+        }
+        guard copied == UInt64(before.st_size) else { throw TransferFailure.sourceChanged }
+        var warnings = TransferFS.applyMetadata(from: source, to: destination, info: before,
+                                               preserveExtendedAttributes: plan.destination.publication != .exclusiveHardLink)
+        try validate(parent: destinationParent, relativeParent: relativeParent)
+        guard fsync(destination) == 0 else { throw TransferFS.failure("flush temporary file") }
+        let verifiedObservation = try TransferFS.info(destination)
+        var digest: String?
+        if plan.verifyBytes {
+            emit(.verifying, path: originalPath, force: true)
+            guard lseek(destination, 0, SEEK_SET) == 0 else { throw TransferFS.failure("seek verification") }
+            var destinationHash = SHA256()
+            while true {
+                try validate(parent: destinationParent, relativeParent: relativeParent)
+                let count = read(destination, &buffer, buffer.count)
+                if count < 0 {
+                    if errno == EINTR { continue }
+                    throw TransferFS.failure("read verification")
+                }
+                if count == 0 { break }
+                buffer.withUnsafeBytes { raw in
+                    if let base = raw.baseAddress {
+                        destinationHash.update(bufferPointer: UnsafeRawBufferPointer(start: base, count: count))
+                    }
+                }
+            }
+            let sourceDigest = sourceHash.finalize()
+            guard sourceDigest == destinationHash.finalize() else { throw TransferFailure.verificationFailed }
+            digest = sourceDigest.map { String(format: "%02x", $0) }.joined()
+        }
+        guard TransferFS.sameContentObservation(before, try TransferFS.info(source)),
+              let sourceEntry = try TransferFS.entry(sourceParent, sourceName),
+              TransferFS.sameContentObservation(before, sourceEntry) else { throw TransferFailure.sourceChanged }
+        emit(.finalizing, path: originalPath, force: true)
+        try validate(parent: destinationParent, relativeParent: relativeParent)
+        // The hook models an intervening writer AFTER final checks; RENAME_EXCL still preserves it.
+        try checkpoint(.init(kind: .beforePublication, relativePath: originalPath, bytesCopied: copied))
+        try validate(parent: destinationParent, relativeParent: relativeParent)
+        guard TransferFS.sameContentObservation(before, try TransferFS.info(source)),
+              let finalSourceEntry = try TransferFS.entry(sourceParent, sourceName),
+              TransferFS.sameContentObservation(before, finalSourceEntry) else { throw TransferFailure.sourceChanged }
+        guard let temporaryEntry = try TransferFS.entry(destinationParent, temporaryName),
+              FileIdentity(temporaryEntry) == temporaryIdentity,
+              TransferFS.sameContentObservation(verifiedObservation, temporaryEntry),
+              TransferFS.sameContentObservation(verifiedObservation, try TransferFS.info(destination)) else {
+            throw TransferFailure.identityChanged
+        }
+        var name = destinationName
+        for attempt in 0..<1_000 {
+            if plan.destination.publication == .exclusiveHardLink {
+                // The provider's case-sensitive lookup is weaker than the Windows-name policy.
+                guard let checked = try chooseName(name, in: destinationParent, relativeParent: relativeParent) else {
+                    throw TransferFailure.conflict
+                }
+                name = checked
+            }
+            // Recheck each keep-both attempt: a collision may have allowed another writer to run.
+            try validate(parent: destinationParent, relativeParent: relativeParent)
+            guard let entry = try TransferFS.entry(destinationParent, temporaryName),
+                  TransferFS.sameContentObservation(verifiedObservation, entry),
+                  TransferFS.sameContentObservation(before, try TransferFS.info(source)),
+                  let sourceEntry = try TransferFS.entry(sourceParent, sourceName),
+                  TransferFS.sameContentObservation(before, sourceEntry) else {
+                throw TransferFailure.identityChanged
+            }
+            let status: Int32
+            try checkpoint(.init(kind: .beforePublicationSystemCall, relativePath: joined(relativeParent, name), bytesCopied: copied))
+            switch plan.destination.publication {
+            case .exclusiveRename:
+                status = renameatx_np(destinationParent, temporaryName, destinationParent, name, UInt32(RENAME_EXCL))
+            case .exclusiveHardLink:
+                // linkat never replaces an existing name. No AT_SYMLINK_FOLLOW is permitted.
+                status = linkat(destinationParent, temporaryName, destinationParent, name, 0)
+            }
+            if status == 0 {
+                published = true
+                temporaryRemoved = plan.destination.publication == .exclusiveRename
+                break
+            }
+            guard errno == EEXIST else { throw TransferFS.failure("publish without replacement") }
+            guard plan.conflicts == .keepBoth else { throw TransferFailure.conflict }
+            try validate(parent: destinationParent, relativeParent: relativeParent)
+            guard let alternate = try chooseName(destinationName, in: destinationParent, relativeParent: relativeParent, startingAt: attempt + 2) else {
+                throw TransferFailure.conflict
+            }
+            name = alternate
+        }
+        guard published else { throw TransferFailure.conflict }
+        var cancelledAfterLink = false
+        do {
+            if plan.destination.publication == .exclusiveHardLink {
+                do {
+                    try checkpoint(.init(kind: .afterLink, relativePath: joined(relativeParent, name), bytesCopied: copied))
+                } catch TransferFailure.cancelled {
+                    cancelledAfterLink = true
+                }
+                // Once linked, cancellation must still allow identity checks, cleanup and the receipt.
+                try validate(parent: destinationParent, relativeParent: relativeParent, checkCancellation: false)
+            }
+            let finalized = try TransferFS.info(destination)
+            guard let publishedEntry = try TransferFS.entry(destinationParent, name),
+                  FileIdentity(publishedEntry) == temporaryIdentity,
+                  FileIdentity(finalized) == temporaryIdentity,
+                  finalized.st_size == verifiedObservation.st_size,
+                  finalized.st_mtimespec.tv_sec == verifiedObservation.st_mtimespec.tv_sec,
+                  finalized.st_mtimespec.tv_nsec == verifiedObservation.st_mtimespec.tv_nsec else {
+                throw TransferFailure.verificationFailed
+            }
+            if plan.destination.publication == .exclusiveHardLink {
+                // A case-equivalent writer can still arrive between the scan and linkat.
+                // Preserve both entries, but never call that a successful portable copy.
+                let key = plan.destination.policy.collisionKey(name)
+                try TransferFS.eachName(destinationParent) { other in
+                    if plan.destination.policy.collisionKey(other) == key,
+                       let entry = try TransferFS.entry(destinationParent, other), FileIdentity(entry) != temporaryIdentity {
+                        throw TransferFailure.conflict
+                    }
+                }
+            }
+        } catch {
+            throw TransferFailure.publicationUncertain(path: joined(relativeParent, name))
+        }
+        if plan.destination.publication == .exclusiveHardLink {
+            try checkpoint(.init(kind: .beforeTemporaryCleanup, relativePath: joined(relativeParent, name), bytesCopied: copied))
+            cleanup(parent: destinationParent, relativeParent: relativeParent, name: temporaryName, identity: temporaryIdentity)
+            temporaryRemoved = true // cleanup either removed it or recorded a deferred path.
+            if cleanupDeferred.contains(joined(relativeParent, temporaryName)) {
+                warnings.append("The copied file is published; its staging name could not be safely removed.")
+            }
+        }
+        if fsync(destinationParent) != 0 { warnings.append("Directory flush was unavailable; hardware persistence is not established.") }
+        try record(path: joined(relativeParent, name), outcome: .copied, bytes: copied, digest: digest, warnings: warnings)
+        if cancelledAfterLink { throw TransferFailure.cancelled }
+        try checkpoint(.init(kind: .afterPublication, relativePath: joined(relativeParent, name), bytesCopied: copied))
+    }
+
+    private func chooseName(_ name: String, in parent: Int32, relativeParent: String, startingAt: Int = 1) throws -> String? {
+        func collides(_ candidate: String) throws -> Bool {
+            try cancellation.check()
+            if plan.destination.usesNativeCollisionLookup {
+                return try TransferFS.entry(parent, candidate) != nil
+            }
+            let key = plan.destination.policy.collisionKey(candidate)
+            do {
+                try TransferFS.eachName(parent) { entry in
+                    try cancellation.check()
+                    if plan.destination.policy.collisionKey(entry) == key { throw CollisionSearch.found }
+                }
+            } catch CollisionSearch.found {
+                return true
+            }
+            return false
+        }
+        if startingAt == 1, try !collides(name) { return name }
+        switch plan.conflicts {
+        case .ask: throw TransferFailure.conflict
+        case .skip: return nil
+        case .keepBoth:
+            let path = name as NSString
+            let suffix = path.pathExtension
+            let stem = suffix.isEmpty ? name : path.deletingPathExtension
+            for counter in max(2, startingAt)..<10_000 {
+                let candidate = "\(stem) (\(counter))" + (suffix.isEmpty ? "" : ".\(suffix)")
+                try plan.destination.policy.validate(name: candidate, relativePath: joined(relativeParent, candidate), byteCount: nil)
+                if try !collides(candidate) { return candidate }
+            }
+            throw TransferFailure.conflict
+        }
+    }
+
+    private func cleanup(parent: Int32, relativeParent: String, name: String, identity: FileIdentity) {
+        do {
+            try validate(parent: parent, relativeParent: relativeParent, checkCancellation: false)
+            guard let entry = try TransferFS.entry(parent, name), FileIdentity(entry) == identity else {
+                cleanupDeferred.append(joined(relativeParent, name)); return
+            }
+            if unlinkat(parent, name, 0) != 0 { cleanupDeferred.append(joined(relativeParent, name)) }
+        } catch { cleanupDeferred.append(joined(relativeParent, name)) }
+    }
+
+    private func writeAll(_ descriptor: Int32, bytes: [UInt8], count: Int) throws {
+        try bytes.withUnsafeBytes { raw in
+            var offset = 0
+            while offset < count {
+                try cancellation.check()
+                let written = write(descriptor, raw.baseAddress!.advanced(by: offset), count - offset)
+                if written < 0 {
+                    if errno == EINTR { continue }
+                    throw TransferFS.failure("write")
+                }
+                guard written > 0 else { throw TransferFailure.io(operation: "zero write", code: EIO) }
+                offset += written
+            }
+        }
+    }
+
+    private func record(path: String, outcome: TransferItemOutcome, bytes: UInt64 = 0,
+                        digest: String? = nil, failure: TransferFailure? = nil, warnings: [String] = []) throws {
+        let item = TransferItemReceipt(relativePath: path, outcome: outcome, bytesCopied: bytes,
+                                       sha256: digest, failure: failure, warnings: warnings,
+                                       remainingTemporaryPaths: cleanupDeferred.isEmpty ? nil : cleanupDeferred)
+        let data = try itemEncoder.encode(item) + Data([10])
+        // Receipt completion must remain possible after cancellation.
+        try data.withUnsafeBytes { raw in
+            var offset = 0
+            while offset < raw.count {
+                let count = write(journal, raw.baseAddress!.advanced(by: offset), raw.count - offset)
+                if count < 0 && errno == EINTR { continue }
+                guard count > 0 else { throw TransferFailure.receiptUnavailable }
+                offset += count
+            }
+        }
+        itemCount += 1
+        recentItems.append(item)
+        if recentItems.count > 256 { recentItems.removeFirst() }
+        if outcome == .copied { copiedFiles += 1 }
+        if outcome == .skipped { skippedItems += 1 }
+        if outcome == .failed || outcome == .conflict { failedItems += 1 }
+    }
+
+    private func emit(_ phase: TransferPhase, path: String, force: Bool) {
+        let now = ContinuousClock.now
+        guard force || lastProgress.duration(to: now) >= .milliseconds(100) else { return }
+        lastProgress = now
+        progress(.init(jobID: plan.id, phase: phase, relativePath: path,
+                       bytesCopied: bytesCopied, completedFiles: copiedFiles))
+    }
+
+    private func joined(_ parent: String, _ name: String) -> String { parent.isEmpty ? name : "\(parent)/\(name)" }
+}

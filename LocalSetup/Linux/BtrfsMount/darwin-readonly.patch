@@ -1,0 +1,709 @@
+--- a/accessors.h
++++ b/accessors.h
+@@ -3,7 +3,7 @@
+ #ifndef BTRFS_FUSE_ACCESSORS_H
+ #define BTRFS_FUSE_ACCESSORS_H
+ 
+-#include <byteswap.h>
++#include "darwin.h"
+ #include <string.h>
+ #include "ondisk_format.h"
+ #include "libs/rbtree.h"
+@@ -57,6 +57,7 @@
+ static inline void read_extent_buffer(const struct extent_buffer *eb,
+ 				      void *dst, unsigned start, unsigned len)
+ {
++	td_bounds(eb->len, start, len);
+ 	memcpy(dst, eb->data + start, len);
+ }
+ 
+@@ -64,6 +65,7 @@
+ 				       const void *src, unsigned start,
+ 				       unsigned len)
+ {
++	td_bounds(eb->len, start, len);
+ 	return memcmp(eb->data + start, src, len);
+ }
+ 
+@@ -79,6 +81,7 @@
+ 				   const type *s)			\
+ {									\
+ 	unsigned long offset = (unsigned long)s;			\
++	td_bounds(eb->len, offset, offsetof(type, member) + sizeof(((type *)0)->member)); \
+ 	const type *p = (type *) (eb->data + offset);			\
+ 	return get_unaligned_le##bits(&p->member);			\
+ }
+--- a/compat.h
++++ b/compat.h
+@@ -3,9 +3,7 @@
+ #ifndef BTRFS_FUSE_COMPAT_H
+ #define BTRFS_FUSE_COMPAT_H
+ 
+-#include <asm/types.h>
+-#include <linux/types.h>
+-#include <byteswap.h>
++#include "darwin.h"
+ #include <stdbool.h>
+ #include <assert.h>
+ #include <errno.h>
+--- a/data.c
++++ b/data.c
+@@ -7,7 +7,6 @@
+ #include "hash.h"
+ #include "inode.h"
+ #include "data.h"
+-#include "compression.h"
+ 
+ struct btrfs_csum_item *btrfs_lookup_csum(struct btrfs_fs_info *fs_info,
+ 					  struct btrfs_path *path,
+@@ -54,6 +53,8 @@
+ 	path->slots[0]--;
+ 	btrfs_item_key_to_cpu(path->nodes[0], &key, path->slots[0]);
+ 	item_size = btrfs_item_size_nr(path->nodes[0], path->slots[0]);
++
++	if (key.objectid != BTRFS_EXTENT_CSUM_OBJECTID || key.type != BTRFS_EXTENT_CSUM_KEY) return ERR_PTR(-EIO);
+ 
+ 	/*
+ 	 * Current item doesn't cover our bytenr, step forward to next item so
+@@ -146,24 +147,10 @@
+ 	btrfs_init_path(&path);
+ 	ci = btrfs_lookup_csum(fs_info, &path, logical);
+ 	if (IS_ERR(ci)) {
+-		has_csum = false;
+ 		ret = PTR_ERR(ci);
+-		/*
+-		 * We may still have path pointing to the next item, get the
+-		 * start bytenr of the next item, so we know how many bytes
+-		 * don't have csum.
+-		 */
+-		if (ret == -ENOENT && path.nodes[0] &&
+-		    path.slots[0] < btrfs_header_nritems(path.nodes[0])) {
+-			btrfs_item_key_to_cpu(path.nodes[0], &key,
+-					      path.slots[0]);
+-			next_range_start = key.offset;
+-		} else {
+-			next_range_start = logical + num_bytes;
+-		}
+-		csum_buf = NULL;
+-		bytes_to_read = MIN(next_range_start, logical + num_bytes) -
+-				logical;
++		btrfs_release_path(&path);
++		return ret == -ENOENT ? -EOPNOTSUPP : ret;
++
+ 	} else {
+ 		u32 item_size;
+ 
+@@ -304,7 +291,11 @@
+ 	path->slots[0]++;
+ 	if (path->slots[0] >= btrfs_header_nritems(path->nodes[0])) {
+ 		ret = btrfs_next_leaf(path);
+-		if (ret)
++		if (ret < 0) {
++			btrfs_release_path(path);
++			return ret;
++		}
++		if (ret > 0)
+ 			goto not_found;
+ 	}
+ 	btrfs_item_key_to_cpu(path->nodes[0], &key, path->slots[0]);
+@@ -317,111 +308,6 @@
+ 		*next_file_offset_ret = next_offset;
+ 	btrfs_release_path(path);
+ 	return 1;
+-}
+-
+-static ssize_t read_compressed_inline(struct btrfs_fs_info *fs_info,
+-				      struct btrfs_path *path,
+-				      struct btrfs_file_extent_item *fi,
+-				      char *buf)
+-{
+-	u32 csize = btrfs_file_extent_inline_item_len(path->nodes[0],
+-						btrfs_item_nr(path->slots[0]));
+-	u32 dsize = btrfs_file_extent_ram_bytes(path->nodes[0], fi);
+-	u8 compression = btrfs_file_extent_type(path->nodes[0], fi);
+-	char *cbuf;
+-	int ret;
+-
+-	ASSERT(dsize <= fs_info->sectorsize);
+-
+-	cbuf = malloc(csize);
+-	if (!cbuf)
+-		return -ENOMEM;
+-
+-	read_extent_buffer(path->nodes[0], cbuf,
+-			   btrfs_file_extent_inline_start(fi), csize);
+-
+-	ret = btrfs_decompress(fs_info, cbuf, csize, buf,
+-			       dsize, compression);
+-	memset(buf + dsize, 0, fs_info->sectorsize - dsize);
+-	if (ret < 0)
+-		return ret;
+-	return fs_info->sectorsize;
+-}
+-
+-static ssize_t read_compressed_file_extent(struct btrfs_fs_info *fs_info,
+-					   struct btrfs_path *path,
+-					   struct btrfs_inode *inode,
+-					   u64 file_offset, char *buf,
+-					   u32 num_bytes)
+-{
+-	struct btrfs_file_extent_item *fi;
+-	struct btrfs_key key;
+-	char *cbuf;	/* Compressed data buffer */
+-	char *dbuf;	/* Uncompressed data buffer */
+-	u64 csize;	/* Compressed data size */
+-	u64 dsize;	/* Uncompressed data size */
+-	u64 disk_bytenr;
+-	u64 fi_offset;
+-	u64 fi_num_bytes;
+-	u64 cur_off = 0;
+-	u8 compress;
+-	u8 type;
+-	int ret;
+-
+-	fi = btrfs_item_ptr(path->nodes[0], path->slots[0],
+-			    struct btrfs_file_extent_item);
+-	type = btrfs_file_extent_type(path->nodes[0], fi);
+-	compress = btrfs_file_extent_compression(path->nodes[0], fi);
+-
+-	/* Prealloc is never compressed */
+-	ASSERT(type == BTRFS_FILE_EXTENT_INLINE ||
+-	       type == BTRFS_FILE_EXTENT_REG);
+-
+-	if (type == BTRFS_FILE_EXTENT_INLINE) {
+-		ASSERT(file_offset == 0);
+-		return read_compressed_inline(fs_info, path, fi, buf);
+-	}
+-
+-	/* Regular compressed extent */
+-	csize = btrfs_file_extent_disk_num_bytes(path->nodes[0], fi);
+-	dsize = btrfs_file_extent_ram_bytes(path->nodes[0], fi);
+-	disk_bytenr = btrfs_file_extent_disk_bytenr(path->nodes[0], fi);
+-
+-	/* No hole extent should be compressed */
+-	ASSERT(disk_bytenr);
+-
+-	cbuf = malloc(csize);
+-	dbuf = malloc(dsize);
+-	if (!cbuf || !dbuf) {
+-		free(dbuf);
+-		free(cbuf);
+-		return -ENOMEM;
+-	}
+-
+-	/* Read compressed data */
+-	while (cur_off < csize) {
+-		ret = btrfs_read_data(fs_info, cbuf + cur_off, csize - cur_off,
+-				      disk_bytenr + cur_off);
+-		if (ret < 0)
+-			goto out;
+-		cur_off += ret;
+-	}
+-
+-	ret = btrfs_decompress(fs_info, cbuf, csize, dbuf, dsize, compress);
+-	if (ret < 0)
+-		goto out;
+-
+-	/* Now copy the part the file extent item refers to */
+-	btrfs_item_key_to_cpu(path->nodes[0], &key, path->slots[0]);
+-	fi_offset = btrfs_file_extent_offset(path->nodes[0], fi);
+-	fi_num_bytes = btrfs_file_extent_num_bytes(path->nodes[0], fi);
+-	ret = MIN(file_offset + num_bytes, key.offset + fi_num_bytes) - file_offset;
+-	memcpy(buf, dbuf + (file_offset - key.offset + fi_offset), ret);
+-
+-out:
+-	free(cbuf);
+-	free(dbuf);
+-	return ret;
+ }
+ 
+ /* Read a file extent specified by @path into @buf. */
+@@ -452,8 +338,7 @@
+ 
+ 	if (btrfs_file_extent_compression(path->nodes[0], fi) !=
+ 	    BTRFS_COMPRESS_NONE)
+-		return read_compressed_file_extent(fs_info, path, inode,
+-						   file_offset, buf, num_bytes);
++		return -EOPNOTSUPP;
+ 
+ 	if (type == BTRFS_FILE_EXTENT_INLINE) {
+ 		read_bytes = btrfs_file_extent_ram_bytes(path->nodes[0], fi);
+@@ -466,9 +351,10 @@
+ 
+ 	nr_bytes = btrfs_file_extent_num_bytes(path->nodes[0], fi);
+ 
+-	read_bytes = MIN(key.offset + nr_bytes, file_offset + BTRFS_CACHE_SIZE);
+-	read_bytes = MIN(read_bytes, file_offset + num_bytes);
+-	read_bytes -= file_offset;
++	u64 read_end = MIN(key.offset + nr_bytes, file_offset + BTRFS_CACHE_SIZE);
++	read_end = MIN(read_end, file_offset + num_bytes);
++	if (read_end <= file_offset) return -EIO;
++	read_bytes = read_end - file_offset;
+ 
+ 	if (type == BTRFS_FILE_EXTENT_PREALLOC) {
+ 		memset(buf, 0, read_bytes);
+@@ -487,8 +373,7 @@
+ 	while (cur_off < read_bytes) {
+ 		ret = btrfs_read_data(fs_info, buf + cur_off, read_bytes - cur_off,
+ 				      disk_bytenr + cur_off);
+-		if (ret < 0)
+-			break;
++		if (ret <= 0) { ret = ret < 0 ? ret : -EIO; break; }
+ 		cur_off += ret;
+ 	}
+ 	if (ret < 0 && cur_off == 0)
+@@ -522,6 +407,7 @@
+ 
+ 			read_bytes = MIN(next_offset - file_offset, num_bytes) -
+ 				     cur_off;
++			if (!read_bytes || read_bytes > num_bytes - cur_off) { ret = -EIO; break; }
+ 			memset(buf + cur_off, 0, read_bytes);
+ 			cur_off += read_bytes;
+ 			continue;
+@@ -530,8 +416,7 @@
+ 		ret = read_file_extent(fs_info, &path, inode,
+ 				file_offset + cur_off, buf + cur_off,
+ 				num_bytes - cur_off);
+-		if (ret < 0)
+-			break;
++		if (ret <= 0) { ret = ret < 0 ? ret : -EIO; break; }
+ 		cur_off += ret;
+ 	}
+ out:
+--- a/hash.c
++++ b/hash.c
+@@ -1,9 +1,6 @@
+ // SPDX-License-Identifier: MIT
+ 
+ 
+-#include <xxhash.h>
+-#include <openssl/sha.h>
+-#include <blake2.h>
+ #include "ondisk_format.h"
+ #include "messages.h"
+ #include "libs/crc32c.h"
+@@ -18,50 +15,9 @@
+ 	return 0;
+ }
+ 
+-static int hash_xxhash(const u8* buf, size_t length, u8 *out)
+-{
+-	XXH64_hash_t hash;
+-
+-	hash = XXH64(buf, length, 0);
+-	put_unaligned_le64(hash, out);
+-
+-	return 0;
+-}
+-
+-static int hash_sha256(const u8* buf, size_t length, u8 *out)
+-{
+-	SHA256(buf, length, out);
+-
+-	return 0;
+-}
+-
+-static int hash_blake2b(const u8* buf, size_t length, u8 *out)
+-{
+-	blake2b_state S;
+-
+-	blake2b_init(&S, BTRFS_CSUM_SIZE);
+-	blake2b_update(&S, buf, length);
+-	blake2b_final(&S, out, BTRFS_CSUM_SIZE);
+-
+-	return 0;
+-}
+-
+ int btrfs_csum_data(u16 csum_type, const u8 *data, u8 *out, size_t len)
+ {
+-	memset(out, 0, BTRFS_CSUM_SIZE);
+-
+-	switch(csum_type) {
+-	case BTRFS_CSUM_TYPE_CRC32:
+-		return hash_crc32c(data, len, out);
+-	case BTRFS_CSUM_TYPE_XXHASH:
+-		return hash_xxhash(data, len, out);
+-	case BTRFS_CSUM_TYPE_SHA256:
+-		return hash_sha256(data, len, out);
+-	case BTRFS_CSUM_TYPE_BLAKE2:
+-		return hash_blake2b(data, len, out);
+-	default:
+-		error("unknown csum type: %d\n", csum_type);
+-		assert(0);
+-	}
+-	return -1;
++    memset(out, 0, BTRFS_CSUM_SIZE);
++    if (csum_type != BTRFS_CSUM_TYPE_CRC32) return -EOPNOTSUPP;
++    return hash_crc32c(data, len, out);
+ }
+--- a/inode.c
++++ b/inode.c
+@@ -34,9 +34,9 @@
+ 	key.offset = btrfs_name_hash(name, name_len);
+ 
+ 	ret = btrfs_search_key(dir->root, &path, &key);
+-	if (ret < 0) {
+-		btrfs_release_path(&path);
+-		return ret;
++	if (ret != 0) {
++		btrfs_release_path(&path);
++		return ret < 0 ? ret : -ENOENT;
+ 	}
+ 
+ 	item_start = btrfs_item_ptr_offset(path.nodes[0], path.slots[0]);
+@@ -169,9 +169,9 @@
+ 	key.offset = 0;
+ 
+ 	ret = btrfs_search_key(inode->root, &path, &key);
+-	if (ret < 0) {
+-		btrfs_release_path(&path);
+-		return ret;
++	if (ret != 0) {
++		btrfs_release_path(&path);
++		return ret < 0 ? ret : -ENOENT;
+ 	}
+ 
+ 	fi = btrfs_item_ptr(path.nodes[0], path.slots[0],
+@@ -268,6 +268,7 @@
+ 	entry->file_type = btrfs_dir_type(ctrl->path.nodes[0], di);
+ 
+ 	*name_len = btrfs_dir_name_len(ctrl->path.nodes[0], di);
++	if (*name_len == 0 || *name_len > BTRFS_NAME_LEN) return -EIO;
+ 	read_extent_buffer(ctrl->path.nodes[0], name, (unsigned long)(di + 1),
+ 			   *name_len);
+ 	return 0;
+@@ -288,8 +289,10 @@
+ 	key.offset = 0;
+ 
+ 	ret = btrfs_search_key(inode->root, &path, &key);
+-	if (ret < 0)
+-		return ret;
++	if (ret != 0) {
++		btrfs_release_path(&path);
++		return ret < 0 ? ret : -ENOENT;
++	}
+ 
+ 	leaf = path.nodes[0];
+ 	ii = btrfs_item_ptr(leaf, path.slots[0], struct btrfs_inode_item);
+--- a/inode.h
++++ b/inode.h
+@@ -3,7 +3,7 @@
+ #ifndef BTRFS_FUSE_INODE_H
+ #define BTRFS_FUSE_INODE_H
+ 
+-#include <linux/types.h>
++#include "darwin.h"
+ #include <sys/stat.h>
+ #include "compat.h"
+ #include "ondisk_format.h"
+@@ -127,6 +127,7 @@
+ 		[BTRFS_FT_SYMLINK]	= S_IFLNK,
+ 	};
+ 
++	if (btrfs_ft >= ARRAY_SIZE(imode_by_btrfs_type)) return 0;
+ 	return imode_by_btrfs_type[btrfs_ft];
+ }
+ 
+--- a/libs/list.h
++++ b/libs/list.h
+@@ -38,6 +38,7 @@
+ 
+ #define LIST_HEAD_INIT(name) { &(name), &(name) }
+ 
++#undef LIST_HEAD
+ #define LIST_HEAD(name) \
+ 	struct list_head name = LIST_HEAD_INIT(name)
+ 
+--- a/metadata.c
++++ b/metadata.c
+@@ -5,6 +5,8 @@
+ #include "volumes.h"
+ #include "messages.h"
+ #include "hash.h"
++int td_check_tree(struct extent_buffer *eb);
++static unsigned td_root_count;
+ 
+ void free_extent_buffer(struct extent_buffer *eb)
+ {
+@@ -59,6 +61,8 @@
+ 			eb->start, btrfs_header_generation(eb), transid);
+ 		return -EIO;
+ 	}
++	if (td_check_tree(eb) < 0) return -EIO;
++	if (first_key && btrfs_header_nritems(eb) == 0) return -EIO;
+ 	if (first_key) {
+ 		struct btrfs_key found_key;
+ 
+@@ -450,8 +454,7 @@
+ 	key_range.offset_end = (u64)-1;
+ 
+ 	ret = btrfs_search_keys_start(fs_info->tree_root, &path, &key_range);
+-	if (ret < 0)
+-		return ret;
++	if (ret != 0) { btrfs_release_path(&path); return ret < 0 ? ret : -EIO; }
+ 
+ 	memset(ri, 0, sizeof(*ri));
+ 	read_extent_buffer(path.nodes[0], ri,
+@@ -484,6 +487,7 @@
+ 	if (root)
+ 		return root;
+ 
++	if (++td_root_count > 1024) return ERR_PTR(-EFBIG);
+ 	root = calloc(1, sizeof(*root));
+ 	if (!root)
+ 		return ERR_PTR(-ENOMEM);
+@@ -516,8 +520,7 @@
+ 		struct btrfs_root_item ri;
+ 
+ 		ret = search_root_item(fs_info, rootid, &root_key, &ri);
+-		if (ret < 0)
+-			return ERR_PTR(ret);
++		if (ret < 0) { free(root); return ERR_PTR(ret); }
+ 		gen = btrfs_root_generation(&ri);
+ 		level = btrfs_root_level(&ri);
+ 		bytenr = btrfs_root_bytenr(&ri);
+@@ -525,6 +528,7 @@
+ 	}
+ 
+ 	memcpy(&root->root_key, &root_key, sizeof(root_key));
++	if (level >= BTRFS_MAX_LEVEL || !IS_ALIGNED(bytenr, fs_info->sectorsize)) { free(root); return ERR_PTR(-EIO); }
+ 	root->node = btrfs_read_tree_block(fs_info, bytenr, level, gen, NULL);
+ 	if (IS_ERR(root->node)) {
+ 		ret = PTR_ERR(root->node);
+--- a/super.c
++++ b/super.c
+@@ -1,7 +1,7 @@
+ // SPDX-License-Identifier: MIT
+ 
+ #include <unistd.h>
+-#include <uuid.h>
++#include <uuid/uuid.h>
+ #include <sys/stat.h>
+ #include <fcntl.h>
+ #include "ondisk_format.h"
+@@ -13,17 +13,15 @@
+ 
+ int btrfs_read_from_disk(int fd, char *buf, u64 offset, u32 len)
+ {
+-	int cur = 0;
+-
++	u32 cur = 0;
++	u64 capacity = td_source_size();
++	if (!capacity || offset > capacity || len > capacity - offset || len > INT_MAX)
++		return -EIO;
+ 	while (cur < len) {
+-		int ret;
+-
+-		ret = pread(fd, buf + cur, len - cur, offset + cur);
+-		if (ret < 0) {
+-			ret = -errno;
+-			return ret;
+-		}
+-		cur += ret;
++		ssize_t ret = pread(fd, buf + cur, len - cur, (off_t)(offset + cur));
++		if (ret < 0 && errno == EINTR) continue;
++		if (ret <= 0) return ret < 0 ? -errno : -EIO;
++		cur += (u32)ret;
+ 	}
+ 	return len;
+ }
+@@ -40,11 +38,24 @@
+ 		return -EINVAL;
+ 
+ 	csum_type = btrfs_super_csum_type(sb);
+-	if (csum_type >= btrfs_super_num_csums()) {
++	if (csum_type != BTRFS_CSUM_TYPE_CRC32) {
+ 		error("unsupported checksum algorithm %u", csum_type);
+ 		return -EIO;
+ 	}
+ 	csum_size = btrfs_super_csum_size(sb);
++	/* Explicit clean, one-device, known-format admission. No replay/fallback. */
++	if (btrfs_super_num_devices(sb) != 1 || btrfs_super_log_root(sb) != 0 ||
++	    btrfs_super_compat_flags(sb) != 0 ||
++	    (btrfs_super_compat_ro_flags(sb) & ~3ULL) ||
++	    (btrfs_super_incompat_flags(sb) & ~0x363ULL) ||
++	    btrfs_super_sectorsize(sb) != 4096 || btrfs_super_nodesize(sb) != 16384 ||
++	    btrfs_super_total_bytes(sb) > td_source_size() ||
++	    btrfs_stack_device_total_bytes(&sb->dev_item) != btrfs_super_total_bytes(sb) ||
++	    btrfs_stack_device_id(&sb->dev_item) == 0 ||
++	    btrfs_super_bytes_used(sb) > btrfs_super_total_bytes(sb)) {
++		error("unsupported Btrfs features, geometry, device count or pending log");
++		return -EOPNOTSUPP;
++	}
+ 
+ 	btrfs_csum_data(csum_type, (u8 *)sb + BTRFS_CSUM_SIZE,
+ 			result, BTRFS_SUPER_INFO_SIZE - BTRFS_CSUM_SIZE);
+@@ -233,7 +244,7 @@
+ 	/* Now free the chunk maps */
+ 	free_chunk_maps(fs_info);
+ 
+-	if (!fs_info->fs_devices)
++	if (!fs_info->fs_devices || IS_ERR(fs_info->fs_devices))
+ 		goto out;
+ 
+ 	/* Finally close all devices */
+@@ -262,13 +273,12 @@
+ 	range.offset_end = (u64)-1;
+ 
+ 	ret = btrfs_search_keys_start(fs_info->tree_root, &path, &range);
+-	if (ret < 0)
+-		return ERR_PTR(ret);
++	if (ret != 0) { btrfs_release_path(&path); return ERR_PTR(ret < 0 ? ret : -EIO); }
+ 	di = btrfs_item_ptr(path.nodes[0], path.slots[0], struct btrfs_dir_item);
+ 	btrfs_dir_item_key_to_cpu(path.nodes[0], di, &key);
+ 	btrfs_release_path(&path);
+ 
+-	ASSERT(is_fstree(key.objectid));
++	if (!is_fstree(key.objectid)) return ERR_PTR(-EIO);
+ 	return btrfs_read_root(fs_info, key.objectid);
+ }
+ 
+--- a/volumes.c
++++ b/volumes.c
+@@ -3,8 +3,8 @@
+ #include <sys/stat.h>
+ #include <fcntl.h>
+ #include <unistd.h>
+-#include <linux/limits.h>
+-#include <uuid.h>
++#include <limits.h>
++#include <uuid/uuid.h>
+ /*
+  * For basic MIN()/MAX(), but it's not as good as kernel min()/max(),
+  * thus we shouldn't use anything like MIN(x++,y).
+@@ -80,6 +80,7 @@
+ };
+ 
+ static LIST_HEAD(global_fs_list);
++static unsigned td_chunk_count;
+ 
+ /* Helper structure for raid56 rebuild */
+ struct raid56_rebuild_ctrl {
+@@ -179,7 +180,7 @@
+ 		}
+ 	}
+ 	if (!found_dev) {
+-		found_dev = malloc(sizeof(*found_dev));
++		found_dev = calloc(1, sizeof(*found_dev));
+ 		/*
+ 		 * Here we can exit directly, for worst case we just added an empty
+ 		 * btrfs_fs_dev, can be easily cleaned up.
+@@ -224,7 +225,7 @@
+ 	int ret = 0;
+ 	int fd;
+ 
+-	fd = open(path, O_RDONLY);
++	fd = td_source_dup();
+ 	if (fd < 0) {
+ 		error("failed to open '%s': %m", path);
+ 		return -errno;
+@@ -292,7 +293,7 @@
+ 			warning("devid %llu missing", device->devid);
+ 			continue;
+ 		}
+-		device->fd = open(device->path, O_RDONLY);
++		device->fd = td_source_dup();
+ 		if (device->fd < 0)
+ 			warning("failed to open devid %llu path %s", device->devid,
+ 				device->path);
+@@ -350,6 +351,15 @@
+ 		return -EUCLEAN;
+ 	}
+ 	num_stripes = btrfs_stack_chunk_num_stripes(stack_chunk);
++	u64 flags = btrfs_stack_chunk_type(stack_chunk);
++	u64 profile = flags & BTRFS_BLOCK_GROUP_PROFILE_MASK;
++	if ((profile != 0 && profile != BTRFS_BLOCK_GROUP_DUP) ||
++	    num_stripes != (profile == BTRFS_BLOCK_GROUP_DUP ? 2 : 1) ||
++	    length == 0 || logical > INT64_MAX || length > INT64_MAX - logical ||
++	    !IS_ALIGNED(logical, 4096) || !IS_ALIGNED(length, 4096) ||
++	    (flags & ~((BTRFS_BLOCK_GROUP_DATA | BTRFS_BLOCK_GROUP_SYSTEM | BTRFS_BLOCK_GROUP_METADATA) | BTRFS_BLOCK_GROUP_DUP)) ||
++	    btrfs_stack_chunk_stripe_len(stack_chunk) != BTRFS_STRIPE_LEN)
++		return -EOPNOTSUPP;
+ 	if (btrfs_chunk_item_size(num_stripes) > max_size) {
+ 		error("invalid chunk size, expected max %u has minimal %u",
+ 			max_size, btrfs_chunk_item_size(num_stripes));
+@@ -359,17 +369,26 @@
+ 		parent = *p;
+ 		map = rb_entry(parent, struct btrfs_chunk_map, node);
+ 
++		if (logical != map->logical && logical < map->logical + map->length && map->logical < logical + length) return -EIO;
+ 		if (logical < map->logical)
+ 			p = &(*p)->rb_left;
+ 		else if (logical > map->logical)
+ 			p = &(*p)->rb_right;
+ 		else if (logical == map->logical && length == map->length &&
+-			 num_stripes == map->num_stripes)
++			 num_stripes == map->num_stripes && flags == map->flags) {
++			for (i = 0; i < num_stripes; i++) {
++				if (map->stripes[i].physical != btrfs_stack_stripe_offset(&stack_chunk->stripes[i]) ||
++				    map->stripes[i].dev->devid != btrfs_stack_stripe_devid(&stack_chunk->stripes[i]) ||
++				    memcmp(map->stripes[i].dev->uuid, stack_chunk->stripes[i].dev_uuid, BTRFS_UUID_SIZE))
++					return -EIO;
++			}
+ 			return 0;
++		}
+ 		else
+ 			return -EEXIST;
+ 	}
+ 
++	if (++td_chunk_count > 65536) return -EFBIG;
+ 	map = calloc(1, btrfs_chunk_map_size(num_stripes));
+ 	if (!map)
+ 		return -ENOMEM;
+@@ -386,19 +405,10 @@
+ 
+ 		dev = btrfs_find_device(fs_info, devid,
+ 					stack_chunk->stripes[i].dev_uuid);
+-		if (!dev) {
+-			int ret;
+-
+-			warning("devid %llu is missing", devid);
+-			ret = global_add_device(NULL, fs_info->fsid,
+-					stack_chunk->stripes[i].dev_uuid, devid);
+-			if (ret < 0) {
+-				free(map);
+-				return PTR_ERR(dev);
+-			}
+-			dev = btrfs_find_device(fs_info, devid,
+-					stack_chunk->stripes[i].dev_uuid);
+-			ASSERT(dev);
++		if (!dev || dev->fd < 0) { free(map); return -EIO; }
++		u64 physical = btrfs_stack_stripe_offset(&stack_chunk->stripes[i]);
++		if (!IS_ALIGNED(physical, 4096) || physical > td_source_size() || length > td_source_size() - physical) {
++			free(map); return -EIO;
+ 		}
+ 		map->stripes[i].dev = dev;
+ 		map->stripes[i].physical =
+@@ -474,14 +484,7 @@
+ 	read_extent_buffer(path->nodes[0], fsid,
+ 			(unsigned long)btrfs_device_fsid(di), BTRFS_UUID_SIZE);
+ 	device = btrfs_find_device(fs_info, devid, dev_uuid);
+-	if (!device) {
+-		int ret;
+-
+-		warning("devid %llu is missing", devid);
+-		ret = global_add_device(NULL, fsid, dev_uuid, devid);
+-		if (ret)
+-			return ret;
+-	}
++	if (!device || memcmp(fsid, fs_info->fsid, BTRFS_UUID_SIZE)) return -EIO;
+ 	return 0;
+ }
+ 
+@@ -562,13 +565,13 @@
+ 	enum btrfs_raid_types index = btrfs_bg_flags_to_raid_index(map->flags);
+ 	int max_mirror = btrfs_raid_array[index].max_mirror;
+ 
+-	if (logical >= map->logical + map->length ||
+-	    logical + size <= map->logical) {
++	if (logical < map->logical || logical >= map->logical + map->length ||
++	    size > map->length - (logical - map->logical)) {
+ 		error("logical %llu is not in chunk range [%llu, %llu)",
+ 			logical, map->logical, map->logical + map->length);
+ 		return -EUCLEAN;
+ 	}
+-	if (mirror_nr > max_mirror) {
++	if (mirror_nr < 1 || mirror_nr > max_mirror) {
+ 		error("bad mirror_nr for logical %llu, has %u wanted %u",
+ 			logical, max_mirror, mirror_nr);
+ 		return -EUCLEAN;

@@ -1,0 +1,14 @@
+Building for debugging...
+[Computing dependencies]
+[2 / 8] DiskDiscoveryTests-product
+[4 / 10] DiskDiscoveryTests-product
+[7 / 11] DiskDiscoveryTests-product
+[9 / 11] DiskDiscoveryTests-product
+Build complete! (2.02 secs)
+◇ Test run started.
+↳ Testing Library Version: 2078
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test ownedImageNormalDiskArbitrationEject() started.
+OWNED IMAGE DA MOUNT/EJECT PASSED: ExFAT; read-only and read-write mount flags independently verified; normal partition/whole unmount; identity mismatch refused; OS eject callback; image association absent; owned file cleanup
+✔ Test ownedImageNormalDiskArbitrationEject() passed after 2.974 seconds.
+✔ Test run with 1 test in 0 suites passed after 2.974 seconds.

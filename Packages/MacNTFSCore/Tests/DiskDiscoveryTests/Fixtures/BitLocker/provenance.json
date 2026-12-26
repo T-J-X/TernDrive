@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "sourceSHA256": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941",
+  "offset": 0,
+  "count": 512,
+  "fixtureSHA256": "49576bb531795abddc9eb2b258c15cfbc231e16a28983c27a6096c473cb2ba10",
+  "source": "Owned Windows Server2022 evaluation guest, XTS-AES128 used-space-only password-protected256MiB partition; clean offline/shutdown",
+  "evidence": "LocalSetup/WindowsQualification/Evidence/windows-bitlocker-2026-09-27.json",
+  "containsCredential": false
+}

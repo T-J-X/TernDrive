@@ -1,0 +1,1173 @@
+{
+  "schemaVersion": 1,
+  "recordedOn": "2026-09-26",
+  "status": "passed-installed-fresh-format-and-authorized-physical-write-subset",
+  "productionRootExecutionApproved": true,
+  "physicalDeviceQualified": false,
+  "windowsQualified": false,
+  "records": {
+    "build": {
+      "status": "built-not-mount-qualified",
+      "sourceVersion": "2026.9.18",
+      "sourceSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+      "bridgeVersion": "5.4.0",
+      "backendToQualify": "fskit",
+      "packageSHA256": "aff74591d86b2852ee98fb485a6fdc817459425d5efb00f3460fb771524c384b",
+      "configureArguments": [
+        "--with-fuse=external",
+        "--disable-shared",
+        "--disable-plugins",
+        "--disable-ldconfig",
+        "--without-uuid",
+        "--without-hd"
+      ],
+      "workerSHA256": "46273e7de6a5c36d1713bece6c21865f5b1d5336026bd77a38219da75e4a6dcb",
+      "versionOutput": "ntfs-3g 2026.9.18 external FUSE 29\n",
+      "dependencies": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/ntfs-3g-2026.9.18/src/ntfs-3g:\n\t/usr/local/lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+    },
+    "finderAndRemount": {
+      "status": "passed-owned-image-kernel-subset",
+      "image": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/kernel-image-5idgv7gr/fixture.raw",
+      "mountpoint": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/kernel-image-5idgv7gr/mount",
+      "engine": "2026.9.18",
+      "bridge": "5.4.0",
+      "backend": "kernel",
+      "physicalDeviceTouched": false,
+      "finderUIVerified": true,
+      "windowsVerified": false,
+      "formatStderr": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/kernel-image-5idgv7gr/fixture.raw is not a block device.\nmkntfs forced anyway.\n",
+      "workerSHA256": "46273e7de6a5c36d1713bece6c21865f5b1d5336026bd77a38219da75e4a6dcb",
+      "arguments": [
+        "-o",
+        "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr",
+        "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/kernel-image-5idgv7gr/fixture.raw",
+        "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/kernel-image-5idgv7gr/mount"
+      ],
+      "workerPID": 9259,
+      "observedMount": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/kernel-image-5idgv7gr/fixture.raw on /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/kernel-image-5idgv7gr/mount (macfuse, local, nodev, noexec, nosuid, synchronous, mounted by terry)",
+      "payloadBytes": 1048610,
+      "payloadSHA256": "1129184cb7ec72fc209371b6a254bd8513de8b7c9064b86826623268c9d09de7",
+      "ownerUID": 501,
+      "ordinaryUserAPIsVerified": true,
+      "finderOutput": "Finder copied, renamed, read back, and deleted the owned fixture",
+      "finderReadbackSHA256": "1129184cb7ec72fc209371b6a254bd8513de8b7c9064b86826623268c9d09de7",
+      "unmountExit": 0,
+      "unmountOutput": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/kernel-image-5idgv7gr/mount\n",
+      "workerExit": 0,
+      "persistedSHA256": "1129184cb7ec72fc209371b6a254bd8513de8b7c9064b86826623268c9d09de7",
+      "remountWorkerPID": 9300,
+      "remountUnmountExit": 0,
+      "remountUnmountOutput": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/kernel-image-5idgv7gr/mount\n",
+      "remountWorkerExit": 0,
+      "remountVerified": true,
+      "remountedSHA256": "1129184cb7ec72fc209371b6a254bd8513de8b7c9064b86826623268c9d09de7"
+    },
+    "unsafeStates": {
+      "status": "completed-owned-unsafe-state-observations",
+      "engine": "2026.9.18",
+      "bridge": "5.4.0",
+      "startedAtUTC": "2026-09-26T20:27:39.543959+00:00",
+      "backend": "kernel",
+      "userID": 501,
+      "groupID": 20,
+      "operatingSystemBuild": "26A428",
+      "architecture": "arm64",
+      "physicalDeviceTouched": false,
+      "realWindowsUnsafeStateQualified": false,
+      "productionWritingEnabled": false,
+      "artifactSHA256": {
+        "worker": "46273e7de6a5c36d1713bece6c21865f5b1d5336026bd77a38219da75e4a6dcb",
+        "formatter": "a321706285a476beda230077fe207af957c69591149776426f252f015daa0774",
+        "copy": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+        "read": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+      },
+      "resultsDirectory": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3",
+      "cases": [
+        {
+          "case": "dirty_flag",
+          "image": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/fixture.raw",
+          "mountpoint": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/mount",
+          "status": "observed-engine-dirty-flag-refusal-gap",
+          "requestedAccess": "read-write",
+          "mountedFileWrites": false,
+          "formatStderr": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/fixture.raw is not a block device.\nmkntfs forced anyway.\n",
+          "fixtureState": {
+            "volumeRecordOffsets": [
+              19456,
+              33553408
+            ],
+            "volumeFlags": [
+              1,
+              1
+            ],
+            "construction": "VOLUME_IS_DIRTY only; no dirty-logfile or real Windows shutdown simulation"
+          },
+          "beforeSHA256": "5751247875df84284fff7b72fa69d4f9eaccf3c4ee408b21f649c9bce0d7dc81",
+          "arguments": [
+            "-o",
+            "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,backend=kernel",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/fixture.raw",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/mount"
+          ],
+          "workerPID": 11724,
+          "observedMount": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/fixture.raw on /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/mount (macfuse, nodev, noexec, nosuid, synchronous, mounted by terry)",
+          "observedAccess": "read-write",
+          "unmountExit": 0,
+          "unmountOutput": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/mount\n",
+          "workerExit": 0,
+          "afterSHA256": "5751247875df84284fff7b72fa69d4f9eaccf3c4ee408b21f649c9bce0d7dc81",
+          "imageUnchanged": true,
+          "afterVolumeFlags": [
+            1,
+            1
+          ],
+          "workerLog": "Version 2026.9.18 external FUSE 29\nMounted /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/fixture.raw (Read-Write, label \"UNSAFE_FIXTURE\", NTFS 3.1)\nCmdline options: rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,backend=kernel\nMount options: nosuid,nodev,noexec,backend=kernel,relatime,rw,default_permissions,fsname=/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/fixture.raw\nGlobal ownership and permissions enforced, configuration type 1\nUnmounting /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/dirty_flag/fixture.raw (UNSAFE_FIXTURE)\n",
+          "fixtureProcessPID": 11723,
+          "fixtureProcessExit": 0,
+          "fixtureProcessPreservedIfAlive": false,
+          "workerPreservedIfAlive": false,
+          "remainingMount": null,
+          "mountPreservedIfPresent": false
+        },
+        {
+          "case": "hibernation_signature",
+          "image": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/fixture.raw",
+          "mountpoint": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/mount",
+          "status": "passed-synthetic-hibernation-no-write-subset",
+          "requestedAccess": "read-write",
+          "mountedFileWrites": false,
+          "formatStderr": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/fixture.raw is not a block device.\nmkntfs forced anyway.\n",
+          "fixtureCopyOutput": "",
+          "fixtureState": {
+            "hiberfilBytes": 4096,
+            "hiberfilSHA256": "6b9fd4d7e05990202ad17652f166d993ab0d99106997ad6be88c3e9690b28194",
+            "volumeFlags": [
+              0,
+              0
+            ],
+            "construction": "Synthetic hibr signature; not a real Windows hibernation image"
+          },
+          "beforeSHA256": "ce7f262ed22a63b1ca0744f0c20301e5c25f7fde276330a78a9c349985e3b9ce",
+          "arguments": [
+            "-o",
+            "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,backend=kernel",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/fixture.raw",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/mount"
+          ],
+          "workerPID": 11749,
+          "observedMount": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/fixture.raw on /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/mount (macfuse, nodev, noexec, nosuid, read-only, synchronous, mounted by terry)",
+          "observedAccess": "read-only",
+          "unmountExit": 0,
+          "unmountOutput": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/mount\n",
+          "workerExit": 0,
+          "afterSHA256": "ce7f262ed22a63b1ca0744f0c20301e5c25f7fde276330a78a9c349985e3b9ce",
+          "imageUnchanged": true,
+          "afterVolumeFlags": [
+            0,
+            0
+          ],
+          "workerLog": "Windows is hibernated, refused to mount.\nFalling back to read-only mount because the NTFS partition is in an\nunsafe state. Please resume and shutdown Windows fully (no hibernation\nor fast restarting.)\nCould not mount read-write, trying read-only\nVersion 2026.9.18 external FUSE 29\nMounted /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/fixture.raw (Read-Only, label \"UNSAFE_FIXTURE\", NTFS 3.1)\nCmdline options: rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,backend=kernel\nMount options: nosuid,nodev,noexec,backend=kernel,relatime,ro,default_permissions,fsname=/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/fixture.raw\nGlobal ownership and permissions enforced, configuration type 1\nUnmounting /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/unsafe-state-kqjeh9o3/hibernation_signature/fixture.raw (UNSAFE_FIXTURE)\n",
+          "fixtureProcessPID": 11747,
+          "fixtureProcessExit": 0,
+          "fixtureProcessPreservedIfAlive": false,
+          "workerPreservedIfAlive": false,
+          "remainingMount": null,
+          "mountPreservedIfPresent": false
+        }
+      ]
+    },
+    "patchedDescriptorMount": {
+      "status": "passed-owned-regular-inode-descriptor-subset",
+      "engine": "2026.9.18",
+      "bridge": "5.4.0",
+      "backend": "kernel",
+      "startedAtUTC": "2026-09-26T20:46:38.050020+00:00",
+      "architecture": "arm64",
+      "operatingSystemBuild": "26A428",
+      "userID": 501,
+      "groupID": 20,
+      "resultsDirectory": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-dlk9cl_9",
+      "usesSignedStagedPayload": true,
+      "selectedPath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-dlk9cl_9/selected.raw",
+      "heldPath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-dlk9cl_9/held.raw",
+      "mountpoint": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-dlk9cl_9/mount",
+      "physicalDeviceTouched": false,
+      "physicalExclusionQualified": false,
+      "privilegedDelegationQualified": false,
+      "finderUIVerified": false,
+      "windowsVerified": false,
+      "artifactSHA256": {
+        "worker": "763048c5edaddcd8f0db80ddbb31c4868c8ac325a55ee7128f29c061fcdb1cf8",
+        "formatter": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+        "read": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+      },
+      "originalInode": 128362678,
+      "replacementInode": 128362679,
+      "originalBeforeSHA256": "3b6a07d0d404fab4e23b6d34bc6696a6a312dd92821332385e5af7c01c421351",
+      "replacementBeforeSHA256": "e7bfa67b0fefefeb1868c21ea8a895314104f371e49744cf0f24e31951a5907f",
+      "renamedAndReplacedBeforeAnyNTFSTool": true,
+      "inheritedDescriptorPath": "/dev/fd/3",
+      "libcRealpath": "/dev/fd/held.raw",
+      "libcRealpathPreservesDescriptor": false,
+      "requiresExactDescriptorSourcePatch": true,
+      "formatterArguments": [
+        "--force",
+        "--quick",
+        "--sector-size",
+        "512",
+        "--partition-start",
+        "0",
+        "--heads",
+        "0",
+        "--sectors-per-track",
+        "0",
+        "--label",
+        "FD_FIXTURE",
+        "/dev/fd/3"
+      ],
+      "formatterPID": 25218,
+      "formatterExit": 0,
+      "formatterStderr": "/dev/fd/3 is not a block device.\nmkntfs forced anyway.\n",
+      "replacementAfterFormatSHA256": "e7bfa67b0fefefeb1868c21ea8a895314104f371e49744cf0f24e31951a5907f",
+      "workerArguments": [
+        "-o",
+        "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr",
+        "/dev/fd/3",
+        "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-dlk9cl_9/mount"
+      ],
+      "workerPID": 25219,
+      "observedMount": "/dev/fd/3 on /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-dlk9cl_9/mount (macfuse, local, nodev, noexec, nosuid, synchronous, mounted by terry)",
+      "payloadBytes": 1048626,
+      "payloadSHA256": "d924a559044a5290e939dcdd5a1cd7991f8ce3a4e805e1b1d7d8215e3ca43590",
+      "ownerUID": 501,
+      "ordinaryUserAPIsVerified": true,
+      "unmountExit": 0,
+      "unmountOutput": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-dlk9cl_9/mount\n",
+      "workerExit": 0,
+      "readArguments": [
+        "/dev/fd/3",
+        "/retained.bin"
+      ],
+      "readPID": 25285,
+      "readExit": 0,
+      "readStderr": "",
+      "persistedSHA256": "d924a559044a5290e939dcdd5a1cd7991f8ce3a4e805e1b1d7d8215e3ca43590",
+      "originalAfterSHA256": "1614de64806ff9655a5dbfcbccc4eaf545aaf874ea675080fc69728b0becd4fc",
+      "replacementAfterSHA256": "e7bfa67b0fefefeb1868c21ea8a895314104f371e49744cf0f24e31951a5907f",
+      "replacementUnchanged": true,
+      "toolProcessExit": 0,
+      "toolProcessPreservedIfAlive": false,
+      "workerPreservedIfAlive": false,
+      "workerLog": "Version 2026.9.18 external FUSE 29\nMounted /dev/fd/3 (Read-Write, label \"FD_FIXTURE\", NTFS 3.1)\nCmdline options: rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr\nMount options: nosuid,nodev,noexec,local,auto_xattr,relatime,rw,default_permissions,fsname=/dev/fd/3\nGlobal ownership and permissions enforced, configuration type 1\nUnmounting /dev/fd/3 (FD_FIXTURE)\n",
+      "remainingMount": null
+    },
+    "exclusiveBlockDescriptorFormat": {
+      "status": "passed-owned-block-descriptor-format-subset",
+      "physicalDeviceTouched": false,
+      "helperDelegationQualified": false,
+      "directory": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-descriptor-dav8oj7n",
+      "commands": [
+        {
+          "argv": [
+            "--quick",
+            "--sector-size",
+            "512",
+            "--partition-start",
+            "2048",
+            "--heads",
+            "0",
+            "--sectors-per-track",
+            "0",
+            "--label",
+            "TERN_FD_FIXTURE",
+            "/dev/fd/5",
+            "1044480"
+          ],
+          "artifactSHA256": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+          "exit": 0,
+          "output": "Cluster size has been automatically set to 4096 bytes.\nCreating NTFS volume structures.\nmkntfs completed successfully. Have a nice day.\n"
+        },
+        {
+          "argv": [
+            "--mft",
+            "/dev/fd/5"
+          ],
+          "artifactSHA256": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+          "exit": 0,
+          "output": "Volume Information \n\tName of device: /dev/fd/5\n\tDevice state: 11\n\tVolume Name: TERN_FD_FIXTURE\n\tVolume State: 91\n\tVolume Flags: 0x0000\n\tVolume Version: 3.1\n\tSector Size: 512\n\tCluster Size: 4096\n\tIndex Block Size: 4096\n\tVolume Size in Clusters: 130559\nMFT Information \n\tMFT Record Size: 1024\n\tMFT Zone Multiplier: 0\n\tMFT Data Position: 24\n\tMFT Zone Start: 0\n\tMFT Zone End: 16323\n\tMFT Zone Position: 4\n\tCurrent Position in First Data Zone: 16323\n\tCurrent Position in Second Data Zone: 0\n\tAllocated clusters 7 (0.0%)\n\tLCN of Data Attribute for FILE_MFT: 4\n\tFILE_MFTMirr Size: 4\n\tLCN of Data Attribute for File_MFTMirr: 65279\n\tSize of Attribute Definition Table: 2560\n\tNumber of Attached Extent Inodes: 0\nFILE_Bitmap Information \n\tFILE_Bitmap MFT Record Number: 6\n\tState of FILE_Bitmap Inode: 80\n\tLength of Attribute List: 0\n\tNumber of Attached Extent Inodes: 0\nFILE_Bitmap Data Attribute Information\n\tDecompressed Runlist: not done yet\n\tBase Inode: 6\n\tAttribute Types: not done yet\n\tAttribute Name Length: 0\n\tAttribute State: 3\n\tAttribute Allocated Size: 16384\n\tAttribute Data Size: 16320\n\tAttribute Initialized Size: 16320\n\tAttribute Compressed Size: 0\n\tCompression Block Size: 0\n\tCompression Block Size Bits: 0\n\tCompression Block Clusters: 0\n\tFree Clusters: 129791 (99.4%)\nFile_Logfile Information\n\tNo restart page\n"
+        }
+      ],
+      "partition": "/dev/disk15s1",
+      "registryID": 4294992171,
+      "partitionStart": 2048,
+      "partitionSectors": 1044480,
+      "competingRawReadWriteRefused": true,
+      "competingWholeRawWriterRefused": true,
+      "bootGeometryMatches": true,
+      "backupBootMatches": true,
+      "bootSectorSHA256": "f7473bfb912f1ca6da712fe4f22dea602ec00424875813d6aa1205f66927aefe",
+      "liveToolPID": null,
+      "normalFixtureCleanup": true
+    },
+    "local2Staging": {
+      "manifestSHA256": "2bdd99d0c7b1a0418d1a4633fb5644ebc3386095cd00e8f629b30a35801afc6f",
+      "manifest": {
+        "schemaVersion": 1,
+        "kind": "reviewed-local-installer-input-not-client-assertion",
+        "destination": "/Library/Application Support/TernDrive/Providers/ntfs-3g-2026.9.18-local2",
+        "source": {
+          "status": "built-not-mount-qualified",
+          "sourceVersion": "2026.9.18",
+          "sourceSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "bridgeVersion": "5.4.0",
+          "backendToQualify": "fskit",
+          "packageSHA256": "aff74591d86b2852ee98fb485a6fdc817459425d5efb00f3460fb771524c384b",
+          "configureArguments": [
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "descriptorOperandPatchSHA256": "5323c8eaa735108e5eeb2ff5d055845dcf3f7b935da3e6a4bdc9f52e9a1e721d",
+          "workerSHA256": "b398f77d5b873f209ed1099e760ecd4934f43c2c1fa36adeeeff124e5a77acb4",
+          "versionOutput": "ntfs-3g 2026.9.18 external FUSE 29\n",
+          "dependencies": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/ntfs-3g-2026.9.18/src/ntfs-3g:\n\t/usr/local/lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+        },
+        "signingIdentitySHA1": "7294EFC385DC50FEABBD01A0253D99339B167F76",
+        "descriptorOperandPatchSHA256": "5323c8eaa735108e5eeb2ff5d055845dcf3f7b935da3e6a4bdc9f52e9a1e721d",
+        "launcherSourceSHA256": "02554977b4057fc27de8a6b0ffb36cddf0010a5f1bfbae628109c0ddd2490a5c",
+        "versionOutput": "ntfs-3g 2026.9.18 external FUSE 29\n",
+        "artifacts": [
+          {
+            "relativePath": "bin/ntfs-3g",
+            "sha256": "763048c5edaddcd8f0db80ddbb31c4868c8ac325a55ee7128f29c061fcdb1cf8",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier \"ntfs-3g\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfs-3g",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfs-3g:\n\t@loader_path/../lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          },
+          {
+            "relativePath": "sbin/mkntfs",
+            "sha256": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier mkntfs and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/sbin/mkntfs",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/sbin/mkntfs:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          },
+          {
+            "relativePath": "bin/ntfsinfo",
+            "sha256": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier ntfsinfo and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfsinfo",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfsinfo:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          },
+          {
+            "relativePath": "lib/libfuse.2.dylib",
+            "sha256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier \"libfuse.2\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib (architecture x86_64):\n\t@rpath/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 1.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration (compatibility version 1.0.0, current version 1.0.0)\n\t/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib (architecture arm64):\n\t@rpath/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 1.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration (compatibility version 1.0.0, current version 1.0.0)\n\t/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n"
+          },
+          {
+            "relativePath": "libexec/ntfs-worker-launcher",
+            "sha256": "fa54e825ea2854fe31eada437ef2b97c1cc071ddc22d6a5bdad59345b1579b09",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier \"ntfs-worker-launcher\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/libexec/ntfs-worker-launcher",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/libexec/ntfs-worker-launcher:\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          }
+        ],
+        "requiredInstalledBridge": {
+          "version": "5.4.0",
+          "vendorTeamIdentifier": "3T5GSNBU6W",
+          "framework": "/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework",
+          "mountHelper": "/Library/Filesystems/macfuse.fs/Contents/Resources/mount_macfuse",
+          "dependencyPolicy": "Validate all parent ownership, permissions, signatures and transitive system/framework/runtime dependencies before root execution."
+        },
+        "runtimeEnvironment": {
+          "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+          "LC_ALL": "C",
+          "TMPDIR": "/tmp"
+        },
+        "physicalWritingQualified": false,
+        "existingVolumeWritingQualified": false,
+        "freshFormatOnly": true,
+        "launcherContract": "Authenticated root helper journals and admits a current exclusive writable block FD3; mount-kernel UID GID 32-lowercase-hex-token; worker runs as that UID. No device path or executable/flags supplied.",
+        "localRevision": 2,
+        "predecessorManifestSHA256": "636fd1404c0325a47a082b68b5dbc45c09c14e60f9fa85ae7c4597d768e030ef",
+        "launcherReadOnlySelfCheck": "TernDrive NTFS worker launcher 2; mount-parent security inspected, no mutation performed\n",
+        "change": "Launcher inspects explicit ACL presence with fstatx_np; engine/formatter/library unchanged."
+      },
+      "installedStateMustBeVerifiedSeparately": true,
+      "privilegedLauncherRuntimeQualified": false
+    },
+    "ordinaryUserFSIDUnmountSelectorProbe": {
+      "status": "passed-owned-regular-inode-descriptor-subset",
+      "engine": "2026.9.18",
+      "bridge": "5.4.0",
+      "backend": "kernel",
+      "startedAtUTC": "2026-09-26T21:07:45.801148+00:00",
+      "architecture": "arm64",
+      "operatingSystemBuild": "26A428",
+      "userID": 501,
+      "groupID": 20,
+      "resultsDirectory": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-49ur5hlv",
+      "usesSignedStagedPayload": true,
+      "selectedPath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-49ur5hlv/selected.raw",
+      "heldPath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-49ur5hlv/held.raw",
+      "mountpoint": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-49ur5hlv/mount",
+      "physicalDeviceTouched": false,
+      "physicalExclusionQualified": false,
+      "privilegedDelegationQualified": false,
+      "finderUIVerified": false,
+      "windowsVerified": false,
+      "artifactSHA256": {
+        "worker": "763048c5edaddcd8f0db80ddbb31c4868c8ac325a55ee7128f29c061fcdb1cf8",
+        "formatter": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+        "read": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+      },
+      "fsidProbeCompileExit": 0,
+      "fsidProbeCompileDiagnostic": "",
+      "fsidProbeSHA256": "32832ab9c49312a02e18df1f8f66c8ebd8a118b598aea3ae1796ee332b46e220",
+      "originalInode": 128547603,
+      "replacementInode": 128547623,
+      "originalBeforeSHA256": "3b6a07d0d404fab4e23b6d34bc6696a6a312dd92821332385e5af7c01c421351",
+      "replacementBeforeSHA256": "e7bfa67b0fefefeb1868c21ea8a895314104f371e49744cf0f24e31951a5907f",
+      "renamedAndReplacedBeforeAnyNTFSTool": true,
+      "inheritedDescriptorPath": "/dev/fd/3",
+      "libcRealpath": "/dev/fd/held.raw",
+      "libcRealpathPreservesDescriptor": false,
+      "requiresExactDescriptorSourcePatch": true,
+      "formatterArguments": [
+        "--force",
+        "--quick",
+        "--sector-size",
+        "512",
+        "--partition-start",
+        "0",
+        "--heads",
+        "0",
+        "--sectors-per-track",
+        "0",
+        "--label",
+        "FD_FIXTURE",
+        "/dev/fd/3"
+      ],
+      "formatterPID": 44244,
+      "formatterExit": 0,
+      "formatterStderr": "/dev/fd/3 is not a block device.\nmkntfs forced anyway.\n",
+      "replacementAfterFormatSHA256": "e7bfa67b0fefefeb1868c21ea8a895314104f371e49744cf0f24e31951a5907f",
+      "workerArguments": [
+        "-o",
+        "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr",
+        "/dev/fd/3",
+        "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-49ur5hlv/mount"
+      ],
+      "workerPID": 44245,
+      "observedMount": "/dev/fd/3 on /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-49ur5hlv/mount (macfuse, local, nodev, noexec, nosuid, synchronous, mounted by terry)",
+      "payloadBytes": 1048626,
+      "payloadSHA256": "d924a559044a5290e939dcdd5a1cd7991f8ce3a4e805e1b1d7d8215e3ca43590",
+      "ownerUID": 501,
+      "ordinaryUserAPIsVerified": true,
+      "fsidProbePID": 44262,
+      "fsidProbeExit": 0,
+      "fsidProbeStderr": "",
+      "fsidProbeResult": {
+        "resolved": true,
+        "userID": 501,
+        "filesystemID": "905969682:30",
+        "requestBytes": 80,
+        "pointerOffset": 16,
+        "flags": 0,
+        "sysctlResult": -1,
+        "sysctlErrno": 1,
+        "mib": [
+          3,
+          0,
+          101,
+          65538
+        ]
+      },
+      "mountAfterFSIDProbe": "/dev/fd/3 on /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-49ur5hlv/mount (macfuse, local, nodev, noexec, nosuid, synchronous, mounted by terry)",
+      "unmountExit": 0,
+      "unmountOutput": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/descriptor-image-49ur5hlv/mount\n",
+      "usedNormalCleanupFallback": true,
+      "workerExit": 0,
+      "readArguments": [
+        "/dev/fd/3",
+        "/retained.bin"
+      ],
+      "readPID": 44272,
+      "readExit": 0,
+      "readStderr": "",
+      "persistedSHA256": "d924a559044a5290e939dcdd5a1cd7991f8ce3a4e805e1b1d7d8215e3ca43590",
+      "originalAfterSHA256": "d0c866188af49528518beaef137e853d3bd417b92b2f09daa8b81d61bca16d3e",
+      "replacementAfterSHA256": "e7bfa67b0fefefeb1868c21ea8a895314104f371e49744cf0f24e31951a5907f",
+      "replacementUnchanged": true,
+      "toolProcessExit": 0,
+      "toolProcessPreservedIfAlive": false,
+      "workerPreservedIfAlive": false,
+      "workerLog": "Version 2026.9.18 external FUSE 29\nMounted /dev/fd/3 (Read-Write, label \"FD_FIXTURE\", NTFS 3.1)\nCmdline options: rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr\nMount options: nosuid,nodev,noexec,local,auto_xattr,relatime,rw,default_permissions,fsname=/dev/fd/3\nGlobal ownership and permissions enforced, configuration type 1\nUnmounting /dev/fd/3 (FD_FIXTURE)\n",
+      "remainingMount": null
+    },
+    "darwinBlockMountBeforeExplicitName": {
+      "status": "passed-owned-block-descriptor-mount-subset",
+      "directory": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-spnhl4vf",
+      "physicalDeviceTouched": false,
+      "rootDescriptorDelegationQualified": false,
+      "userID": 501,
+      "workerSHA256": "f39d66e24006acad7421bfe0c64741eb5685ae694ddaf991f5105eb1c24d30d3",
+      "commands": [
+        {
+          "name": "format",
+          "arguments": [
+            "--quick",
+            "--sector-size",
+            "512",
+            "--partition-start",
+            "2048",
+            "--heads",
+            "0",
+            "--sectors-per-track",
+            "0",
+            "--label",
+            "LEXAR MEDIA",
+            "/dev/fd/3",
+            "1044480"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "inspect",
+          "arguments": [
+            "--mft",
+            "/dev/fd/3"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "volume-name",
+          "arguments": [
+            "swift",
+            "-e",
+            "import Foundation; let v = try URL(fileURLWithPath: CommandLine.arguments[1]).resourceValues(forKeys: [.volumeNameKey]); print(v.volumeName ?? \"<nil>\")",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-spnhl4vf/mount"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "normal-unmount",
+          "arguments": [
+            "unmount",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-spnhl4vf/mount"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "offline-read",
+          "arguments": [
+            "/dev/fd/3",
+            "/block-proof.bin"
+          ],
+          "exit": 0,
+          "stderr": ""
+        }
+      ],
+      "requestedLabel": "LEXAR MEDIA",
+      "partition": "/dev/disk13s1",
+      "registryID": 4295012137,
+      "inheritedDescriptor": 3,
+      "descriptorType": "block",
+      "competingRawOpensRefused": true,
+      "partitionStart": 2048,
+      "partitionSectors": 1044480,
+      "freshVolumeFlags": "0x0000",
+      "workerArguments": [
+        "-o",
+        "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr",
+        "/dev/fd/3",
+        "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-spnhl4vf/mount"
+      ],
+      "workerPID": 52135,
+      "observedMount": "/dev/fd/3 on /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-spnhl4vf/mount (macfuse, local, nodev, noexec, nosuid, synchronous, mounted by terry)",
+      "observedWorkerUIDGID": [
+        "501",
+        "20"
+      ],
+      "observedOSVolumeName": "macFUSE Volume 0 (ntfs-3g)",
+      "osVolumeNameMatchesLabel": false,
+      "workerExit": 0,
+      "persistedSHA256": "015bbfc387fa190132449acdb531626c6c69084fd3db0c0f41703c1c5b3eaccf",
+      "payloadBytes": 1048614,
+      "mountedAndOfflineBytesMatch": true,
+      "liveChildPreserved": false,
+      "workerLog": "Version 2026.9.18 external FUSE 29\nMounted /dev/fd/3 (Read-Write, label \"LEXAR MEDIA\", NTFS 3.1)\nCmdline options: rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr\nMount options: nosuid,nodev,noexec,local,auto_xattr,relatime,rw,default_permissions,fsname=/dev/fd/3\nGlobal ownership and permissions enforced, configuration type 1\nUnmounting /dev/fd/3 (LEXAR MEDIA)\n",
+      "remainingMount": null,
+      "normalFixtureCleanup": true
+    },
+    "darwinBlockMountFinal": {
+      "status": "passed-owned-block-descriptor-mount-subset",
+      "directory": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-hv691632",
+      "physicalDeviceTouched": false,
+      "rootDescriptorDelegationQualified": false,
+      "userID": 501,
+      "workerSHA256": "f39d66e24006acad7421bfe0c64741eb5685ae694ddaf991f5105eb1c24d30d3",
+      "commands": [
+        {
+          "name": "format",
+          "arguments": [
+            "--quick",
+            "--sector-size",
+            "512",
+            "--partition-start",
+            "2048",
+            "--heads",
+            "0",
+            "--sectors-per-track",
+            "0",
+            "--label",
+            "LEXAR MEDIA",
+            "/dev/fd/3",
+            "1044480"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "inspect",
+          "arguments": [
+            "--mft",
+            "/dev/fd/3"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "volume-name",
+          "arguments": [
+            "swift",
+            "-e",
+            "import Foundation; let v = try URL(fileURLWithPath: CommandLine.arguments[1]).resourceValues(forKeys: [.volumeNameKey]); print(v.volumeName ?? \"<nil>\")",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-hv691632/mount"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "normal-unmount",
+          "arguments": [
+            "unmount",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-hv691632/mount"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "offline-read",
+          "arguments": [
+            "/dev/fd/3",
+            "/block-proof.bin"
+          ],
+          "exit": 0,
+          "stderr": ""
+        }
+      ],
+      "requestedLabel": "LEXAR MEDIA",
+      "partition": "/dev/disk13s1",
+      "registryID": 4295012289,
+      "inheritedDescriptor": 3,
+      "descriptorType": "block",
+      "competingRawOpensRefused": true,
+      "partitionStart": 2048,
+      "partitionSectors": 1044480,
+      "freshVolumeFlags": "0x0000",
+      "workerArguments": [
+        "-o",
+        "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr,volname=LEXAR MEDIA",
+        "/dev/fd/3",
+        "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-hv691632/mount"
+      ],
+      "workerPID": 52473,
+      "observedMount": "/dev/fd/3 on /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-hv691632/mount (macfuse, local, nodev, noexec, nosuid, synchronous, mounted by terry)",
+      "observedWorkerUIDGID": [
+        "501",
+        "20"
+      ],
+      "observedOSVolumeName": "LEXAR MEDIA",
+      "osVolumeNameMatchesLabel": true,
+      "workerExit": 0,
+      "persistedSHA256": "015bbfc387fa190132449acdb531626c6c69084fd3db0c0f41703c1c5b3eaccf",
+      "payloadBytes": 1048614,
+      "mountedAndOfflineBytesMatch": true,
+      "liveChildPreserved": false,
+      "workerLog": "Version 2026.9.18 external FUSE 29\nMounted /dev/fd/3 (Read-Write, label \"LEXAR MEDIA\", NTFS 3.1)\nCmdline options: rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr,volname=LEXAR MEDIA\nMount options: nosuid,nodev,noexec,local,auto_xattr,volname=LEXAR MEDIA,relatime,rw,default_permissions,fsname=/dev/fd/3\nGlobal ownership and permissions enforced, configuration type 1\nUnmounting /dev/fd/3 (LEXAR MEDIA)\n",
+      "remainingMount": null,
+      "normalFixtureCleanup": true
+    },
+    "historicalProviderRevision4": {
+      "manifestSHA256": "61a9aedac8547f469f0b3bb38c544f7f432f0510bff85e38b358939809dac606",
+      "manifest": {
+        "schemaVersion": 1,
+        "kind": "reviewed-local-installer-input-not-client-assertion",
+        "destination": "/Library/Application Support/TernDrive/Providers/ntfs-3g-2026.9.18-local2",
+        "source": {
+          "status": "built-darwin-block-fd3-not-mount-qualified",
+          "sourceVersion": "2026.9.18",
+          "sourceSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "bridgeVersion": "5.4.0",
+          "backendToQualify": "kernel",
+          "packageSHA256": "aff74591d86b2852ee98fb485a6fdc817459425d5efb00f3460fb771524c384b",
+          "configureArguments": [
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "descriptorOperandPatchSHA256": "9aef0fbe656db7dfa546a8ff98c26ead9cd0d970ab4eefd5d86ade932dc80b05",
+          "workerSHA256": "0eb77e090e1eca5678662b97bc4b6afa6909b98232f3c35d74b717cf28f1272b",
+          "versionOutput": "ntfs-3g 2026.9.18 external FUSE 29\n",
+          "dependencies": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/ntfs-3g-2026.9.18/src/ntfs-3g:\n\t/usr/local/lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n",
+          "localSourceChange": "Exact inherited writable Darwin block FD3 uses ordinary macFUSE, preserving upstream policy for all other operands."
+        },
+        "signingIdentitySHA1": "7294EFC385DC50FEABBD01A0253D99339B167F76",
+        "descriptorOperandPatchSHA256": "9aef0fbe656db7dfa546a8ff98c26ead9cd0d970ab4eefd5d86ade932dc80b05",
+        "launcherSourceSHA256": "142cfc7e161698f687543c7e177cab0aacb21213d578e01fd13c906c010045cd",
+        "versionOutput": "ntfs-3g 2026.9.18 external FUSE 29\n",
+        "artifacts": [
+          {
+            "relativePath": "bin/ntfs-3g",
+            "sha256": "f39d66e24006acad7421bfe0c64741eb5685ae694ddaf991f5105eb1c24d30d3",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier \"ntfs-3g\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/bin/ntfs-3g",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/bin/ntfs-3g:\n\t@loader_path/../lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          },
+          {
+            "relativePath": "sbin/mkntfs",
+            "sha256": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier mkntfs and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/sbin/mkntfs",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/sbin/mkntfs:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          },
+          {
+            "relativePath": "bin/ntfsinfo",
+            "sha256": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier ntfsinfo and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfsinfo",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfsinfo:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          },
+          {
+            "relativePath": "lib/libfuse.2.dylib",
+            "sha256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier \"libfuse.2\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib (architecture x86_64):\n\t@rpath/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 1.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration (compatibility version 1.0.0, current version 1.0.0)\n\t/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib (architecture arm64):\n\t@rpath/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 1.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration (compatibility version 1.0.0, current version 1.0.0)\n\t/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n"
+          },
+          {
+            "relativePath": "libexec/ntfs-worker-launcher",
+            "sha256": "375b9759a75196f4968ed326d1082dbc60ee9b826b36e38cfc061e43f3a55f7d",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier \"ntfs-worker-launcher\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/libexec/ntfs-worker-launcher",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/libexec/ntfs-worker-launcher:\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          }
+        ],
+        "requiredInstalledBridge": {
+          "version": "5.4.0",
+          "vendorTeamIdentifier": "3T5GSNBU6W",
+          "framework": "/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework",
+          "mountHelper": "/Library/Filesystems/macfuse.fs/Contents/Resources/mount_macfuse",
+          "dependencyPolicy": "Validate all parent ownership, permissions, signatures and transitive system/framework/runtime dependencies before root execution."
+        },
+        "runtimeEnvironment": {
+          "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+          "LC_ALL": "C",
+          "TMPDIR": "/tmp"
+        },
+        "physicalWritingQualified": false,
+        "existingVolumeWritingQualified": false,
+        "freshFormatOnly": true,
+        "launcherContract": "Authenticated root helper journals and admits a current exclusive writable block FD3; mount-kernel UID GID 32-lowercase-hex-token; worker runs as that UID. No device path or executable/flags supplied.",
+        "localRevision": 4,
+        "predecessorManifestSHA256": "50a9fdbaf8010e84b430cbb3735f2c9c1e8b669d690645d444db805ed9c65c39",
+        "launcherReadOnlySelfCheck": "TernDrive NTFS worker launcher 2; mount-parent security inspected, no mutation performed\n",
+        "change": "Darwin inherited block FD3 adaptation plus fixed LEXAR MEDIA Finder name for the authorized narrow workflow.",
+        "fixedFinderVolumeName": "LEXAR MEDIA"
+      },
+      "installedStateMustBeVerifiedSeparately": true,
+      "rootDescriptorDelegationQualified": false
+    },
+    "currentProviderRevision5": {
+      "manifestSHA256": "f3aac5d5e1af86ac7fa0d0801a22206c86f58c9f94d996580cca3ceddb4acefe",
+      "manifest": {
+        "schemaVersion": 1,
+        "kind": "reviewed-local-installer-input-not-client-assertion",
+        "destination": "/Library/Application Support/TernDrive/Providers/ntfs-3g-2026.9.18-local2",
+        "source": {
+          "status": "built-darwin-fd3-dup-not-mount-qualified",
+          "sourceVersion": "2026.9.18",
+          "sourceSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "bridgeVersion": "5.4.0",
+          "backendToQualify": "kernel",
+          "packageSHA256": "aff74591d86b2852ee98fb485a6fdc817459425d5efb00f3460fb771524c384b",
+          "configureArguments": [
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "descriptorOperandPatchSHA256": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+          "workerSHA256": "acea256a5e51add3fd1627d67c6b6674278fc2f6e7bed058612fb752e41f0bda",
+          "versionOutput": "",
+          "dependencies": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/ntfs-3g-2026.9.18/src/ntfs-3g:\n\t/usr/local/lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n",
+          "localSourceChange": "Darwin exact inherited writable BLOCK FD3 selects ordinary macFUSE and duplicates the admitted open file for exactly O_RDWR without reopening its node after UID drop; original semantics retained for other operands."
+        },
+        "signingIdentitySHA1": "7294EFC385DC50FEABBD01A0253D99339B167F76",
+        "descriptorOperandPatchSHA256": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+        "launcherSourceSHA256": "142cfc7e161698f687543c7e177cab0aacb21213d578e01fd13c906c010045cd",
+        "versionOutput": "ntfs-3g 2026.9.18 external FUSE 29\n",
+        "artifacts": [
+          {
+            "relativePath": "bin/ntfs-3g",
+            "sha256": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier \"ntfs-3g\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/bin/ntfs-3g",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/bin/ntfs-3g:\n\t@loader_path/../lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          },
+          {
+            "relativePath": "sbin/mkntfs",
+            "sha256": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier mkntfs and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/sbin/mkntfs",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/sbin/mkntfs:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          },
+          {
+            "relativePath": "bin/ntfsinfo",
+            "sha256": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier ntfsinfo and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfsinfo",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfsinfo:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          },
+          {
+            "relativePath": "lib/libfuse.2.dylib",
+            "sha256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier \"libfuse.2\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib (architecture x86_64):\n\t@rpath/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 1.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration (compatibility version 1.0.0, current version 1.0.0)\n\t/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib (architecture arm64):\n\t@rpath/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 1.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration (compatibility version 1.0.0, current version 1.0.0)\n\t/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n"
+          },
+          {
+            "relativePath": "libexec/ntfs-worker-launcher",
+            "sha256": "375b9759a75196f4968ed326d1082dbc60ee9b826b36e38cfc061e43f3a55f7d",
+            "mode": "0755",
+            "designatedRequirement": "designated => identifier \"ntfs-worker-launcher\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/libexec/ntfs-worker-launcher",
+            "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/libexec/ntfs-worker-launcher:\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+          }
+        ],
+        "requiredInstalledBridge": {
+          "version": "5.4.0",
+          "vendorTeamIdentifier": "3T5GSNBU6W",
+          "framework": "/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework",
+          "mountHelper": "/Library/Filesystems/macfuse.fs/Contents/Resources/mount_macfuse",
+          "dependencyPolicy": "Validate all parent ownership, permissions, signatures and transitive system/framework/runtime dependencies before root execution."
+        },
+        "runtimeEnvironment": {
+          "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+          "LC_ALL": "C",
+          "TMPDIR": "/tmp"
+        },
+        "physicalWritingQualified": false,
+        "existingVolumeWritingQualified": false,
+        "freshFormatOnly": true,
+        "launcherContract": "Authenticated root helper journals and admits a current exclusive writable block FD3; mount-kernel UID GID 32-lowercase-hex-token; worker runs as that UID. No device path or executable/flags supplied.",
+        "localRevision": 5,
+        "predecessorManifestSHA256": "61a9aedac8547f469f0b3bb38c544f7f432f0510bff85e38b358939809dac606",
+        "launcherReadOnlySelfCheck": "TernDrive NTFS worker launcher 2; mount-parent security inspected, no mutation performed\n",
+        "change": "Darwin exact inherited writable block FD3 is duplicated directly after validation; no device pathname reopen or permission changes. Fixed LEXAR MEDIA launcher unchanged.",
+        "fixedFinderVolumeName": "LEXAR MEDIA"
+      },
+      "rootDescriptorDelegationQualified": true
+    },
+    "darwinBlockModeZeroMount": {
+      "status": "passed-owned-block-descriptor-mount-subset",
+      "directory": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-8kfke6mj",
+      "physicalDeviceTouched": false,
+      "rootDescriptorDelegationQualified": false,
+      "userID": 501,
+      "workerSHA256": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631",
+      "commands": [
+        {
+          "name": "format",
+          "arguments": [
+            "--quick",
+            "--sector-size",
+            "512",
+            "--partition-start",
+            "2048",
+            "--heads",
+            "0",
+            "--sectors-per-track",
+            "0",
+            "--label",
+            "LEXAR MEDIA",
+            "/dev/fd/3",
+            "1044480"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "inspect",
+          "arguments": [
+            "--mft",
+            "/dev/fd/3"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "volume-name",
+          "arguments": [
+            "swift",
+            "-e",
+            "import Foundation; let v = try URL(fileURLWithPath: CommandLine.arguments[1]).resourceValues(forKeys: [.volumeNameKey]); print(v.volumeName ?? \"<nil>\")",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-8kfke6mj/mount"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "normal-unmount",
+          "arguments": [
+            "unmount",
+            "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-8kfke6mj/mount"
+          ],
+          "exit": 0,
+          "stderr": ""
+        },
+        {
+          "name": "offline-read",
+          "arguments": [
+            "/dev/fd/3",
+            "/block-proof.bin"
+          ],
+          "exit": 0,
+          "stderr": ""
+        }
+      ],
+      "requestedLabel": "LEXAR MEDIA",
+      "partition": "/dev/disk14s1",
+      "registryID": 4295014328,
+      "inheritedDescriptor": 3,
+      "descriptorType": "block",
+      "competingRawOpensRefused": true,
+      "partitionStart": 2048,
+      "partitionSectors": 1044480,
+      "freshVolumeFlags": "0x0000",
+      "ownedNodeOriginalMode": "0o640",
+      "aliasReopenErrnoWithMode000": 13,
+      "inheritedDupWithMode000Succeeded": true,
+      "workerArguments": [
+        "-o",
+        "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr,volname=LEXAR MEDIA",
+        "/dev/fd/3",
+        "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-8kfke6mj/mount"
+      ],
+      "workerPID": 56989,
+      "observedMount": "/dev/fd/3 on /Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-mount-8kfke6mj/mount (macfuse, local, nodev, noexec, nosuid, synchronous, mounted by terry)",
+      "observedWorkerUIDGID": [
+        "501",
+        "20"
+      ],
+      "observedOSVolumeName": "LEXAR MEDIA",
+      "osVolumeNameMatchesLabel": true,
+      "workerExit": 0,
+      "workerMountAndWritesWithOwnedNodeMode000": true,
+      "ownedNodeModeRestored": true,
+      "persistedSHA256": "015bbfc387fa190132449acdb531626c6c69084fd3db0c0f41703c1c5b3eaccf",
+      "payloadBytes": 1048614,
+      "mountedAndOfflineBytesMatch": true,
+      "liveChildPreserved": false,
+      "workerLog": "Version 2026.9.18 external FUSE 29\nMounted /dev/fd/3 (Read-Write, label \"LEXAR MEDIA\", NTFS 3.1)\nCmdline options: rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,auto_xattr,streams_interface=openxattr,volname=LEXAR MEDIA\nMount options: nosuid,nodev,noexec,local,auto_xattr,volname=LEXAR MEDIA,relatime,rw,default_permissions,fsname=/dev/fd/3\nGlobal ownership and permissions enforced, configuration type 1\nUnmounting /dev/fd/3 (LEXAR MEDIA)\n",
+      "remainingMount": null,
+      "normalFixtureCleanup": true
+    },
+    "installedRootOwnedLifecycle": {
+      "invocationID": "9C6B8755-90FE-4C5E-824A-3C16F0F2554C",
+      "mode": "--helper-qualify-owned-image",
+      "mutationAvailable": true,
+      "observedAt": "2026-09-26T22:03:51Z",
+      "protocolVersion": 1,
+      "qualificationJobID": "52134FD5-FF51-4595-B99B-29F36C82138F",
+      "qualificationReport": {
+        "normalCleanup": true,
+        "passed": true,
+        "verified": "root-owned-image-GPT-NTFS-user-writable-mount-normal-unmount-worker-exit-exclusive-descriptor-eject",
+        "workerMayExist": false,
+        "fixtureNonce": "1C13BCB5-A2BE-45F2-A06E-043A6703946A",
+        "registryID": 4295015676,
+        "physicalDeviceTouched": false,
+        "schema": 1,
+        "stage": "verified"
+      },
+      "setupState": "enabled",
+      "status": "owned-image-qualification-passed"
+    },
+    "authorizedLexarFreshFormatAndMount": {
+      "commitRequestID": "84674755-42E0-4356-82B3-22E2ED520448",
+      "invocationID": "D4445B12-C7AD-4CAF-8A67-81F8E73556DA",
+      "mode": "--format-lexar-smoke",
+      "mutationAvailable": true,
+      "observedAt": 812153143.530625,
+      "operation": {
+        "eventGap": false,
+        "events": [
+          {
+            "date": 812153243.888412,
+            "phase": "mountedWritable",
+            "sequence": 8
+          }
+        ],
+        "latestSequence": 8,
+        "mount": {
+          "accessMode": "readWrite",
+          "disk": {
+            "attachmentID": "AC348590-6321-4D51-9F81-F38F9E3D8DA6",
+            "bsdName": "disk6s1",
+            "generation": 42,
+            "helperEpoch": "8E008ACE-2815-44CA-9EBC-5AB645BD8C2B",
+            "registryEntryID": 4295016444
+          },
+          "filesystemID": "905969687:30",
+          "generation": 1,
+          "mountID": "8AE1FDBE-225E-43C3-ABB5-88A035C7B331",
+          "mountPath": "/Volumes/TernDrive/355ea36e0c944bffade8665113f671f5",
+          "ownerUserID": 501
+        },
+        "mutationMayHaveBegun": true,
+        "operationID": "B401AB1A-2FC7-4C2E-8BD2-A2E58934F1A8",
+        "phase": "mountedWritable",
+        "planDigest": "d335db234d8d5bf28ac42365e89f9065b6f3968b994cd57e2dca63563ae75947"
+      },
+      "preparedPlan": {
+        "affectedIdentities": [
+          {
+            "attachmentID": "A0DC94F3-1EBF-45EA-9B83-2E61F7140E26",
+            "bsdName": "disk6s2",
+            "generation": 27,
+            "helperEpoch": "8E008ACE-2815-44CA-9EBC-5AB645BD8C2B",
+            "registryEntryID": 4294971080
+          },
+          {
+            "attachmentID": "F16074F0-C159-496E-81BB-2277B3A701FB",
+            "bsdName": "disk6",
+            "generation": 25,
+            "helperEpoch": "8E008ACE-2815-44CA-9EBC-5AB645BD8C2B",
+            "registryEntryID": 4294971072
+          },
+          {
+            "attachmentID": "FB34CA47-C374-45CB-87DA-593E61BBEB2A",
+            "bsdName": "disk6s1",
+            "generation": 26,
+            "helperEpoch": "8E008ACE-2815-44CA-9EBC-5AB645BD8C2B",
+            "registryEntryID": 4294971079
+          }
+        ],
+        "clientSessionID": "62CFF49E-C8E0-44C3-9007-25888A4F1FEB",
+        "createdAt": 812153165.321416,
+        "digest": "d335db234d8d5bf28ac42365e89f9065b6f3968b994cd57e2dca63563ae75947",
+        "draft": {
+          "filesystem": "ntfs",
+          "label": "LEXAR MEDIA",
+          "scheme": "gpt",
+          "scope": "wholeDisk",
+          "target": {
+            "attachmentID": "F16074F0-C159-496E-81BB-2277B3A701FB",
+            "bsdName": "disk6",
+            "generation": 25,
+            "helperEpoch": "8E008ACE-2815-44CA-9EBC-5AB645BD8C2B",
+            "registryEntryID": 4294971072
+          }
+        },
+        "expiresAt": 812153285.321416,
+        "helperEpoch": "8E008ACE-2815-44CA-9EBC-5AB645BD8C2B",
+        "id": "C738B9C2-B502-44CD-AB3C-CE2C48B8E22A",
+        "providerBuild": {
+          "digest": "f36f15783445623a0f506f777bd745f3b69cbc057b58daef0cc278218dc83e79",
+          "identifier": "ntfs-3g-fresh-gpt",
+          "version": "2026.9.18-local2-helper-gpt"
+        },
+        "requestID": "CBC6C866-E16F-42C6-93EE-C607D8627651",
+        "topologyRevision": 45,
+        "wholeDiskLayout": {
+          "geometry": {
+            "logicalSectorSize": 512,
+            "physicalSectorSize": 512,
+            "sizeBytes": 124623257600
+          },
+          "partitions": [
+            {
+              "lengthBytes": 124621160448,
+              "startBytes": 1048576,
+              "typeIdentifier": "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+            }
+          ],
+          "scheme": "gpt"
+        }
+      },
+      "protocolVersion": 1,
+      "setupState": "enabled",
+      "status": "lexar-formatted-and-mounted-writable"
+    },
+    "authorizedLexarOrdinaryUserWrite": {
+      "observedAt": "2026-09-26T22:09:06.349864+00:00",
+      "uid": 501,
+      "operationID": "B401AB1A-2FC7-4C2E-8BD2-A2E58934F1A8",
+      "mount": {
+        "accessMode": "readWrite",
+        "disk": {
+          "attachmentID": "AC348590-6321-4D51-9F81-F38F9E3D8DA6",
+          "bsdName": "disk6s1",
+          "generation": 42,
+          "helperEpoch": "8E008ACE-2815-44CA-9EBC-5AB645BD8C2B",
+          "registryEntryID": 4295016444
+        },
+        "filesystemID": "905969687:30",
+        "generation": 1,
+        "mountID": "8AE1FDBE-225E-43C3-ABB5-88A035C7B331",
+        "mountPath": "/Volumes/TernDrive/355ea36e0c944bffade8665113f671f5",
+        "ownerUserID": 501
+      },
+      "volumeName": "LEXAR MEDIA",
+      "readOnly": false,
+      "capacityBytes": 124621156352,
+      "verified": [
+        "normal-user-create",
+        "write",
+        "fsync",
+        "read",
+        "byte-compare",
+        "delete"
+      ],
+      "physicalEject": "pending user copy completion",
+      "windowsRoundTrip": "not performed"
+    },
+    "finderTrailingSpaceFailure": {
+      "finderError": -50,
+      "localLogTime": "2026-09-26 23:08:49",
+      "failingOperation": "ChildCreateLock",
+      "cause": "source root folder name ends with ASCII U+0020; windows_names rejects destination creation with EINVAL",
+      "resolution": "User-confirmed source root no-replacement rename removes only the trailing space",
+      "descendantNamesChecked": 11,
+      "otherInvalidNames": 0,
+      "providerChanged": false,
+      "userCopyCompleted": false
+    }
+  },
+  "physicalFreshFormatAndMountObserved": true,
+  "physicalEjectQualified": false
+}

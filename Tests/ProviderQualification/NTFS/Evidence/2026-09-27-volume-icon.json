@@ -1,0 +1,1789 @@
+{
+  "recordedOn": "2026-09-27",
+  "scope": "Bounded Darwin volicon forwarding: ordinary-user regular image, default/custom icon equivalence, host icon resolution and file/native-metadata preservation. No installed/physical/Windows claims.",
+  "status": "SUBSET-candidate-icon-and-preservation-passed",
+  "sourceBasis": {
+    "libraryCommit": "fe59bf43f1a2f249ed8d82c7d28739121ee703a2",
+    "voliconSourceSHA256": "6e8ce4375753bf53e54e9f6733ccdafbc044512127a7fc62455b87ed0b9c7e7f",
+    "fuseSourceSHA256": "f20deecf78d394b5bf9bc2e4613908b48de4ecf07df5638615605dcf94a074ef"
+  },
+  "attempts": [
+    {
+      "rawResult": ".build/provider-native-xattrs/fixture-volicon-t_w2fp3n/result.json",
+      "rawResultSHA256": "179206d3520ccd32a24c7d1b91decc392a8a4e73f4465b852e03d680475e4051",
+      "result": {
+        "startedAtUTC": "2026-09-27T01:28:34.550008+00:00",
+        "status": "failed",
+        "fixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-volicon-t_w2fp3n",
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+        "architecture": "arm64",
+        "userID": 501,
+        "macFUSEVersion": {
+          "BuildVersion": "1",
+          "CFBundleShortVersionString": "5.4.0",
+          "CFBundleVersion": "5.4.0",
+          "ProjectName": "macFUSE",
+          "SourceVersion": "10000"
+        },
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "helperExercised": false,
+        "launcherExercised": false,
+        "finderUIExercised": false,
+        "sourceSHA256": {
+          "Tests/ProviderQualification/NTFS/native_volume_icon.py": "b9f2b7557bef05dd93688d1b4c16ee18fcc85defee4622f0783eb78efdc53b46",
+          "Tests/ProviderQualification/NTFS/native_xattr_mount_snapshot.c": "2b588adfd3dc1a1cbcfeaee4d90cf9c6dcad6c1b5fa3bda8ac3602006a8ac142",
+          "Tests/ProviderQualification/NTFS/native_xattrs_finder.py": "6fe86445156fa13e9f9241f09917c0812f7f82cc328150c25aae41087ff557ce"
+        },
+        "artifactSHA256": {
+          "worker": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631",
+          "formatter": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+          "inspector": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+          "libfuse": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655"
+        },
+        "hostIconSHA256": "4febee119f8c6fcc0f7463554719427a911bf56b8dd1f1a8df57716f06205974",
+        "cases": [],
+        "commands": [
+          {
+            "name": "compile-control",
+            "exit": 0
+          },
+          {
+            "name": "format",
+            "exit": 0
+          },
+          {
+            "name": "baseline-unmount",
+            "exit": 0
+          }
+        ],
+        "mounts": [
+          {
+            "stage": "baseline",
+            "pid": 87202,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture",
+            "snapshot": {
+              "filesystemID": [
+                905969687,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969687,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          }
+        ],
+        "unmountMethod": "Normal diskutil path unmount after regular-image, mount and FSID checks; not atomic FSID unmount",
+        "error": "FileExistsError(17, 'File exists')",
+        "failedStage": "baseline",
+        "remainingMount": null,
+        "workerPreservedIfAlive": false,
+        "childPreservedIfAlive": false,
+        "finishedAtUTC": "2026-09-27T01:28:46.308837+00:00"
+      }
+    },
+    {
+      "rawResult": ".build/provider-native-xattrs/fixture-volicon-9gzlzpi0/result.json",
+      "rawResultSHA256": "1b61461354baf8cfe24df36ad747335e8fae7a19eab5aa62ddfcd148c33be231",
+      "result": {
+        "startedAtUTC": "2026-09-27T01:31:52.940450+00:00",
+        "status": "failed-checks",
+        "fixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-volicon-9gzlzpi0",
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+        "architecture": "arm64",
+        "userID": 501,
+        "macFUSEVersion": {
+          "BuildVersion": "1",
+          "CFBundleShortVersionString": "5.4.0",
+          "CFBundleVersion": "5.4.0",
+          "ProjectName": "macFUSE",
+          "SourceVersion": "10000"
+        },
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "helperExercised": false,
+        "launcherExercised": false,
+        "finderUIExercised": false,
+        "sourceSHA256": {
+          "Tests/ProviderQualification/NTFS/native_volume_icon.py": "37ec1bf205e28d0e09175d4a9b995f25467e4300ebe169b548f746b86bec5c5c",
+          "Tests/ProviderQualification/NTFS/native_xattr_mount_snapshot.c": "2b588adfd3dc1a1cbcfeaee4d90cf9c6dcad6c1b5fa3bda8ac3602006a8ac142",
+          "Tests/ProviderQualification/NTFS/native_xattrs_finder.py": "6fe86445156fa13e9f9241f09917c0812f7f82cc328150c25aae41087ff557ce"
+        },
+        "artifactSHA256": {
+          "worker": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631",
+          "formatter": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+          "inspector": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+          "libfuse": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655"
+        },
+        "hostIconSHA256": "4febee119f8c6fcc0f7463554719427a911bf56b8dd1f1a8df57716f06205974",
+        "cases": [
+          {
+            "name": "baseline-root-finderinfo",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-preset-already-masks-existing-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-root-finderinfo-simulates-custom-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-read-only-full-image-unchanged",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "synthetic-icon-masks-existing-icon",
+            "passed": false,
+            "detail": null
+          },
+          {
+            "name": "root-finderinfo-simulates-custom-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-ro-preserves-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-ro-preserves-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-ro-preserves-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "read-only-full-image-unchanged",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-truncate-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-unlink-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-rename-out-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-rename-in-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-link-in-denied",
+            "passed": true,
+            "detail": {
+              "errno": 17
+            }
+          },
+          {
+            "name": "root-finderinfo-removal-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "synthetic-icon-after-refusals",
+            "passed": false,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "root-finderinfo-unchanged-without-set",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-forced-custom-icon-flag-persists",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "root-finderinfo-set-forces-custom-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "forced-custom-icon-flag-persists-offline",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "custom-and-default-root-metadata-semantics-match",
+            "passed": true,
+            "detail": null
+          }
+        ],
+        "commands": [
+          {
+            "name": "compile-control",
+            "exit": 0
+          },
+          {
+            "name": "format",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-0",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-1",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-2",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-3",
+            "exit": 0
+          },
+          {
+            "name": "seed-root-info",
+            "exit": 0
+          },
+          {
+            "name": "baseline-root-read",
+            "exit": 0
+          },
+          {
+            "name": "baseline-.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._volume",
+            "exit": 0
+          },
+          {
+            "name": "baseline-volume",
+            "exit": 0
+          },
+          {
+            "name": "default-icon-read-only-unmount",
+            "exit": 0
+          },
+          {
+            "name": "icon-read-only-unmount",
+            "exit": 0
+          },
+          {
+            "name": "icon-denied-writes-unmount",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-volume",
+            "exit": 0
+          },
+          {
+            "name": "root-after-refusals",
+            "exit": 0
+          },
+          {
+            "name": "default-icon-root-metadata-set-unmount",
+            "exit": 0
+          },
+          {
+            "name": "default-persisted-root-info",
+            "exit": 0
+          },
+          {
+            "name": "reset-root-info",
+            "exit": 0
+          },
+          {
+            "name": "icon-root-metadata-set-unmount",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-volume",
+            "exit": 0
+          },
+          {
+            "name": "custom-persisted-root-info",
+            "exit": 0
+          }
+        ],
+        "mounts": [
+          {
+            "stage": "default-icon-read-only",
+            "pid": 94605,
+            "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture",
+            "snapshot": {
+              "filesystemID": [
+                905969688,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969688,
+              "readOnly": true,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "icon-read-only",
+            "pid": 94662,
+            "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969689,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969689,
+              "readOnly": true,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "icon-denied-writes",
+            "pid": 94696,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969690,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969690,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "default-icon-root-metadata-set",
+            "pid": 94758,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture",
+            "snapshot": {
+              "filesystemID": [
+                905969691,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969691,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "icon-root-metadata-set",
+            "pid": 94789,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969692,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969692,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          }
+        ],
+        "defaultIconSHA256": "e441b377837569a0273e871c565035b04b2934c95decd81ec11f6330fac8258a",
+        "offlineToolSHA256": {
+          "ntfscp": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+          "ntfscat": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+        },
+        "unmountMethod": "Normal diskutil path unmount after regular-image, mount and FSID checks; not atomic FSID unmount",
+        "readOnlyImageHashes": {
+          "before": "3ce216d0e92b31648b0f36d192c6c107e50485869dcd39250f5da88d08cf77d6",
+          "afterDefault": "3ce216d0e92b31648b0f36d192c6c107e50485869dcd39250f5da88d08cf77d6",
+          "afterCustom": "3ce216d0e92b31648b0f36d192c6c107e50485869dcd39250f5da88d08cf77d6"
+        },
+        "rootFinderInfoUnchangedWithoutSet": true,
+        "rootFinderInfoRequestedHex": "0000000000000000000000000000000055490000000000000000000000000000",
+        "rootFinderInfoPersistedHex": "0000000000000000040000000000000055490000000000000000000000000000",
+        "rootFinderInfoSetChangedRequestedBytes": true,
+        "defaultPresetAlreadyUsesIconShim": true,
+        "candidatePresetAdmitted": false,
+        "reason": "Default and custom icons share the existing shim's root-file/metadata interception; this result qualifies icon-byte replacement only, not transparent access to the hidden root icon or production deployment.",
+        "remainingMount": null,
+        "workerPreservedIfAlive": false,
+        "childPreservedIfAlive": false,
+        "finishedAtUTC": "2026-09-27T01:32:01.825763+00:00"
+      }
+    },
+    {
+      "rawResult": ".build/provider-native-xattrs/fixture-volicon-lxa2so4b/result.json",
+      "rawResultSHA256": "c1cb3b03ce4d5a81f7b68b719bba3f996942523bad5d65118f9d38b4e8dbca4c",
+      "result": {
+        "startedAtUTC": "2026-09-27T01:41:21.907448+00:00",
+        "status": "passed-default-custom-volicon-equivalence-subset",
+        "fixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-volicon-lxa2so4b",
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+        "architecture": "arm64",
+        "userID": 501,
+        "macFUSEVersion": {
+          "BuildVersion": "1",
+          "CFBundleShortVersionString": "5.4.0",
+          "CFBundleVersion": "5.4.0",
+          "ProjectName": "macFUSE",
+          "SourceVersion": "10000"
+        },
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "helperExercised": false,
+        "launcherExercised": false,
+        "finderUIExercised": false,
+        "sourceSHA256": {
+          "Tests/ProviderQualification/NTFS/native_volume_icon.py": "c2d9a6aaebdcd55bff875acc1bd0e068ca59ef41c5544d66d886973670cd6883",
+          "Tests/ProviderQualification/NTFS/native_xattr_mount_snapshot.c": "2b588adfd3dc1a1cbcfeaee4d90cf9c6dcad6c1b5fa3bda8ac3602006a8ac142",
+          "Tests/ProviderQualification/NTFS/volume_icon_snapshot.swift": "a85deb3761297f1b40369f96a737e9ab28fa474330091459272e6e7af0ccfc45",
+          "Tests/ProviderQualification/NTFS/native_xattrs_finder.py": "6fe86445156fa13e9f9241f09917c0812f7f82cc328150c25aae41087ff557ce"
+        },
+        "artifactSHA256": {
+          "worker": "b342114f37c3b99734a6bc12644bfb4dc5730697eceb22fe8b930b70abe6e413",
+          "formatter": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+          "inspector": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+          "libfuse": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655"
+        },
+        "hostIconSHA256": "4febee119f8c6fcc0f7463554719427a911bf56b8dd1f1a8df57716f06205974",
+        "cases": [
+          {
+            "name": "baseline-root-finderinfo",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._ordinary-created",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._ordinary-renamed",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-preset-already-masks-existing-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-root-finderinfo-simulates-custom-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-read-only-full-image-unchanged",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "synthetic-icon-masks-existing-icon",
+            "passed": true,
+            "detail": {
+              "observedSHA256": "4febee119f8c6fcc0f7463554719427a911bf56b8dd1f1a8df57716f06205974",
+              "expectedSHA256": "4febee119f8c6fcc0f7463554719427a911bf56b8dd1f1a8df57716f06205974"
+            }
+          },
+          {
+            "name": "root-finderinfo-simulates-custom-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-ro-preserves-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-ro-preserves-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-ro-preserves-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "read-only-full-image-unchanged",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-truncate-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-unlink-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-rename-out-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-rename-in-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-link-in-denied",
+            "passed": true,
+            "detail": {
+              "errno": 17
+            }
+          },
+          {
+            "name": "root-finderinfo-removal-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "synthetic-icon-after-refusals",
+            "passed": true,
+            "detail": {
+              "observedSHA256": "4febee119f8c6fcc0f7463554719427a911bf56b8dd1f1a8df57716f06205974",
+              "expectedSHA256": "4febee119f8c6fcc0f7463554719427a911bf56b8dd1f1a8df57716f06205974"
+            }
+          },
+          {
+            "name": "ordinary-create-link-unlink-rename-bytes",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-native-attribute-user.terndrive.fixture",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-native-attribute-com.apple.FinderInfo",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-native-attribute-com.apple.ResourceFork",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._ordinary-created",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._ordinary-renamed",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-file-offline-bytes",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-offline-attribute-user.terndrive.fixture",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-offline-attribute-com.apple.FinderInfo",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-offline-attribute-com.apple.ResourceFork",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "root-finderinfo-unchanged-without-set",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-forced-custom-icon-flag-persists",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "root-finderinfo-set-forces-custom-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._ordinary-created",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._ordinary-renamed",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "forced-custom-icon-flag-persists-offline",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "custom-and-default-root-metadata-semantics-match",
+            "passed": true,
+            "detail": null
+          }
+        ],
+        "commands": [
+          {
+            "name": "compile-control",
+            "exit": 0
+          },
+          {
+            "name": "compile-icon-resolver",
+            "exit": 0
+          },
+          {
+            "name": "format",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-0",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-1",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-2",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-3",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-4",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-5",
+            "exit": 0
+          },
+          {
+            "name": "seed-root-info",
+            "exit": 0
+          },
+          {
+            "name": "baseline-root-read",
+            "exit": 0
+          },
+          {
+            "name": "baseline-.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._volume",
+            "exit": 0
+          },
+          {
+            "name": "baseline-volume",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._ordinary-created",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._ordinary-renamed",
+            "exit": 0
+          },
+          {
+            "name": "default-icon-read-only-unmount",
+            "exit": 0
+          },
+          {
+            "name": "icon-read-only-unmount",
+            "exit": 0
+          },
+          {
+            "name": "resolve-host-volume-icon",
+            "exit": 0
+          },
+          {
+            "name": "icon-denied-writes-unmount",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._ordinary-created",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._ordinary-renamed",
+            "exit": 0
+          },
+          {
+            "name": "ordinary-offline",
+            "exit": 0
+          },
+          {
+            "name": "ordinary-offline-user.terndrive.fixture",
+            "exit": 0
+          },
+          {
+            "name": "ordinary-offline-com.apple.FinderInfo",
+            "exit": 0
+          },
+          {
+            "name": "ordinary-offline-com.apple.ResourceFork",
+            "exit": 0
+          },
+          {
+            "name": "root-after-refusals",
+            "exit": 0
+          },
+          {
+            "name": "default-icon-root-metadata-set-unmount",
+            "exit": 0
+          },
+          {
+            "name": "default-persisted-root-info",
+            "exit": 0
+          },
+          {
+            "name": "reset-root-info",
+            "exit": 0
+          },
+          {
+            "name": "icon-root-metadata-set-unmount",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._ordinary-created",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._ordinary-renamed",
+            "exit": 0
+          },
+          {
+            "name": "custom-persisted-root-info",
+            "exit": 0
+          }
+        ],
+        "mounts": [
+          {
+            "stage": "default-icon-read-only",
+            "pid": 7194,
+            "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture",
+            "snapshot": {
+              "filesystemID": [
+                905969693,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969693,
+              "readOnly": true,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "icon-read-only",
+            "pid": 7223,
+            "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969694,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969694,
+              "readOnly": true,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "icon-denied-writes",
+            "pid": 7253,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969695,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969695,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "default-icon-root-metadata-set",
+            "pid": 7341,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture",
+            "snapshot": {
+              "filesystemID": [
+                905969696,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969696,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "icon-root-metadata-set",
+            "pid": 7366,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969697,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969697,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          }
+        ],
+        "defaultIconSHA256": "e441b377837569a0273e871c565035b04b2934c95decd81ec11f6330fac8258a",
+        "offlineToolSHA256": {
+          "ntfscp": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+          "ntfscat": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+        },
+        "candidateBuild": {
+          "builtAtUTC": "2026-09-27T01:39:35.099987+00:00",
+          "status": "built-option-tests-passed-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/volume-icon-candidate/candidate-t5hmtux_",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/volume-icon-candidate/candidate-t5hmtux_/payload/bin/ntfs-3g",
+          "workerSHA256": "b342114f37c3b99734a6bc12644bfb4dc5730697eceb22fe8b930b70abe6e413",
+          "signing": "ad-hoc ordinary-user fixture only",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "predecessorArtifacts": {
+            "bin/ntfs-3g": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631",
+            "sbin/mkntfs": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+            "bin/ntfsinfo": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+            "lib/libfuse.2.dylib": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655"
+          },
+          "configureArguments": [
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "workerDependencies": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/volume-icon-candidate/candidate-t5hmtux_/payload/bin/ntfs-3g:\n\t@loader_path/../lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n",
+          "optionTest": "11 volume-icon forwarding cases passed\n",
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "unmountMethod": "Normal diskutil path unmount after regular-image, mount and FSID checks; not atomic FSID unmount",
+        "readOnlyImageHashes": {
+          "before": "7df34a6f5598b80a9f56ef923aa3e5da000bf51be7ad2355d30e8e4609b61ed0",
+          "afterDefault": "7df34a6f5598b80a9f56ef923aa3e5da000bf51be7ad2355d30e8e4609b61ed0",
+          "afterCustom": "7df34a6f5598b80a9f56ef923aa3e5da000bf51be7ad2355d30e8e4609b61ed0"
+        },
+        "workspaceIconSnapshot": {
+          "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-volicon-lxa2so4b/workspace-volume-icon.png",
+          "sha256": "13997dd597bc4a22b8ccbafcbadca7ee357341a932a371df9f684959bd8b8f6b",
+          "finderDesktopVisuallyObserved": false
+        },
+        "rootFinderInfoUnchangedWithoutSet": true,
+        "rootFinderInfoRequestedHex": "0000000000000000000000000000000055490000000000000000000000000000",
+        "rootFinderInfoPersistedHex": "0000000000000000040000000000000055490000000000000000000000000000",
+        "rootFinderInfoSetChangedRequestedBytes": true,
+        "defaultPresetAlreadyUsesIconShim": true,
+        "candidatePresetAdmitted": false,
+        "reason": "Default and custom icons share the existing shim's root-file/metadata interception; this result qualifies icon-byte replacement only, not transparent access to the hidden root icon or production deployment.",
+        "remainingMount": null,
+        "workerPreservedIfAlive": false,
+        "childPreservedIfAlive": false,
+        "finishedAtUTC": "2026-09-27T01:41:26.573462+00:00"
+      }
+    },
+    {
+      "rawResult": ".build/provider-native-xattrs/fixture-volicon-m0e5qsi7/result.json",
+      "rawResultSHA256": "26ea01d953534c5998f195904ec9218e99b53af0378b6661dce22a9bec59c0f9",
+      "result": {
+        "startedAtUTC": "2026-09-27T01:42:42.869993+00:00",
+        "status": "passed-default-custom-volicon-equivalence-subset",
+        "fixture": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-volicon-m0e5qsi7",
+        "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+        "architecture": "arm64",
+        "userID": 501,
+        "macFUSEVersion": {
+          "BuildVersion": "1",
+          "CFBundleShortVersionString": "5.4.0",
+          "CFBundleVersion": "5.4.0",
+          "ProjectName": "macFUSE",
+          "SourceVersion": "10000"
+        },
+        "physicalDeviceTouched": false,
+        "installedArtifactsChanged": false,
+        "helperExercised": false,
+        "launcherExercised": false,
+        "finderUIExercised": false,
+        "sourceSHA256": {
+          "Tests/ProviderQualification/NTFS/native_volume_icon.py": "449156723f6c16aeadf9b101eed342e87d4e772cb493e25f6c1564366d61fe73",
+          "Tests/ProviderQualification/NTFS/native_xattr_mount_snapshot.c": "2b588adfd3dc1a1cbcfeaee4d90cf9c6dcad6c1b5fa3bda8ac3602006a8ac142",
+          "Tests/ProviderQualification/NTFS/volume_icon_snapshot.swift": "a85deb3761297f1b40369f96a737e9ab28fa474330091459272e6e7af0ccfc45",
+          "Tests/ProviderQualification/NTFS/native_xattrs_finder.py": "6fe86445156fa13e9f9241f09917c0812f7f82cc328150c25aae41087ff557ce"
+        },
+        "artifactSHA256": {
+          "worker": "b342114f37c3b99734a6bc12644bfb4dc5730697eceb22fe8b930b70abe6e413",
+          "formatter": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+          "inspector": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+          "libfuse": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655"
+        },
+        "hostIconSHA256": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd",
+        "cases": [
+          {
+            "name": "baseline-root-finderinfo",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._ordinary-created",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "baseline-._ordinary-renamed",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-preset-already-masks-existing-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-root-finderinfo-simulates-custom-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-read-only-full-image-unchanged",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "synthetic-icon-masks-existing-icon",
+            "passed": true,
+            "detail": {
+              "observedSHA256": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd",
+              "expectedSHA256": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd"
+            }
+          },
+          {
+            "name": "root-finderinfo-simulates-custom-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-ro-preserves-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-ro-preserves-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-ro-preserves-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "read-only-full-image-unchanged",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "icon-truncate-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-unlink-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-rename-out-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-rename-in-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "icon-link-in-denied",
+            "passed": true,
+            "detail": {
+              "errno": 17
+            }
+          },
+          {
+            "name": "root-finderinfo-removal-denied",
+            "passed": true,
+            "detail": {
+              "errno": 13
+            }
+          },
+          {
+            "name": "synthetic-icon-after-refusals",
+            "passed": true,
+            "detail": {
+              "observedSHA256": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd",
+              "expectedSHA256": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd"
+            }
+          },
+          {
+            "name": "ordinary-create-link-unlink-rename-bytes",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-native-attribute-user.terndrive.fixture",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-native-attribute-com.apple.FinderInfo",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-native-attribute-com.apple.ResourceFork",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._ordinary-created",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-refusals-._ordinary-renamed",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-file-offline-bytes",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-offline-attribute-user.terndrive.fixture",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-offline-attribute-com.apple.FinderInfo",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "ordinary-offline-attribute-com.apple.ResourceFork",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "root-finderinfo-unchanged-without-set",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "default-forced-custom-icon-flag-persists",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "root-finderinfo-set-forces-custom-icon",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._.VolumeIcon.icns",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-volume",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._ordinary-created",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "original-after-root-set-._ordinary-renamed",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "forced-custom-icon-flag-persists-offline",
+            "passed": true,
+            "detail": null
+          },
+          {
+            "name": "custom-and-default-root-metadata-semantics-match",
+            "passed": true,
+            "detail": null
+          }
+        ],
+        "commands": [
+          {
+            "name": "compile-control",
+            "exit": 0
+          },
+          {
+            "name": "compile-icon-resolver",
+            "exit": 0
+          },
+          {
+            "name": "format",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-0",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-1",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-2",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-3",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-4",
+            "exit": 0
+          },
+          {
+            "name": "seed-file-5",
+            "exit": 0
+          },
+          {
+            "name": "seed-root-info",
+            "exit": 0
+          },
+          {
+            "name": "baseline-root-read",
+            "exit": 0
+          },
+          {
+            "name": "baseline-.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._volume",
+            "exit": 0
+          },
+          {
+            "name": "baseline-volume",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._ordinary-created",
+            "exit": 0
+          },
+          {
+            "name": "baseline-._ordinary-renamed",
+            "exit": 0
+          },
+          {
+            "name": "default-icon-read-only-unmount",
+            "exit": 0
+          },
+          {
+            "name": "icon-read-only-unmount",
+            "exit": 0
+          },
+          {
+            "name": "resolve-host-volume-icon",
+            "exit": 0
+          },
+          {
+            "name": "icon-denied-writes-unmount",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._ordinary-created",
+            "exit": 0
+          },
+          {
+            "name": "original-after-refusals-._ordinary-renamed",
+            "exit": 0
+          },
+          {
+            "name": "ordinary-offline",
+            "exit": 0
+          },
+          {
+            "name": "ordinary-offline-user.terndrive.fixture",
+            "exit": 0
+          },
+          {
+            "name": "ordinary-offline-com.apple.FinderInfo",
+            "exit": 0
+          },
+          {
+            "name": "ordinary-offline-com.apple.ResourceFork",
+            "exit": 0
+          },
+          {
+            "name": "root-after-refusals",
+            "exit": 0
+          },
+          {
+            "name": "default-icon-root-metadata-set-unmount",
+            "exit": 0
+          },
+          {
+            "name": "default-persisted-root-info",
+            "exit": 0
+          },
+          {
+            "name": "reset-root-info",
+            "exit": 0
+          },
+          {
+            "name": "icon-root-metadata-set-unmount",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._.VolumeIcon.icns",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-volume",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._ordinary-created",
+            "exit": 0
+          },
+          {
+            "name": "original-after-root-set-._ordinary-renamed",
+            "exit": 0
+          },
+          {
+            "name": "custom-persisted-root-info",
+            "exit": 0
+          }
+        ],
+        "mounts": [
+          {
+            "stage": "default-icon-read-only",
+            "pid": 8439,
+            "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture",
+            "snapshot": {
+              "filesystemID": [
+                905969698,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969698,
+              "readOnly": true,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "icon-read-only",
+            "pid": 8471,
+            "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969699,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969699,
+              "readOnly": true,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "icon-denied-writes",
+            "pid": 8504,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969700,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969700,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "default-icon-root-metadata-set",
+            "pid": 8594,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture",
+            "snapshot": {
+              "filesystemID": [
+                905969701,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969701,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          },
+          {
+            "stage": "icon-root-metadata-set",
+            "pid": 8618,
+            "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Volume Icon Fixture,volicon=/Users/terry/Documents/ChatGPT/Mac NTFS/App/Resources/FilesystemIcons/NTFS.icns",
+            "snapshot": {
+              "filesystemID": [
+                905969702,
+                30
+              ],
+              "ownerUID": 501,
+              "mountDevice": 905969702,
+              "readOnly": false,
+              "nativeXattrCapabilityValid": true,
+              "nativeXattrCapability": true
+            },
+            "normalUnmount": true,
+            "workerExit": 0
+          }
+        ],
+        "defaultIconSHA256": "e441b377837569a0273e871c565035b04b2934c95decd81ec11f6330fac8258a",
+        "offlineToolSHA256": {
+          "ntfscp": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+          "ntfscat": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f"
+        },
+        "candidateBuild": {
+          "builtAtUTC": "2026-09-27T01:39:35.099987+00:00",
+          "status": "built-option-tests-passed-not-mount-qualified",
+          "candidate": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/volume-icon-candidate/candidate-t5hmtux_",
+          "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+          "patchSHA256": {
+            "descriptor-operand": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+            "volume-icon-option": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71"
+          },
+          "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/volume-icon-candidate/candidate-t5hmtux_/payload/bin/ntfs-3g",
+          "workerSHA256": "b342114f37c3b99734a6bc12644bfb4dc5730697eceb22fe8b930b70abe6e413",
+          "signing": "ad-hoc ordinary-user fixture only",
+          "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+          "predecessorArtifacts": {
+            "bin/ntfs-3g": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631",
+            "sbin/mkntfs": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+            "bin/ntfsinfo": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+            "lib/libfuse.2.dylib": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655"
+          },
+          "configureArguments": [
+            "--with-fuse=external",
+            "--disable-shared",
+            "--disable-plugins",
+            "--disable-ldconfig",
+            "--without-uuid",
+            "--without-hd"
+          ],
+          "workerDependencies": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/volume-icon-candidate/candidate-t5hmtux_/payload/bin/ntfs-3g:\n\t@loader_path/../lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n",
+          "optionTest": "11 volume-icon forwarding cases passed\n",
+          "installedArtifactsChanged": false,
+          "physicalDeviceTouched": false
+        },
+        "unmountMethod": "Normal diskutil path unmount after regular-image, mount and FSID checks; not atomic FSID unmount",
+        "readOnlyImageHashes": {
+          "before": "2711586fe5d46f460a441e3d5fe82a2a50733f8289376ed36be05c59339315da",
+          "afterDefault": "2711586fe5d46f460a441e3d5fe82a2a50733f8289376ed36be05c59339315da",
+          "afterCustom": "2711586fe5d46f460a441e3d5fe82a2a50733f8289376ed36be05c59339315da"
+        },
+        "workspaceIconSnapshot": {
+          "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.build/provider-native-xattrs/fixture-volicon-m0e5qsi7/workspace-volume-icon.png",
+          "sha256": "80cc09c9d1ca9bcb9cdaf109c1ac6e81394450eadbf0c2f098a7604520b5f71b",
+          "finderDesktopVisuallyObserved": false
+        },
+        "rootFinderInfoUnchangedWithoutSet": true,
+        "rootFinderInfoRequestedHex": "0000000000000000000000000000000055490000000000000000000000000000",
+        "rootFinderInfoPersistedHex": "0000000000000000040000000000000055490000000000000000000000000000",
+        "rootFinderInfoSetChangedRequestedBytes": true,
+        "defaultPresetAlreadyUsesIconShim": true,
+        "candidatePresetAdmitted": false,
+        "reason": "Default and custom icons share the existing shim's root-file/metadata interception; this result qualifies icon-byte replacement only, not transparent access to the hidden root icon or production deployment.",
+        "remainingMount": null,
+        "workerPreservedIfAlive": false,
+        "childPreservedIfAlive": false,
+        "finishedAtUTC": "2026-09-27T01:42:47.121137+00:00"
+      }
+    }
+  ],
+  "latestQualifiedAttempt": ".build/provider-native-xattrs/fixture-volicon-m0e5qsi7/result.json",
+  "latestWorkerSHA256": "b342114f37c3b99734a6bc12644bfb4dc5730697eceb22fe8b930b70abe6e413",
+  "latestIconSHA256": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd"
+}

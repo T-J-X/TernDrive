@@ -1,0 +1,30 @@
+{
+  "ext2": {
+    "source": ".local/LinuxProviders/ext-mount-fixture-859fd496-6382-4089-8fc5-914472147815/ext2.img",
+    "offset": 1024,
+    "partitionSize": 134217728,
+    "sha256": "bc0098b5197a11dfe3a6d44bfda1f0e117cef1982f0b3ccf5e844e8811fb6590",
+    "sourceReport": ".local/LinuxProviders/ext-mount-fixture-859fd496-6382-4089-8fc5-914472147815/report.json"
+  },
+  "ext3": {
+    "source": ".local/LinuxProviders/ext-mount-fixture-859fd496-6382-4089-8fc5-914472147815/ext3.img",
+    "offset": 1024,
+    "partitionSize": 134217728,
+    "sha256": "b255e4a1dec14e7b90cac7be1adb8b931551134a037cdcdaa11127db7c776336",
+    "sourceReport": ".local/LinuxProviders/ext-mount-fixture-859fd496-6382-4089-8fc5-914472147815/report.json"
+  },
+  "ext4": {
+    "source": ".local/LinuxProviders/ext-mount-fixture-859fd496-6382-4089-8fc5-914472147815/ext4.img",
+    "offset": 1024,
+    "partitionSize": 134217728,
+    "sha256": "e692ac064d5bf9b29d16a05faf6a137252fd85d3288742d92c0d4ea28b924ae9",
+    "sourceReport": ".local/LinuxProviders/ext-mount-fixture-859fd496-6382-4089-8fc5-914472147815/report.json"
+  },
+  "btrfs": {
+    "source": ".local/LinuxProviders/btrfs-fixture-run-e3h7k4q2/clean-single.btrfs",
+    "offset": 65536,
+    "partitionSize": 268435456,
+    "sha256": "885fd880ae6f98cfd977f027e80e65d1806e285bddd37358da7108106a354a62",
+    "sourceReport": ".local/LinuxProviders/btrfs-fixture-run-e3h7k4q2/report.json"
+  }
+}

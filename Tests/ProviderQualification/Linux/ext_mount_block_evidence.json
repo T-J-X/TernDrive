@@ -1,0 +1,400 @@
+{
+  "status": "PASS-owned-attached-block-readonly-ext2-ext3-ext4-icons",
+  "date": "2026-09-27",
+  "sourceCommit": "7ee1d505ef3b37831215f490411f346fe57e9053",
+  "archiveSHA256": "b29a35af359c2e1122cb298206cb64673e222a2028d1087a9b02fd4df04e4786",
+  "buildRecordPath": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/build-record.json",
+  "buildRecordSHA256": "56b48755c6c23b6e38f2494ceb63201a41f9e83677b8acccbc3c33cd87ec8235",
+  "workerPath": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/bin/terndrive-ext-ro",
+  "workerSHA256": "8c2719c7ae672d4b3695ae6416a3205d947c67a5a4946328b736ed7de65c3b0a",
+  "libfusePath": ".local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/lib/libfuse.2.dylib",
+  "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+  "installed": false,
+  "physicalDeviceTouched": false,
+  "terminalDescriptorEjectQualified": false,
+  "reports": [
+    {
+      "reportPath": ".local/LinuxProviders/owned-block-d288063b-08d2-4a4a-a58d-1259ba9ef379/block-fixture.json",
+      "reportSHA256": "4868c336f24a2e6e8909801a92c9b1e3cf51b0d91eb06af102431a8bd35fecb6",
+      "observation": {
+        "filesystem": "ext2",
+        "source": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/ext-block-seed-016271ce-83f9-4671-8c98-be2b256ac3d7/ext2.img",
+        "sourceSHA256": "70194b05ff0aad311e669fc8536e4e5dabb9fb309ccece914e0954b95d699e00",
+        "image": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-d288063b-08d2-4a4a-a58d-1259ba9ef379/gpt.raw",
+        "physicalDeviceTouched": false,
+        "status": "detached",
+        "partitionOffset": 1048576,
+        "partitionBytes": 134217728,
+        "imageSHA256Before": "51bf96f7a07f329b424236b34047cb969c1461e699dcd073093729ecf40d4b70",
+        "partitionUUID": "19FA91AB-AA6C-4B30-B46F-CA51844DE8C2",
+        "imageBytes": 136314880,
+        "workerSHA256": "8c2719c7ae672d4b3695ae6416a3205d947c67a5a4946328b736ed7de65c3b0a",
+        "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+        "harnessSHA256": "05e84c50027a19564eeaaa89374cb83e3ba9a099f391e25848b5cbb48d8ac8f8",
+        "signedLocal1": false,
+        "signedManifestSHA256": null,
+        "workerPath": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/bin/terndrive-ext-ro",
+        "wholeDevice": "/dev/disk12",
+        "partitionDevice": "/dev/disk12s1",
+        "attachInfo": {
+          "/dev/disk12s1": {
+            "DeviceIdentifier": "disk12s1",
+            "DeviceNode": "/dev/disk12s1",
+            "WholeDisk": false,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk12",
+            "Content": "Linux Filesystem",
+            "DiskUUID": "19FA91AB-AA6C-4B30-B46F-CA51844DE8C2",
+            "TotalSize": 134217728,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": false,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image",
+            "PartitionMapPartitionOffset": 1048576
+          },
+          "/dev/disk12": {
+            "DeviceIdentifier": "disk12",
+            "DeviceNode": "/dev/disk12",
+            "WholeDisk": true,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk12",
+            "Content": "GUID_partition_scheme",
+            "DiskUUID": null,
+            "TotalSize": 136314880,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": false,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image",
+            "PartitionMapPartitionOffset": null
+          }
+        },
+        "ioMediaIdentity": {
+          "disk12": {
+            "IORegistryEntryID": 4295209232,
+            "BSD Name": "disk12",
+            "Whole": true,
+            "Size": 136314880,
+            "Content": "GUID_partition_scheme"
+          },
+          "disk12s1": {
+            "IORegistryEntryID": 4295209240,
+            "BSD Name": "disk12s1",
+            "Whole": false,
+            "Size": 134217728,
+            "Content": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+          }
+        },
+        "partitionFD": 3,
+        "wholePinFD": 4,
+        "workerPID": 13069,
+        "mountIdentity": {
+          "filesystemID": [
+            905969729,
+            30
+          ],
+          "ownerUID": 501,
+          "flags": 31
+        },
+        "mountRow": "/dev/fd/3 on /Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-d288063b-08d2-4a4a-a58d-1259ba9ef379/mount (macfuse, nodev, noexec, nosuid, read-only, synchronous, mounted by terry)",
+        "ownerMapping": {
+          "sourceUID": 1000,
+          "sourceGID": 1000,
+          "mode": "0600",
+          "presentedUID": 501,
+          "presentedGID": 20,
+          "sourceEvidence": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/ext-block-seed-016271ce-83f9-4671-8c98-be2b256ac3d7/owner-fixture.log"
+        },
+        "volumeIconSHA256": "6fac6211ef565403a6a08c38c5a024424e28bc5ef6219b19bc78d82de655bf62",
+        "rootFinderInfoHex": "0000000000000000040000000000000000000000000000000000000000000000",
+        "exactFileDirectorySymlinkReads": true,
+        "EROFSOperations": [
+          "create",
+          "overwrite",
+          "unlink",
+          "mkdir",
+          "rename",
+          "chmod",
+          "symlink",
+          "setxattr"
+        ],
+        "normalUnmount": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-d288063b-08d2-4a4a-a58d-1259ba9ef379/mount\n",
+        "workerExit": 0,
+        "workerObservation": {
+          "accepted": true,
+          "reason": "",
+          "libraryError": 0,
+          "sourceWriteAttempts": 0,
+          "sourceBytesRead": 4482048,
+          "exitStatus": 0
+        },
+        "detachMethod": "close block pins after normal FUSE unmount/worker exit; revalidate owned backing-image/GPT/IOMedia association; normal hdiutil pathname detach; not production terminal-descriptor eject",
+        "detachOutput": "\"disk12\" ejected.\n",
+        "imageSHA256After": "51bf96f7a07f329b424236b34047cb969c1461e699dcd073093729ecf40d4b70",
+        "imageHashUnchanged": true,
+        "passed": true
+      }
+    },
+    {
+      "reportPath": ".local/LinuxProviders/owned-block-50fa923f-21bb-4d07-8e58-97dadfa03533/block-fixture.json",
+      "reportSHA256": "275a30ede211597548cb033484075a1b2dddab2a8d0a8e10f4b080b3da7a0e25",
+      "observation": {
+        "filesystem": "ext3",
+        "source": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/ext-block-seed-e0cc8a8f-d41e-4c97-93bb-9efe56ee1f08/ext3.img",
+        "sourceSHA256": "9be66c817462b552f1d1ea055b14fc84a032b5c27cd6e87b62de6c53d0624895",
+        "image": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-50fa923f-21bb-4d07-8e58-97dadfa03533/gpt.raw",
+        "physicalDeviceTouched": false,
+        "status": "detached",
+        "partitionOffset": 1048576,
+        "partitionBytes": 134217728,
+        "imageSHA256Before": "a69413b3e5cffa655b6b856f8b1adc5268401d2bc8e2d25e7c4d573f5fda2816",
+        "partitionUUID": "8B6E7494-D399-4824-A30B-5DBF21B380C9",
+        "imageBytes": 136314880,
+        "workerSHA256": "8c2719c7ae672d4b3695ae6416a3205d947c67a5a4946328b736ed7de65c3b0a",
+        "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+        "harnessSHA256": "05e84c50027a19564eeaaa89374cb83e3ba9a099f391e25848b5cbb48d8ac8f8",
+        "signedLocal1": false,
+        "signedManifestSHA256": null,
+        "workerPath": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/bin/terndrive-ext-ro",
+        "wholeDevice": "/dev/disk12",
+        "partitionDevice": "/dev/disk12s1",
+        "attachInfo": {
+          "/dev/disk12s1": {
+            "DeviceIdentifier": "disk12s1",
+            "DeviceNode": "/dev/disk12s1",
+            "WholeDisk": false,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk12",
+            "Content": "Linux Filesystem",
+            "DiskUUID": "8B6E7494-D399-4824-A30B-5DBF21B380C9",
+            "TotalSize": 134217728,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": false,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image",
+            "PartitionMapPartitionOffset": 1048576
+          },
+          "/dev/disk12": {
+            "DeviceIdentifier": "disk12",
+            "DeviceNode": "/dev/disk12",
+            "WholeDisk": true,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk12",
+            "Content": "GUID_partition_scheme",
+            "DiskUUID": null,
+            "TotalSize": 136314880,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": false,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image",
+            "PartitionMapPartitionOffset": null
+          }
+        },
+        "ioMediaIdentity": {
+          "disk12": {
+            "IORegistryEntryID": 4295209327,
+            "BSD Name": "disk12",
+            "Whole": true,
+            "Size": 136314880,
+            "Content": "GUID_partition_scheme"
+          },
+          "disk12s1": {
+            "IORegistryEntryID": 4295209335,
+            "BSD Name": "disk12s1",
+            "Whole": false,
+            "Size": 134217728,
+            "Content": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+          }
+        },
+        "partitionFD": 3,
+        "wholePinFD": 4,
+        "workerPID": 13587,
+        "mountIdentity": {
+          "filesystemID": [
+            905969730,
+            30
+          ],
+          "ownerUID": 501,
+          "flags": 31
+        },
+        "mountRow": "/dev/fd/3 on /Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-50fa923f-21bb-4d07-8e58-97dadfa03533/mount (macfuse, nodev, noexec, nosuid, read-only, synchronous, mounted by terry)",
+        "ownerMapping": {
+          "sourceUID": 1000,
+          "sourceGID": 1000,
+          "mode": "0600",
+          "presentedUID": 501,
+          "presentedGID": 20,
+          "sourceEvidence": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/ext-block-seed-e0cc8a8f-d41e-4c97-93bb-9efe56ee1f08/owner-fixture.log"
+        },
+        "volumeIconSHA256": "477587a3368f3d6b1b632d1847caca7a08091eb87618a5c6c9b3241c232f1830",
+        "rootFinderInfoHex": "0000000000000000040000000000000000000000000000000000000000000000",
+        "exactFileDirectorySymlinkReads": true,
+        "EROFSOperations": [
+          "create",
+          "overwrite",
+          "unlink",
+          "mkdir",
+          "rename",
+          "chmod",
+          "symlink",
+          "setxattr"
+        ],
+        "normalUnmount": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-50fa923f-21bb-4d07-8e58-97dadfa03533/mount\n",
+        "workerExit": 0,
+        "workerObservation": {
+          "accepted": true,
+          "reason": "",
+          "libraryError": 0,
+          "sourceWriteAttempts": 0,
+          "sourceBytesRead": 4486144,
+          "exitStatus": 0
+        },
+        "detachMethod": "close block pins after normal FUSE unmount/worker exit; revalidate owned backing-image/GPT/IOMedia association; normal hdiutil pathname detach; not production terminal-descriptor eject",
+        "detachOutput": "\"disk12\" ejected.\n",
+        "imageSHA256After": "a69413b3e5cffa655b6b856f8b1adc5268401d2bc8e2d25e7c4d573f5fda2816",
+        "imageHashUnchanged": true,
+        "passed": true
+      }
+    },
+    {
+      "reportPath": ".local/LinuxProviders/owned-block-436c87b2-6dfa-4878-a3ad-59f02f59dad0/block-fixture.json",
+      "reportSHA256": "5b2ccbfa723ddd313fe3d0721b988c181267aaef11737fcd0dc6ed5fe924b346",
+      "observation": {
+        "filesystem": "ext4",
+        "source": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/ext-block-seed-fee1b429-21b8-4c3e-b6a7-593bd32d8ef4/ext4.img",
+        "sourceSHA256": "86103dfb19fd7d5270c0fff25952134ad8ede76fe2c26448fccced03b423c84a",
+        "image": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-436c87b2-6dfa-4878-a3ad-59f02f59dad0/gpt.raw",
+        "physicalDeviceTouched": false,
+        "status": "detached",
+        "partitionOffset": 1048576,
+        "partitionBytes": 134217728,
+        "imageSHA256Before": "b1516f349b44f1e07e87062853e3925af3e19bfff170774bc03eba650c476f67",
+        "partitionUUID": "42BF1B21-A4D9-4CC0-A352-4AC477765E34",
+        "imageBytes": 136314880,
+        "workerSHA256": "8c2719c7ae672d4b3695ae6416a3205d947c67a5a4946328b736ed7de65c3b0a",
+        "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+        "harnessSHA256": "05e84c50027a19564eeaaa89374cb83e3ba9a099f391e25848b5cbb48d8ac8f8",
+        "signedLocal1": false,
+        "signedManifestSHA256": null,
+        "workerPath": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/ext-mount-build-1d6bd25b-7596-4596-a51e-d5f0f49b3f62/bin/terndrive-ext-ro",
+        "wholeDevice": "/dev/disk12",
+        "partitionDevice": "/dev/disk12s1",
+        "attachInfo": {
+          "/dev/disk12s1": {
+            "DeviceIdentifier": "disk12s1",
+            "DeviceNode": "/dev/disk12s1",
+            "WholeDisk": false,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk12",
+            "Content": "Linux Filesystem",
+            "DiskUUID": "42BF1B21-A4D9-4CC0-A352-4AC477765E34",
+            "TotalSize": 134217728,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": false,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image",
+            "PartitionMapPartitionOffset": 1048576
+          },
+          "/dev/disk12": {
+            "DeviceIdentifier": "disk12",
+            "DeviceNode": "/dev/disk12",
+            "WholeDisk": true,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk12",
+            "Content": "GUID_partition_scheme",
+            "DiskUUID": null,
+            "TotalSize": 136314880,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": false,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image",
+            "PartitionMapPartitionOffset": null
+          }
+        },
+        "ioMediaIdentity": {
+          "disk12": {
+            "IORegistryEntryID": 4295209409,
+            "BSD Name": "disk12",
+            "Whole": true,
+            "Size": 136314880,
+            "Content": "GUID_partition_scheme"
+          },
+          "disk12s1": {
+            "IORegistryEntryID": 4295209417,
+            "BSD Name": "disk12s1",
+            "Whole": false,
+            "Size": 134217728,
+            "Content": "0FC63DAF-8483-4772-8E79-3D69D8477DE4"
+          }
+        },
+        "partitionFD": 3,
+        "wholePinFD": 4,
+        "workerPID": 16458,
+        "mountIdentity": {
+          "filesystemID": [
+            905969731,
+            30
+          ],
+          "ownerUID": 501,
+          "flags": 31
+        },
+        "mountRow": "/dev/fd/3 on /Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-436c87b2-6dfa-4878-a3ad-59f02f59dad0/mount (macfuse, nodev, noexec, nosuid, read-only, synchronous, mounted by terry)",
+        "ownerMapping": {
+          "sourceUID": 1000,
+          "sourceGID": 1000,
+          "mode": "0600",
+          "presentedUID": 501,
+          "presentedGID": 20,
+          "sourceEvidence": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/ext-block-seed-fee1b429-21b8-4c3e-b6a7-593bd32d8ef4/owner-fixture.log"
+        },
+        "volumeIconSHA256": "29185382d43a0a517b3818bab58e802bd0a47dacb54a13e0e054dfb84c972891",
+        "rootFinderInfoHex": "0000000000000000040000000000000000000000000000000000000000000000",
+        "exactFileDirectorySymlinkReads": true,
+        "EROFSOperations": [
+          "create",
+          "overwrite",
+          "unlink",
+          "mkdir",
+          "rename",
+          "chmod",
+          "symlink",
+          "setxattr"
+        ],
+        "normalUnmount": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-436c87b2-6dfa-4878-a3ad-59f02f59dad0/mount\n",
+        "workerExit": 0,
+        "workerObservation": {
+          "accepted": true,
+          "reason": "",
+          "libraryError": 0,
+          "sourceWriteAttempts": 0,
+          "sourceBytesRead": 2458624,
+          "exitStatus": 0
+        },
+        "detachMethod": "close block pins after normal FUSE unmount/worker exit; revalidate owned backing-image/GPT/IOMedia association; normal hdiutil pathname detach; not production terminal-descriptor eject",
+        "detachOutput": "\"disk12\" ejected.\n",
+        "imageSHA256After": "b1516f349b44f1e07e87062853e3925af3e19bfff170774bc03eba650c476f67",
+        "imageHashUnchanged": true,
+        "passed": true
+      }
+    }
+  ],
+  "previousEvidencePath": "Tests/ProviderQualification/Linux/ext_mount_block_evidence_pre_icons.json",
+  "previousEvidenceSHA256": "ae4af0a28153c04cb9915830ff17b5da35110e9348412a7de4f4f67d7e6bca6b"
+}

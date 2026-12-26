@@ -1,0 +1,581 @@
+{
+  "schema": 1,
+  "time": "2026-09-27T00:45:48.214512+00:00",
+  "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g\n",
+  "physicalTargetsEnabled": false,
+  "rootActionsEnabled": false,
+  "harnessSHA256": "71e968eaae8cd9ff46fcc984c9c5d91540db09343cc5b0487371c2aacc569379",
+  "formatterHarnessSHA256": "dbafdc03a3e9722b1ffe9f37f142293e4b66db99dab14761221affb7bcdad811",
+  "sharedHarnessSHA256": "12678e97d07f481c87bc90ca860dcc9617cbb9adf19af3c5d392870daf3a4b87",
+  "cases": [
+    {
+      "format": "FAT32",
+      "status": "PASSED_OWNED_IMAGE_NATIVE_PIN_HANDOFF_SUBSET",
+      "fixtureNonce": "c88940d96b584effb0ba6095eee79ebc",
+      "userID": 501,
+      "stages": [
+        "exclusiveToReadOnlyHandoff",
+        "ordinaryUserWriteAndFsync"
+      ],
+      "preservationBefore": {
+        "protectiveMBRAndPrimaryGPT": "4522c5b13586f550edb1c1ceb2f85e666ce05efbb1740a88c1adbe2163de6651",
+        "backupGPT": "7500a38fe5c6f696b2c051937e24c7d67de37817a50774b2e05dd73eb3230d24",
+        "entireSibling": "706d943bd1f0c3fefa86c5ebe23c39b914e769f73e4fc0165962930ae9872dd4",
+        "allBytesBeforeTarget": "8ece84157fd5bfc251b8701d6579a3130dd82d529adac9c01abd73c2bb3bf645",
+        "allBytesAfterTarget": "a0e095c27e1de339b3dc64c699c360aa20da68ee066527b2f68077136c8d18a6"
+      },
+      "wholeRegistryID": 4295006630,
+      "layoutBefore": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "formatter": {
+        "argv": [
+          "/sbin/newfs_msdos",
+          "-F",
+          "32",
+          "-v",
+          "FATPROOF",
+          "/dev/fd/3"
+        ],
+        "exit": 0,
+        "output": "",
+        "executableSHA256": "9c4967caa67cddcc6193025e521d7c8df6e13ab03a9fd172c34f894df7e77652"
+      },
+      "targetRegistryID": 4295006639,
+      "preservationAfterFormat": {
+        "protectiveMBRAndPrimaryGPT": "4522c5b13586f550edb1c1ceb2f85e666ce05efbb1740a88c1adbe2163de6651",
+        "backupGPT": "7500a38fe5c6f696b2c051937e24c7d67de37817a50774b2e05dd73eb3230d24",
+        "entireSibling": "706d943bd1f0c3fefa86c5ebe23c39b914e769f73e4fc0165962930ae9872dd4",
+        "allBytesBeforeTarget": "8ece84157fd5bfc251b8701d6579a3130dd82d529adac9c01abd73c2bb3bf645",
+        "allBytesAfterTarget": "a0e095c27e1de339b3dc64c699c360aa20da68ee066527b2f68077136c8d18a6"
+      },
+      "mounted": {
+        "FilesystemName": "MS-DOS FAT32",
+        "VolumeName": "FATPROOF",
+        "VolumeUUID": "1C5073CF-68D3-33F8-A8AA-69A5D286D50F",
+        "WritableVolume": true,
+        "MountPoint": "/Volumes/FATPROOF"
+      },
+      "writableMountIdentity": {
+        "filesystemID": [
+          16777253,
+          24
+        ],
+        "ownerUserID": 501,
+        "flags": 270537240,
+        "filesystem": "msdos",
+        "mountPath": "/Volumes/FATPROOF",
+        "source": "/dev/disk12s1"
+      },
+      "readOnlyMountIdentity": {
+        "filesystemID": [
+          16777253,
+          24
+        ],
+        "ownerUserID": 501,
+        "flags": 270537241,
+        "filesystem": "msdos",
+        "mountPath": "/Volumes/FATPROOF",
+        "source": "/dev/disk12s1"
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layoutAfter": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "preservationAfterMountCycle": {
+        "protectiveMBRAndPrimaryGPT": "4522c5b13586f550edb1c1ceb2f85e666ce05efbb1740a88c1adbe2163de6651",
+        "backupGPT": "7500a38fe5c6f696b2c051937e24c7d67de37817a50774b2e05dd73eb3230d24",
+        "entireSibling": "706d943bd1f0c3fefa86c5ebe23c39b914e769f73e4fc0165962930ae9872dd4",
+        "allBytesBeforeTarget": "8ece84157fd5bfc251b8701d6579a3130dd82d529adac9c01abd73c2bb3bf645",
+        "allBytesAfterTarget": "a0e095c27e1de339b3dc64c699c360aa20da68ee066527b2f68077136c8d18a6"
+      },
+      "cleanup": {
+        "ioctl": "DKIOCEJECT",
+        "consumedDescriptor": [
+          18446744072537529132,
+          1351,
+          16777252
+        ],
+        "associationAbsent": true,
+        "ownedFileRemoved": true
+      },
+      "diskArbitration": [
+        {
+          "operation": "mount_rw",
+          "registryID": 4295006639,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.2461
+        },
+        {
+          "operation": "unmount_target",
+          "registryID": 4295006639,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.2864
+        },
+        {
+          "operation": "mount_ro",
+          "registryID": 4295006639,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.1851
+        },
+        {
+          "operation": "unmount_target",
+          "registryID": 4295006639,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.0533
+        },
+        {
+          "operation": "unmount_whole",
+          "registryID": 4295006630,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1351,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1353,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.0003
+        }
+      ]
+    },
+    {
+      "format": "exFAT",
+      "status": "PASSED_OWNED_IMAGE_NATIVE_PIN_HANDOFF_SUBSET",
+      "fixtureNonce": "3a8ce870baf34f7a8a6cf9a93b8597e8",
+      "userID": 501,
+      "stages": [
+        "exclusiveToReadOnlyHandoff",
+        "ordinaryUserWriteAndFsync"
+      ],
+      "preservationBefore": {
+        "protectiveMBRAndPrimaryGPT": "a5618c6196f979f650b671fed29ea0a87719c834d4baf3d133e8a9fb1d83754b",
+        "backupGPT": "bf2535c98c33b4b69ff568bd75d3dc1c4b70321a0175c5781e9b08ccaa4eb915",
+        "entireSibling": "4518a0f185431a6095d70acd5c40ca257b0bf60a3dd6d76d1360a34f1da4f8ad",
+        "allBytesBeforeTarget": "11bccfdb1d33f1c8128999c92993762843165ca080193a8b072cae6b4611f0fe",
+        "allBytesAfterTarget": "29025d07aa937d490343f84b39a0bc34623c1a40b78a285969271a1bfbaa4faf"
+      },
+      "wholeRegistryID": 4295007049,
+      "layoutBefore": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "formatter": {
+        "argv": [
+          "/sbin/newfs_exfat",
+          "-R",
+          "-v",
+          "EXFATPROOF",
+          "/dev/fd/3"
+        ],
+        "exit": 0,
+        "output": "Volume name      : EXFATPROOF\nPartition offset : 2048 sectors (1048576 bytes)\nVolume size      : 524288 sectors (268435456 bytes)\nBytes per sector : 512\nBytes per cluster: 32768\nFAT offset       : 128 sectors (65536 bytes)\n# FAT sectors    : 128\nNumber of FATs   : 1\nCluster offset   : 256 sectors (131072 bytes)\n# Clusters       : 8188\nVolume Serial #  : 6ab8674d\nBitmap start     : 2\nBitmap file size : 1024\nUpcase start     : 3\nUpcase file size : 5836\nRoot start       : 4\n",
+        "executableSHA256": "93bd0b03913d2e93283ef057090681f2bb183e10ede50a60be4a8e508b994e85"
+      },
+      "targetRegistryID": 4295007057,
+      "preservationAfterFormat": {
+        "protectiveMBRAndPrimaryGPT": "a5618c6196f979f650b671fed29ea0a87719c834d4baf3d133e8a9fb1d83754b",
+        "backupGPT": "bf2535c98c33b4b69ff568bd75d3dc1c4b70321a0175c5781e9b08ccaa4eb915",
+        "entireSibling": "4518a0f185431a6095d70acd5c40ca257b0bf60a3dd6d76d1360a34f1da4f8ad",
+        "allBytesBeforeTarget": "11bccfdb1d33f1c8128999c92993762843165ca080193a8b072cae6b4611f0fe",
+        "allBytesAfterTarget": "29025d07aa937d490343f84b39a0bc34623c1a40b78a285969271a1bfbaa4faf"
+      },
+      "mounted": {
+        "FilesystemName": "ExFAT",
+        "VolumeName": "EXFATPROOF",
+        "VolumeUUID": "25145F32-B5C1-3944-AA1F-FD7FFE28B9D7",
+        "WritableVolume": true,
+        "MountPoint": "/Volumes/EXFATPROOF"
+      },
+      "writableMountIdentity": {
+        "filesystemID": [
+          16777253,
+          24
+        ],
+        "ownerUserID": 501,
+        "flags": 270537240,
+        "filesystem": "exfat",
+        "mountPath": "/Volumes/EXFATPROOF",
+        "source": "/dev/disk12s1"
+      },
+      "readOnlyMountIdentity": {
+        "filesystemID": [
+          16777253,
+          24
+        ],
+        "ownerUserID": 501,
+        "flags": 270537241,
+        "filesystem": "exfat",
+        "mountPath": "/Volumes/EXFATPROOF",
+        "source": "/dev/disk12s1"
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layoutAfter": [
+        {
+          "device": "disk12s1",
+          "offset": 1048576,
+          "size": 268435456,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk12s2",
+          "offset": 270532608,
+          "size": 134217728,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "preservationAfterMountCycle": {
+        "protectiveMBRAndPrimaryGPT": "a5618c6196f979f650b671fed29ea0a87719c834d4baf3d133e8a9fb1d83754b",
+        "backupGPT": "bf2535c98c33b4b69ff568bd75d3dc1c4b70321a0175c5781e9b08ccaa4eb915",
+        "entireSibling": "4518a0f185431a6095d70acd5c40ca257b0bf60a3dd6d76d1360a34f1da4f8ad",
+        "allBytesBeforeTarget": "11bccfdb1d33f1c8128999c92993762843165ca080193a8b072cae6b4611f0fe",
+        "allBytesAfterTarget": "29025d07aa937d490343f84b39a0bc34623c1a40b78a285969271a1bfbaa4faf"
+      },
+      "cleanup": {
+        "ioctl": "DKIOCEJECT",
+        "consumedDescriptor": [
+          18446744072537529132,
+          1363,
+          16777252
+        ],
+        "associationAbsent": true,
+        "ownedFileRemoved": true
+      },
+      "diskArbitration": [
+        {
+          "operation": "mount_rw",
+          "registryID": 4295007057,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.1526
+        },
+        {
+          "operation": "unmount_target",
+          "registryID": 4295007057,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.2822
+        },
+        {
+          "operation": "mount_ro",
+          "registryID": 4295007057,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.1303
+        },
+        {
+          "operation": "unmount_target",
+          "registryID": 4295007057,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.0537
+        },
+        {
+          "operation": "unmount_whole",
+          "registryID": 4295007049,
+          "pinsBefore": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "callbackReceived": true,
+          "wholeNodeKind": "raw",
+          "targetNodeKind": "block",
+          "status": 0,
+          "pinsAtCallback": {
+            "whole": [
+              18446744072537529132,
+              1363,
+              16777252
+            ],
+            "target": [
+              18446744072537529132,
+              1365,
+              16777253
+            ]
+          },
+          "elapsedSeconds": 0.0003
+        }
+      ]
+    }
+  ]
+}

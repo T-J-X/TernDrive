@@ -1,0 +1,71 @@
+{
+  "startedAtUTC": "2026-09-26T23:34:53.842956+00:00",
+  "reason": "Reclaim this agent owned detached qualification corpora for signed build; preserve evidence and logs",
+  "files": [
+    {
+      "path": ".build/provider-transfer-qualification/fixture-2piqi62x/owned.raw",
+      "device": 16777232,
+      "inode": 128801375,
+      "logicalBytes": 8589934592,
+      "allocatedBytes": 4379131904,
+      "sha256": "bcab484bc3f8770322a86e24ccfdfc093f9610f8cbed9633bbc29b4a504a3299",
+      "expectedCorpusHashMatched": false,
+      "removed": true
+    },
+    {
+      "path": ".build/provider-transfer-qualification/fixture-2piqi62x/offline-read-4.stdout",
+      "device": 16777232,
+      "inode": 128801774,
+      "logicalBytes": 4294971393,
+      "allocatedBytes": 4294975488,
+      "sha256": "278f30650f19e156bd8444cdfe0b8e4621e81d412b1979b196aa21808a282550",
+      "expectedCorpusHashMatched": true,
+      "removed": true
+    },
+    {
+      "path": ".build/provider-transfer-qualification/fixture-2piqi62x/source-large-file/beyond-four-gib.bin",
+      "device": 16777232,
+      "inode": 128801460,
+      "logicalBytes": 4294971393,
+      "allocatedBytes": 24576,
+      "sha256": "278f30650f19e156bd8444cdfe0b8e4621e81d412b1979b196aa21808a282550",
+      "expectedCorpusHashMatched": true,
+      "removed": true
+    },
+    {
+      "path": ".build/provider-transfer-qualification/fixture-pigautoa/owned.raw",
+      "device": 16777232,
+      "inode": 128806555,
+      "logicalBytes": 8589934592,
+      "allocatedBytes": 4379131904,
+      "sha256": "8e1ce37bc8d93a4d48bdc00346111a4ea96e9a70f605732c9c44f488091e306f",
+      "expectedCorpusHashMatched": false,
+      "removed": true
+    },
+    {
+      "path": ".build/provider-transfer-qualification/fixture-pigautoa/offline-read-4.stdout",
+      "device": 16777232,
+      "inode": 128807209,
+      "logicalBytes": 4294971393,
+      "allocatedBytes": 4299456512,
+      "sha256": "278f30650f19e156bd8444cdfe0b8e4621e81d412b1979b196aa21808a282550",
+      "expectedCorpusHashMatched": true,
+      "removed": true
+    },
+    {
+      "path": ".build/provider-transfer-qualification/fixture-pigautoa/source-large-file/beyond-four-gib.bin",
+      "device": 16777232,
+      "inode": 128806634,
+      "logicalBytes": 4294971393,
+      "allocatedBytes": 24576,
+      "sha256": "278f30650f19e156bd8444cdfe0b8e4621e81d412b1979b196aa21808a282550",
+      "expectedCorpusHashMatched": true,
+      "removed": true
+    }
+  ],
+  "availableBefore": 13551284224,
+  "allocatedBytesRemoved": 17352744960,
+  "availableAfter": 30901907456,
+  "observedAvailableIncrease": 17350623232,
+  "finishedAtUTC": "2026-09-26T23:35:09.373250+00:00"
+}

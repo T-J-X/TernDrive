@@ -1,0 +1,496 @@
+{
+  "sourceAndAlternatePNGs": [
+    {
+      "alphaAbove16Bounds": [
+        60,
+        65,
+        964,
+        960
+      ],
+      "bitsPerComponent": 8,
+      "height": 1024,
+      "opaquePixels": 1309,
+      "path": "App/Resources/AlternateAppIcons/copper.png",
+      "transparentPixels": 282476,
+      "visibleBorderPixels": 0,
+      "width": 1024
+    },
+    {
+      "alphaAbove16Bounds": [
+        60,
+        63,
+        965,
+        960
+      ],
+      "bitsPerComponent": 8,
+      "height": 1024,
+      "opaquePixels": 821,
+      "path": "App/Resources/AlternateAppIcons/forest.png",
+      "transparentPixels": 275493,
+      "visibleBorderPixels": 0,
+      "width": 1024
+    },
+    {
+      "alphaAbove16Bounds": [
+        60,
+        65,
+        965,
+        959
+      ],
+      "bitsPerComponent": 8,
+      "height": 1024,
+      "opaquePixels": 1045,
+      "path": "App/Resources/AlternateAppIcons/ice.png",
+      "transparentPixels": 281365,
+      "visibleBorderPixels": 0,
+      "width": 1024
+    },
+    {
+      "alphaAbove16Bounds": [
+        60,
+        63,
+        964,
+        960
+      ],
+      "bitsPerComponent": 8,
+      "height": 1024,
+      "opaquePixels": 1409,
+      "path": "App/Resources/AlternateAppIcons/midnight.png",
+      "transparentPixels": 280351,
+      "visibleBorderPixels": 0,
+      "width": 1024
+    },
+    {
+      "alphaAbove16Bounds": [
+        60,
+        64,
+        964,
+        959
+      ],
+      "bitsPerComponent": 8,
+      "height": 1024,
+      "opaquePixels": 1684,
+      "path": "App/Resources/AlternateAppIcons/purple.png",
+      "transparentPixels": 284374,
+      "visibleBorderPixels": 0,
+      "width": 1024
+    },
+    {
+      "alphaAbove16Bounds": [
+        61,
+        65,
+        963,
+        959
+      ],
+      "bitsPerComponent": 8,
+      "height": 1024,
+      "opaquePixels": 1501,
+      "path": "App/Resources/AlternateAppIcons/teal.png",
+      "transparentPixels": 281988,
+      "visibleBorderPixels": 0,
+      "width": 1024
+    },
+    {
+      "alphaAbove16Bounds": [
+        8,
+        8,
+        120,
+        119
+      ],
+      "bitsPerComponent": 8,
+      "height": 128,
+      "opaquePixels": 442,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_128x128@1x.png",
+      "transparentPixels": 4481,
+      "visibleBorderPixels": 0,
+      "width": 128
+    },
+    {
+      "alphaAbove16Bounds": [
+        15,
+        16,
+        240,
+        239
+      ],
+      "bitsPerComponent": 8,
+      "height": 256,
+      "opaquePixels": 762,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png",
+      "transparentPixels": 17994,
+      "visibleBorderPixels": 0,
+      "width": 256
+    },
+    {
+      "alphaAbove16Bounds": [
+        1,
+        1,
+        14,
+        14
+      ],
+      "bitsPerComponent": 8,
+      "height": 16,
+      "opaquePixels": 40,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_16x16@1x.png",
+      "transparentPixels": 67,
+      "visibleBorderPixels": 0,
+      "width": 16
+    },
+    {
+      "alphaAbove16Bounds": [
+        2,
+        2,
+        29,
+        29
+      ],
+      "bitsPerComponent": 8,
+      "height": 32,
+      "opaquePixels": 86,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_16x16@2x.png",
+      "transparentPixels": 281,
+      "visibleBorderPixels": 0,
+      "width": 32
+    },
+    {
+      "alphaAbove16Bounds": [
+        15,
+        16,
+        240,
+        239
+      ],
+      "bitsPerComponent": 8,
+      "height": 256,
+      "opaquePixels": 762,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_256x256@1x.png",
+      "transparentPixels": 17994,
+      "visibleBorderPixels": 0,
+      "width": 256
+    },
+    {
+      "alphaAbove16Bounds": [
+        31,
+        33,
+        481,
+        479
+      ],
+      "bitsPerComponent": 8,
+      "height": 512,
+      "opaquePixels": 1151,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_256x256@2x.png",
+      "transparentPixels": 71498,
+      "visibleBorderPixels": 0,
+      "width": 512
+    },
+    {
+      "alphaAbove16Bounds": [
+        2,
+        2,
+        29,
+        29
+      ],
+      "bitsPerComponent": 8,
+      "height": 32,
+      "opaquePixels": 86,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_32x32@1x.png",
+      "transparentPixels": 281,
+      "visibleBorderPixels": 0,
+      "width": 32
+    },
+    {
+      "alphaAbove16Bounds": [
+        4,
+        4,
+        59,
+        59
+      ],
+      "bitsPerComponent": 8,
+      "height": 64,
+      "opaquePixels": 204,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_32x32@2x.png",
+      "transparentPixels": 1131,
+      "visibleBorderPixels": 0,
+      "width": 64
+    },
+    {
+      "alphaAbove16Bounds": [
+        31,
+        33,
+        481,
+        479
+      ],
+      "bitsPerComponent": 8,
+      "height": 512,
+      "opaquePixels": 1151,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_512x512@1x.png",
+      "transparentPixels": 71498,
+      "visibleBorderPixels": 0,
+      "width": 512
+    },
+    {
+      "alphaAbove16Bounds": [
+        61,
+        65,
+        963,
+        959
+      ],
+      "bitsPerComponent": 8,
+      "height": 1024,
+      "opaquePixels": 1501,
+      "path": "App/Resources/Assets.xcassets/AppIcon.appiconset/icon_512x512@2x.png",
+      "transparentPixels": 281988,
+      "visibleBorderPixels": 0,
+      "width": 1024
+    }
+  ],
+  "compiledICNSFallbackRepresentations": [
+    {
+      "alphaAbove16Bounds": [
+        8,
+        8,
+        120,
+        119
+      ],
+      "bitsPerComponent": 8,
+      "height": 128,
+      "opaquePixels": 442,
+      "path": ".build/app-icon-validation/CompiledAppIcon.iconset/icon_128x128.png",
+      "transparentPixels": 4481,
+      "visibleBorderPixels": 0,
+      "width": 128
+    },
+    {
+      "alphaAbove16Bounds": [
+        15,
+        16,
+        240,
+        239
+      ],
+      "bitsPerComponent": 8,
+      "height": 256,
+      "opaquePixels": 762,
+      "path": ".build/app-icon-validation/CompiledAppIcon.iconset/icon_128x128@2x.png",
+      "transparentPixels": 17994,
+      "visibleBorderPixels": 0,
+      "width": 256
+    },
+    {
+      "alphaAbove16Bounds": [
+        1,
+        1,
+        14,
+        14
+      ],
+      "bitsPerComponent": 8,
+      "height": 16,
+      "opaquePixels": 40,
+      "path": ".build/app-icon-validation/CompiledAppIcon.iconset/icon_16x16.png",
+      "transparentPixels": 67,
+      "visibleBorderPixels": 0,
+      "width": 16
+    },
+    {
+      "alphaAbove16Bounds": [
+        2,
+        2,
+        29,
+        29
+      ],
+      "bitsPerComponent": 8,
+      "height": 32,
+      "opaquePixels": 86,
+      "path": ".build/app-icon-validation/CompiledAppIcon.iconset/icon_16x16@2x.png",
+      "transparentPixels": 281,
+      "visibleBorderPixels": 0,
+      "width": 32
+    }
+  ],
+  "compiledAssetCatalogIcons": [
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 1,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 16,
+      "PixelWidth": 16,
+      "RenditionName": "icon_16x16@1x.png",
+      "Scale": 1,
+      "SHA1Digest": "CFDA9BCC3A27F2DC69AEE7615ED9EBE9FA0D460946B28213977A4EE4F322CE68",
+      "SizeOnDisk": 330
+    },
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 1,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 32,
+      "PixelWidth": 32,
+      "RenditionName": "icon_16x16@2x.png",
+      "Scale": 2,
+      "SHA1Digest": "DD2F9D218D42FA084ADDF8C152F851FA3D2C785E58C1D5DF3609DE40354F827D",
+      "SizeOnDisk": 330
+    },
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 2,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 32,
+      "PixelWidth": 32,
+      "RenditionName": "icon_32x32@1x.png",
+      "Scale": 1,
+      "SHA1Digest": "7D8AC4AD7BC8B6C7EA7F5FC02B8DC62D92CDF047A9DBB16CD422FB937F04B1AE",
+      "SizeOnDisk": 330
+    },
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 2,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 64,
+      "PixelWidth": 64,
+      "RenditionName": "icon_32x32@2x.png",
+      "Scale": 2,
+      "SHA1Digest": "150A1C66CFCDC58E8836B01D4AC0C02C267B802F1E106F18F8BBE7DEB2FE63CF",
+      "SizeOnDisk": 330
+    },
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 3,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 128,
+      "PixelWidth": 128,
+      "RenditionName": "icon_128x128@1x.png",
+      "Scale": 1,
+      "SHA1Digest": "4DFF9C7C36A9504791F3354AC2500399C69A8E962F7186BBE29BDD73855326CD",
+      "SizeOnDisk": 330
+    },
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 3,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 256,
+      "PixelWidth": 256,
+      "RenditionName": "icon_128x128@2x.png",
+      "Scale": 2,
+      "SHA1Digest": "E7FBCB8032479114E916E674F5FF5DADF18495F8ABAFB21C2AEC3365CC4A7547",
+      "SizeOnDisk": 89944
+    },
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 4,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 256,
+      "PixelWidth": 256,
+      "RenditionName": "icon_256x256@1x.png",
+      "Scale": 1,
+      "SHA1Digest": "03F587C4B0E56E84B244A7B710C1172A486258CE77133C591A6F038DBA663B2D",
+      "SizeOnDisk": 89944
+    },
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 4,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 512,
+      "PixelWidth": 512,
+      "RenditionName": "icon_256x256@2x.png",
+      "Scale": 2,
+      "SHA1Digest": "C01C606DCC795231BBE8308A491ECB1B3FACAA7767F90D5EE300B9F023FEFD37",
+      "SizeOnDisk": 324834
+    },
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 5,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 512,
+      "PixelWidth": 512,
+      "RenditionName": "icon_512x512@1x.png",
+      "Scale": 1,
+      "SHA1Digest": "A079118794A33DB352999904BB5CA307D5C939033A42A6CEE8D1E77FD7A6F585",
+      "SizeOnDisk": 324834
+    },
+    {
+      "AssetType": "Icon Image",
+      "BitsPerComponent": 8,
+      "ColorModel": "RGB",
+      "Colorspace": "srgb",
+      "Compression": "lzfse",
+      "Encoding": "ARGB",
+      "Icon Index": 5,
+      "Name": "AppIcon",
+      "NameIdentifier": 6849,
+      "Opaque": false,
+      "PixelHeight": 1024,
+      "PixelWidth": 1024,
+      "RenditionName": "icon_512x512@2x.png",
+      "Scale": 2,
+      "SHA1Digest": "CE0710383E982E75902D7F447B75013759DD16FD18B7130D72D1BF7687190318",
+      "SizeOnDisk": 1269389
+    }
+  ],
+  "nativeActoolSucceeded": true,
+  "iconutilDecodeSucceeded": true,
+  "sourceContentsPreserved": true,
+  "compiledArtifacts": {
+    "AppIcon.icns": "1b41ec16a5cfccd2beaf5396eb7b9b8edf85a61c1a8555d8614f53ad698ee4d3",
+    "Assets.car": "2b296a20ae0f08a201abb5587997f01a964cc8db14f3e7da815d1ec2a05b3e40"
+  },
+  "installed": false
+}

@@ -1,0 +1,302 @@
+{
+  "status": "blocked-transfer-semantics",
+  "startedAtUTC": "2026-09-26T22:59:35.687642+00:00",
+  "finishedAtUTC": "2026-09-26T22:59:44.233199+00:00",
+  "userID": 501,
+  "groupID": 20,
+  "architecture": "arm64",
+  "operatingSystem": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428",
+  "xcode": "Xcode 27.0\nBuild version 27A5252f",
+  "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.33.1 clang-2100.3.33.1)\nTarget: arm64-apple-macosx27.0.0",
+  "backend": "kernel",
+  "requestedLabel": "Transfer Caf\u00e9",
+  "artifactSHA256": {
+    "worker": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631",
+    "formatter": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+    "inspector": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+    "libfuse": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655"
+  },
+  "probeSHA256": "b2d4b63badd015b66bac2f86a09426d12c18213456c4f593b72cc1fa77638c1f",
+  "sourceSHA256": {
+    "Packages/MacNTFSCore/Sources/DiskDomain/AttachmentRegistry.swift": "ca66cb67f3ef392195a28e3f0fd3b057dfa1b5bbf94f4b9c9486c506bede03ac",
+    "Packages/MacNTFSCore/Sources/DiskDomain/DiskValues.swift": "72d2e1167079b4977c830a68639a9c5f64efde02e90d75de5b3268c4a083b8df",
+    "Packages/MacNTFSCore/Sources/DiskDomain/EligibilityPolicy.swift": "d9325bff6439f06483c51be32adcd6fd259771f3aecc0655ec9e196d458bde56",
+    "Packages/MacNTFSCore/Sources/DiskDomain/OperationPlan.swift": "7ea9dfb2dbc433d41722016a05ad9f27f75d3f65b748735d0608ef02678d52bb",
+    "Packages/MacNTFSCore/Sources/DiskDomain/OperationStateMachine.swift": "88de56f5b0166d78438c5e699c7db57be0b2098cf6a7e1365a085931b48afc0c",
+    "Packages/MacNTFSCore/Sources/TransferKit/TransferCoordinator.swift": "10d9cdfdc4b334cd82fa07716211656a61ebc29602612243729acff99280a792",
+    "Packages/MacNTFSCore/Sources/TransferKit/TransferFileSystem.swift": "b4d244006be2ca7b3dc2af5ef0a6bfa1deb29e4c528ee292fffd2b5e2f790a4c",
+    "Packages/MacNTFSCore/Sources/TransferKit/TransferTypes.swift": "dcea5b1259309f50926cf36010df34250108809d8fb1bb25d0703bbb38608a1d",
+    "Packages/MacNTFSCore/Sources/TransferKit/TransferWorker.swift": "61d8a77a12159c82b517c29c27039b7e3bbfc4022f9db3b7d2312227b907d185",
+    "Tests/ProviderQualification/Transfer/OwnedTransferProbe.swift": "ba964e783934543752cce5e758f1c31d77759167e680e4ef79bc656386216166",
+    "Tests/ProviderQualification/Transfer/owned_mount_control.c": "aafa65ca482626c69b268e12a93457f99fe5334b9d654a0a142f7cd6670420ec",
+    "Tests/ProviderQualification/Transfer/qualify_owned_ntfs.py": "0844b84f35acc3d8bbbd657192e25f865edc853966ed2397fd84e36b2f2ca088"
+  },
+  "transfer": {
+    "cases": [
+      {
+        "cleanupDeferred": [],
+        "detail": "NTFS/FUSE remains refused",
+        "items": [],
+        "name": "production-gate",
+        "passed": true
+      },
+      {
+        "cleanupDeferred": [],
+        "detail": "Publication did not complete: [\"Optional(TransferKit.TransferFailure.io(operation: \\\"publish without replacement\\\", code: 78))\"]",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "io": {
+                "code": 78,
+                "operation": "publish without replacement"
+              }
+            },
+            "outcome": "failed",
+            "relativePath": "corpus.bin",
+            "warnings": []
+          }
+        ],
+        "name": "publication-metadata",
+        "passed": false
+      },
+      {
+        "cleanupDeferred": [],
+        "detail": "Owned-image assertions passed",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "cancelled": {}
+            },
+            "outcome": "cancelled",
+            "relativePath": "corpus.bin",
+            "warnings": []
+          }
+        ],
+        "name": "metadata-staging",
+        "passed": true
+      },
+      {
+        "cleanupDeferred": [],
+        "detail": "Owned-image assertions passed",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "conflict": {}
+            },
+            "outcome": "conflict",
+            "relativePath": "corpus.bin",
+            "warnings": []
+          }
+        ],
+        "name": "late-ask",
+        "passed": true
+      },
+      {
+        "cleanupDeferred": [],
+        "detail": "Owned-image assertions passed",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "conflict": {}
+            },
+            "outcome": "skipped",
+            "relativePath": "corpus.bin",
+            "warnings": []
+          }
+        ],
+        "name": "late-skip",
+        "passed": true
+      },
+      {
+        "cleanupDeferred": [],
+        "detail": "Publication did not complete: [\"Optional(TransferKit.TransferFailure.io(operation: \\\"publish without replacement\\\", code: 78))\"]",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "io": {
+                "code": 78,
+                "operation": "publish without replacement"
+              }
+            },
+            "outcome": "failed",
+            "relativePath": "corpus.bin",
+            "warnings": []
+          }
+        ],
+        "name": "late-keepBoth",
+        "passed": false
+      },
+      {
+        "cleanupDeferred": [],
+        "detail": "Owned-image assertions passed",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "cancelled": {}
+            },
+            "outcome": "cancelled",
+            "relativePath": "corpus.bin",
+            "warnings": []
+          }
+        ],
+        "name": "cancel-stream",
+        "passed": true
+      },
+      {
+        "cleanupDeferred": [],
+        "detail": "Publication did not complete: [\"Optional(TransferKit.TransferFailure.io(operation: \\\"publish without replacement\\\", code: 78))\"]",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "io": {
+                "code": 78,
+                "operation": "publish without replacement"
+              }
+            },
+            "outcome": "failed",
+            "relativePath": "corpus.bin",
+            "warnings": []
+          }
+        ],
+        "name": "cancel-after-publication",
+        "passed": false
+      },
+      {
+        "cleanupDeferred": [
+          ".macntfs-19C95DD3-6E38-4C35-99E8-8A1256164A45-6E0BF740-900D-4A32-BE85-943652D977E5.partial"
+        ],
+        "detail": "Owned-image assertions passed",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "identityChanged": {}
+            },
+            "outcome": "failed",
+            "relativePath": "corpus.bin",
+            "warnings": []
+          }
+        ],
+        "name": "revoke-mount",
+        "passed": true
+      },
+      {
+        "cleanupDeferred": [
+          ".macntfs-8C3D44E6-D8C0-4E24-BDF8-E7C809A012DF-3BCD68EC-1E34-485F-8B34-03E895A225BF.partial"
+        ],
+        "detail": "Owned-image assertions passed",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "identityChanged": {}
+            },
+            "outcome": "failed",
+            "relativePath": "corpus.bin",
+            "warnings": []
+          }
+        ],
+        "name": "replace-directory",
+        "passed": true
+      },
+      {
+        "cleanupDeferred": [],
+        "detail": "Owned-image assertions passed",
+        "items": [
+          {
+            "bytesCopied": 0,
+            "failure": {
+              "invalidName": {}
+            },
+            "outcome": "failed",
+            "relativePath": "trailing-space ",
+            "warnings": []
+          }
+        ],
+        "name": "invalid-windows-name",
+        "passed": true
+      }
+    ],
+    "filesystemID": "905969690:30",
+    "filesystemType": "macfuse",
+    "observedVolumeName": "Transfer Caf\u00e9",
+    "readback": {
+      "/late-ask/corpus.bin": "d30454f5533f634dba04ee0f746b3712e984ad5668e86b9dd1bcdc80d27c5981",
+      "/late-keepBoth/corpus.bin": "d30454f5533f634dba04ee0f746b3712e984ad5668e86b9dd1bcdc80d27c5981",
+      "/late-skip/corpus.bin": "d30454f5533f634dba04ee0f746b3712e984ad5668e86b9dd1bcdc80d27c5981",
+      "/replace-directory-retained/.macntfs-8C3D44E6-D8C0-4E24-BDF8-E7C809A012DF-3BCD68EC-1E34-485F-8B34-03E895A225BF.partial": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83",
+      "/revoke-mount/.macntfs-19C95DD3-6E38-4C35-99E8-8A1256164A45-6E0BF740-900D-4A32-BE85-943652D977E5.partial": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83"
+    },
+    "stagedMetadata": {
+      "mtimeNanoseconds": "123456700",
+      "mtimeSeconds": "1700000000",
+      "observedMode": "600",
+      "sha256": "b12753f33334d5990e467fdadd2ec350bfa3306d341b4d0257b2336b521c36c3",
+      "sourceMode": "640",
+      "xattrReadBytes": "23"
+    },
+    "userID": 501,
+    "volumeNameMatchesRequested": true
+  },
+  "offlineReaderSHA256": "1d64686aa0d6799d03fa13dcee9cb6d7ffe34372871c3166f149c70176d4753f",
+  "offlineReadback": [
+    {
+      "path": "/late-ask/corpus.bin",
+      "sha256": "d30454f5533f634dba04ee0f746b3712e984ad5668e86b9dd1bcdc80d27c5981",
+      "matches": true
+    },
+    {
+      "path": "/late-keepBoth/corpus.bin",
+      "sha256": "d30454f5533f634dba04ee0f746b3712e984ad5668e86b9dd1bcdc80d27c5981",
+      "matches": true
+    },
+    {
+      "path": "/late-skip/corpus.bin",
+      "sha256": "d30454f5533f634dba04ee0f746b3712e984ad5668e86b9dd1bcdc80d27c5981",
+      "matches": true
+    },
+    {
+      "path": "/replace-directory-retained/.macntfs-8C3D44E6-D8C0-4E24-BDF8-E7C809A012DF-3BCD68EC-1E34-485F-8B34-03E895A225BF.partial",
+      "sha256": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83",
+      "matches": true
+    },
+    {
+      "path": "/revoke-mount/.macntfs-19C95DD3-6E38-4C35-99E8-8A1256164A45-6E0BF740-900D-4A32-BE85-943652D977E5.partial",
+      "sha256": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83",
+      "matches": true
+    }
+  ],
+  "normalUnmountAndWorkerExit": true,
+  "workerExit": 0,
+  "remainingMount": null,
+  "unmountMethod": "normal diskutil path unmount preceded by captured FSID and owned-inode checks; not atomic FSID unmount",
+  "productionTransferGateChanged": false,
+  "launcherExercised": false,
+  "helperExercised": false,
+  "windowsVerified": false,
+  "physicalDeviceTouched": false,
+  "detailedResult": ".build/provider-transfer-qualification/fixture-p306vqzk/result.json",
+  "detailedResultSHA256": "c9877a0bd99d68b6d2f4e7178405bceeff395a26f66be291b514c0751b9da08a",
+  "inspectedOnDiskLabel": "Transfer Cafe\u0301",
+  "onDiskLabelCanonicalEquivalent": true,
+  "onDiskLabelByteIdentical": false,
+  "earlierFSIDUnmountExperiment": {
+    "result": ".build/provider-transfer-qualification/fixture-s9525t6m/result.json",
+    "normalFilesystemIDUnmountErrno": 1,
+    "cleanupReceipt": ".build/provider-transfer-qualification/fixture-s9525t6m/manual-owned-cleanup.json",
+    "normalDiskutilRecoverySucceeded": true,
+    "workerExitStatusUnavailableAfterHarnessExit": true
+  },
+  "runtimeMetadataVerifiedByParent": {
+    "model": "gpt-6-astra",
+    "effort": "ultra",
+    "session": "rollout-2026-09-26T23-49-09-01a0dfe8-7a13-7c82-8462-58c419c33d49.jsonl"
+  }
+}

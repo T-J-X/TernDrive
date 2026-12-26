@@ -1,0 +1,79 @@
+{
+  "scope": "own-created-image-only",
+  "steps": [
+    {
+      "competingOpenFlags": 0,
+      "errno": 16
+    },
+    {
+      "competingOpenFlags": 2,
+      "errno": 16
+    },
+    {
+      "argv": [
+        "/sbin/newfs_exfat",
+        "-R",
+        "-v",
+        "FDPART",
+        "/dev/fd/5"
+      ],
+      "exit": 0,
+      "out": "Volume name      : FDPART\nPartition offset : 2048 sectors (1048576 bytes)\nVolume size      : 1044480 sectors (534773760 bytes)\nBytes per sector : 512\nBytes per cluster: 32768\nFAT offset       : 128 sectors (65536 bytes)\n# FAT sectors    : 128\nNumber of FATs   : 1\nCluster offset   : 256 sectors (131072 bytes)\n# Clusters       : 16316\nVolume Serial #  : 6ab82c90\nBitmap start     : 2\nBitmap file size : 2040\nUpcase start     : 3\nUpcase file size : 5836\nRoot start       : 4\n",
+      "err": ""
+    }
+  ],
+  "partitionBefore": 4294983083,
+  "wholeRegistry": 4294983075,
+  "parentReadAndPartitionExclusiveHeld": true,
+  "independentInfo": {
+    "Bootable": true,
+    "BusProtocol": "Disk Image",
+    "CanBeMadeBootable": false,
+    "CanBeMadeBootableRequiresDestroy": false,
+    "Content": "Microsoft Basic Data",
+    "DeviceBlockSize": 512,
+    "DeviceIdentifier": "disk13s1",
+    "DeviceNode": "/dev/disk13s1",
+    "DeviceTreePath": "IODeviceTree:/",
+    "DiskUUID": "D85D1C39-4C2C-40FF-B16F-817F8453BF0D",
+    "Ejectable": true,
+    "EjectableMediaAutomaticUnderSoftwareControl": true,
+    "EjectableOnly": true,
+    "FilesystemName": "ExFAT",
+    "FilesystemType": "exfat",
+    "FilesystemUserVisibleName": "ExFAT",
+    "FreeSpace": 0,
+    "GlobalPermissionsEnabled": false,
+    "IOKitSize": 534773760,
+    "IORegistryEntryName": "disk image",
+    "Internal": false,
+    "MediaName": "",
+    "MediaType": "Generic",
+    "MountPoint": "",
+    "OSInternalMedia": false,
+    "ParentWholeDisk": "disk13",
+    "PartitionMapPartition": true,
+    "PartitionMapPartitionOffset": 1048576,
+    "RAIDMaster": false,
+    "RAIDSlice": false,
+    "Removable": true,
+    "RemovableMedia": true,
+    "RemovableMediaOrExternalDevice": true,
+    "SMARTDeviceSpecificKeysMayVaryNotGuaranteed": {},
+    "SMARTStatus": "Not Supported",
+    "Size": 534773760,
+    "SupportsGlobalPermissionsDisable": false,
+    "SystemImage": false,
+    "TotalSize": 534773760,
+    "VolumeName": "QUALIFY",
+    "VolumeSize": 0,
+    "VolumeUUID": "F7968D49-0EB7-313D-A28B-054E035EC205",
+    "WholeDisk": false,
+    "Writable": true,
+    "WritableMedia": true,
+    "WritableVolume": false
+  },
+  "corpusAfterNormalUnmountReadOnlyRemount": true,
+  "status": "PASSED_OWNED_IMAGE_DESCRIPTOR_PARTITION",
+  "cleanup": true
+}

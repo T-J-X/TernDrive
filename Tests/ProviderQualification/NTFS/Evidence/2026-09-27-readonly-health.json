@@ -1,0 +1,672 @@
+{
+  "schemaVersion": 1,
+  "status": "passed-owned-readonly-health-subset",
+  "engineVersion": "2026.9.18",
+  "recordedUpstreamTagCommit": "a784bbad0f3af595146427f27ed85ce0ea7e4257",
+  "sourceArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+  "startedAtUTC": "2026-09-26T23:25:19.935513+00:00",
+  "userID": 501,
+  "groupID": 20,
+  "architecture": "arm64",
+  "operatingSystemBuild": "26B5091g",
+  "physicalDeviceTouched": false,
+  "filesystemMounted": false,
+  "installedArtifactsChanged": false,
+  "productionWritingEnabled": false,
+  "realWindowsUnsafeStateQualified": false,
+  "resultsDirectory": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948",
+  "artifactSHA256": {
+    "probe": "94b9c125c027bc5be96aa3c4abed5292fe997bffdd0588088052001abf86ed45",
+    "probeSource": "73a7d633f0f82f019de7a7891a8f6377fe4dd2b04dcf23b1df10899c0c583c5b",
+    "harness": "02a192e60c4b50a02cf00f9222c2f070c6e6c6dfe17b94157567dee016454922",
+    "staticLibrary": "f22751a3cd87f0f911512e6b7397fb42697147a4c706d49bf850684404901749",
+    "formatter": "a321706285a476beda230077fe207af957c69591149776426f252f015daa0774",
+    "copier": "ed466d38575b913adacca05acaf72a6f9f8b7ef7bcb0e6c31fb5562f9bf32af9",
+    "volumeSource": "ebf33d1fbc1d55c7f0fe3d985cac7a72d58f305859882938978f466cd07baba2",
+    "logfileSource": "9e543f03f95912eb5d62ee84e33f69d7fdcb70a41bb6ecc7fc4fedc80c3919fb",
+    "fixtureDecoder": "1d53956630eb96ba32292ec146184fd872c4c2e53cc315cc1c4436d071af25a7"
+  },
+  "probeDependencies": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/readonly-health-probe:\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n",
+  "limits": [
+    "Owned synthetic regular images only; no device or kernel/FUSE proof.",
+    "A clean result covers inspected metadata only, never writable admission.",
+    "BitLocker boot marker detection does not establish absence of encryption or EFS.",
+    "No real Windows dirty log, fast-start, hibernation, encryption or round-trip qualification.",
+    "The upstream logfile routine inspects restart pages, not every log record.",
+    "The static archive is identified by hash; no claim that it was rebuilt in this run.",
+    "The probe is not robust-parser fuzz qualification for attacker-crafted NTFS images.",
+    "Concurrent external fixture mutation is not qualified; caller target exclusion and binding remain separate production requirements."
+  ],
+  "cases": [
+    {
+      "case": "clean",
+      "passed": true,
+      "construction": {
+        "kind": "clean",
+        "synthetic": true
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/clean/fixture.raw",
+      "beforeSHA256": "9ffcd5162f2a6a91bbdd4d258209ce0429ebe3b71973d744e5893195ad8362e3",
+      "afterSHA256": "9ffcd5162f2a6a91bbdd4d258209ce0429ebe3b71973d744e5893195ad8362e3",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "clean-synthetic-subset",
+        "reason": "inspected-subset-only",
+        "volumeFlags": 0,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "absent",
+        "upstreamHibernationResult": 0,
+        "logfile": "empty",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "dirty-flag",
+      "passed": true,
+      "construction": {
+        "kind": "dirty-flag",
+        "synthetic": true
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/dirty-flag/fixture.raw",
+      "beforeSHA256": "dca68c792cca09c1b854e7b096d43b42c2bb673a3b78febd24fbb6ca50866a11",
+      "afterSHA256": "dca68c792cca09c1b854e7b096d43b42c2bb673a3b78febd24fbb6ca50866a11",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "refused-dirty",
+        "reason": "volume-dirty-bit",
+        "volumeFlags": 1,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "hiber-lower",
+      "passed": true,
+      "construction": {
+        "kind": "hiber-lower",
+        "synthetic": true,
+        "hiberBytes": 4096,
+        "hiberSHA256": "6b9fd4d7e05990202ad17652f166d993ab0d99106997ad6be88c3e9690b28194"
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/hiber-lower/fixture.raw",
+      "beforeSHA256": "da50688b247dbf93c8ac9cc7938d3c734894555dab9cc8b59af834aa71a8cf06",
+      "afterSHA256": "da50688b247dbf93c8ac9cc7938d3c734894555dab9cc8b59af834aa71a8cf06",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "refused-hibernated",
+        "reason": "hibernation-header",
+        "volumeFlags": 0,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "signature",
+        "upstreamHibernationResult": -1,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "hiber-upper",
+      "passed": true,
+      "construction": {
+        "kind": "hiber-upper",
+        "synthetic": true,
+        "hiberBytes": 4096,
+        "hiberSHA256": "949d1a9e24ffb6d7ff508bbd6516da3a357d4e7f368df1a759439d062d99f800"
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/hiber-upper/fixture.raw",
+      "beforeSHA256": "a1a59f823b18f09178d9cb0cf39009182e849b300a4f241f2366aabdf343f29e",
+      "afterSHA256": "a1a59f823b18f09178d9cb0cf39009182e849b300a4f241f2366aabdf343f29e",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "refused-hibernated",
+        "reason": "hibernation-header",
+        "volumeFlags": 0,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "signature",
+        "upstreamHibernationResult": -1,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "hiber-uppercase-name",
+      "passed": true,
+      "construction": {
+        "kind": "hiber-uppercase-name",
+        "synthetic": true,
+        "hiberBytes": 4096,
+        "hiberSHA256": "6b9fd4d7e05990202ad17652f166d993ab0d99106997ad6be88c3e9690b28194"
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/hiber-uppercase-name/fixture.raw",
+      "beforeSHA256": "cf28bb00912936f718c109f502d68259bb772e7597b01d7c37092e77cdabce96",
+      "afterSHA256": "cf28bb00912936f718c109f502d68259bb772e7597b01d7c37092e77cdabce96",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "refused-hibernated",
+        "reason": "hibernation-header",
+        "volumeFlags": 0,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "signature",
+        "upstreamHibernationResult": -1,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "hiber-short",
+      "passed": true,
+      "construction": {
+        "kind": "hiber-short",
+        "synthetic": true,
+        "hiberBytes": 4,
+        "hiberSHA256": "c2902c55e4231d4c0c68c197b962c9f4e1d3e8338f31876e9bf35e3afe2bd372"
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/hiber-short/fixture.raw",
+      "beforeSHA256": "87e405881142a16a4a5a3291aad340fcf25e1b51b6b8ba255d8f2c901ce80e1a",
+      "afterSHA256": "87e405881142a16a4a5a3291aad340fcf25e1b51b6b8ba255d8f2c901ce80e1a",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "refused-hibernated",
+        "reason": "hibernation-header",
+        "volumeFlags": 0,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "short",
+        "upstreamHibernationResult": -1,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "hiber-unknown",
+      "passed": true,
+      "construction": {
+        "kind": "hiber-unknown",
+        "synthetic": true,
+        "hiberBytes": 4096,
+        "hiberSHA256": "e1891c135b3f6416b6cc1ea94d40a097441e0caa2712c694d4e40f0ab1f27ca2"
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/hiber-unknown/fixture.raw",
+      "beforeSHA256": "5c6b505540959e4ea62e3122aa2e5e6eb13842573738304c9ab4671d69c1c913",
+      "afterSHA256": "5c6b505540959e4ea62e3122aa2e5e6eb13842573738304c9ab4671d69c1c913",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "unknown",
+        "reason": "hibernation-unknown",
+        "volumeFlags": 0,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "unknown",
+        "upstreamHibernationResult": 0,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "hiber-zero",
+      "passed": true,
+      "construction": {
+        "kind": "hiber-zero",
+        "synthetic": true,
+        "hiberBytes": 4096,
+        "hiberSHA256": "ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7"
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/hiber-zero/fixture.raw",
+      "beforeSHA256": "361c7392d686c58856184c24f900c15237763c8b89fba92e55023e10378a68f8",
+      "afterSHA256": "361c7392d686c58856184c24f900c15237763c8b89fba92e55023e10378a68f8",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "clean-synthetic-subset",
+        "reason": "inspected-subset-only",
+        "volumeFlags": 0,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "zero-header",
+        "upstreamHibernationResult": 0,
+        "logfile": "empty",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "unsupported-version",
+      "passed": true,
+      "construction": {
+        "kind": "unsupported-version",
+        "synthetic": true
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/unsupported-version/fixture.raw",
+      "beforeSHA256": "9bda9a31db083b1640e8f9ff4f2d1f6112d61538bf1c8a98c37866af33fd71e6",
+      "afterSHA256": "9bda9a31db083b1640e8f9ff4f2d1f6112d61538bf1c8a98c37866af33fd71e6",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "refused-unsupported",
+        "reason": "ntfs-version",
+        "volumeFlags": 0,
+        "ntfsMajor": 4,
+        "ntfsMinor": 0,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "unsupported-flags",
+      "passed": true,
+      "construction": {
+        "kind": "unsupported-flags",
+        "synthetic": true
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/unsupported-flags/fixture.raw",
+      "beforeSHA256": "4a2704008348075b3c1c8b72e1c566456ee74318756b9dc91706af30f2e189a0",
+      "afterSHA256": "4a2704008348075b3c1c8b72e1c566456ee74318756b9dc91706af30f2e189a0",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "refused-unsupported",
+        "reason": "volume-flags",
+        "volumeFlags": 64,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "bitlocker-signature",
+      "passed": true,
+      "construction": {
+        "kind": "bitlocker-signature",
+        "synthetic": true
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/bitlocker-signature/fixture.raw",
+      "beforeSHA256": "052b23682b97145f89fd2a4a182251bd01c17607028bc6668d962bd625ed1df6",
+      "afterSHA256": "052b23682b97145f89fd2a4a182251bd01c17607028bc6668d962bd625ed1df6",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "refused-encrypted",
+        "reason": "bitlocker-signature",
+        "volumeFlags": null,
+        "ntfsMajor": null,
+        "ntfsMinor": null,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "bitlocker-signature",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "bad-boot",
+      "passed": true,
+      "construction": {
+        "kind": "bad-boot",
+        "synthetic": true
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/bad-boot/fixture.raw",
+      "beforeSHA256": "4453cd7b7c077346b3d96c00dfc7789d855a33163af4938254618483819fd50c",
+      "afterSHA256": "4453cd7b7c077346b3d96c00dfc7789d855a33163af4938254618483819fd50c",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "unknown",
+        "reason": "boot-read-or-format",
+        "volumeFlags": null,
+        "ntfsMajor": null,
+        "ntfsMinor": null,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "corrupt-metadata",
+      "passed": true,
+      "construction": {
+        "kind": "corrupt-metadata",
+        "synthetic": true
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/corrupt-metadata/fixture.raw",
+      "beforeSHA256": "c95273a5a07b7759fdc19af40710d8307b504259ded8e8539924ba898e14b31e",
+      "afterSHA256": "c95273a5a07b7759fdc19af40710d8307b504259ded8e8539924ba898e14b31e",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "unknown",
+        "reason": "metadata-open",
+        "volumeFlags": null,
+        "ntfsMajor": null,
+        "ntfsMinor": null,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": "Record 0 has no FILE magic (0x21444142)\nFailed to load $MFT: Input/output error\n"
+    },
+    {
+      "case": "corrupt-logfile",
+      "passed": true,
+      "construction": {
+        "kind": "corrupt-logfile",
+        "synthetic": true,
+        "logfilePatchOffset": 33554432
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/corrupt-logfile/fixture.raw",
+      "beforeSHA256": "0e1946ece656e505368e3c4c06ed09e444bd107de40fb626ce22e7a167a94048",
+      "afterSHA256": "0e1946ece656e505368e3c4c06ed09e444bd107de40fb626ce22e7a167a94048",
+      "imageUnchanged": true,
+      "exitCode": 0,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "read-only",
+        "status": "refused-logfile",
+        "reason": "logfile-not-clean",
+        "volumeFlags": 0,
+        "ntfsMajor": 3,
+        "ntfsMinor": 1,
+        "hibernation": "absent",
+        "upstreamHibernationResult": 0,
+        "logfile": "unknown",
+        "encryption": "not-detected",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": "Did not find any restart pages in $LogFile and it was not empty.\n"
+    },
+    {
+      "case": "reject-readwrite",
+      "passed": true,
+      "construction": {
+        "kind": "reject-readwrite",
+        "synthetic": true
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/reject-readwrite/fixture.raw",
+      "beforeSHA256": "a0344d553aed030fdd6e68cc7d6d64a455805425d7f9fae87f84aa8ce8ec11a0",
+      "afterSHA256": "a0344d553aed030fdd6e68cc7d6d64a455805425d7f9fae87f84aa8ce8ec11a0",
+      "imageUnchanged": true,
+      "exitCode": 2,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "rejected",
+        "status": "invalid-descriptor",
+        "reason": "descriptor-or-credentials",
+        "volumeFlags": null,
+        "ntfsMajor": null,
+        "ntfsMinor": null,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "not-checked",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "reject-argument",
+      "passed": true,
+      "construction": {
+        "kind": "reject-argument",
+        "synthetic": true
+      },
+      "imagePath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/reject-argument/fixture.raw",
+      "beforeSHA256": "a1d953ccfe0d771cc7143ef584468e521b5d565bc5853c40e71707c750022671",
+      "afterSHA256": "a1d953ccfe0d771cc7143ef584468e521b5d565bc5853c40e71707c750022671",
+      "imageUnchanged": true,
+      "exitCode": 2,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "rejected",
+        "status": "invalid-descriptor",
+        "reason": "descriptor-or-credentials",
+        "volumeFlags": null,
+        "ntfsMajor": null,
+        "ntfsMinor": null,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "not-checked",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "reject-directory",
+      "passed": true,
+      "exitCode": 2,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "rejected",
+        "status": "invalid-descriptor",
+        "reason": "descriptor-or-credentials",
+        "volumeFlags": null,
+        "ntfsMajor": null,
+        "ntfsMinor": null,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "not-checked",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    },
+    {
+      "case": "reject-missing-descriptor",
+      "passed": true,
+      "exitCode": 2,
+      "report": {
+        "schemaVersion": 1,
+        "engineVersion": "2026.9.18",
+        "probeKind": "readonly-owned-file-v1",
+        "descriptorAccess": "rejected",
+        "status": "invalid-descriptor",
+        "reason": "descriptor-or-credentials",
+        "volumeFlags": null,
+        "ntfsMajor": null,
+        "ntfsMinor": null,
+        "hibernation": "not-checked",
+        "upstreamHibernationResult": -2,
+        "logfile": "not-checked",
+        "encryption": "not-checked",
+        "writeAttempts": 0,
+        "productionWriteEligible": false
+      },
+      "stderr": ""
+    }
+  ],
+  "completedAtUTC": "2026-09-26T23:25:21.304091+00:00",
+  "runResultSHA256": "8e0c023ca06bb166f8f8e9dbc0c5cdd0d7ad94fba557ba7ff7f22bfe8ea5c329",
+  "runResultPath": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-zi8p2948/result.json",
+  "command": "python3 Tests/ProviderQualification/NTFS/qualify_readonly_health.py --run-owned-readonly-health",
+  "sourceObservations": [
+    {
+      "source": "LocalSetup/NTFS/.work/ntfs-3g-2026.9.18/libntfs-3g/volume.c",
+      "line": 544,
+      "finding": "NTFS_MNT_RDONLY sets the volume read-only before opening the device O_RDONLY."
+    },
+    {
+      "source": "LocalSetup/NTFS/.work/ntfs-3g-2026.9.18/libntfs-3g/volume.c",
+      "line": 1286,
+      "finding": "Read-only or forensic library mounting skips built-in hibernation/logfile checks; success is not a clean-health result."
+    },
+    {
+      "source": "LocalSetup/NTFS/.work/ntfs-3g-2026.9.18/libntfs-3g/volume.c",
+      "line": 796,
+      "finding": "Exported hibernation check rejects short and hibr/HIBR headers, but accepts other 4096-byte nonzero headers. The synthetic unknown-header case reproduced that behavior. Probe independently requires absent or all-zero header."
+    },
+    {
+      "source": "LocalSetup/NTFS/.work/ntfs-3g-2026.9.18/libntfs-3g/volume.c",
+      "line": 678,
+      "finding": "Static upstream logfile gate composes exported ntfs_check_logfile/ntfs_is_logfile_clean and rejects restart version 2.0 as possible cached Windows metadata. The probe uses these read-only checks explicitly."
+    },
+    {
+      "source": "LocalSetup/NTFS/.work/ntfs-3g-2026.9.18/libntfs-3g/logfile.c",
+      "line": 486,
+      "finding": "Upstream states the logfile checker inspects restart pages and ignores log record pages."
+    },
+    {
+      "source": "Tests/ProviderQualification/NTFS/readonly_health_probe.c",
+      "line": 38,
+      "finding": "Custom descriptor operations validate and dup inherited O_RDONLY fd3; all write callbacks refuse with EROFS and count attempts; all ioctl requests are refused."
+    },
+    {
+      "source": "Tests/ProviderQualification/NTFS/readonly_health_probe.c",
+      "line": 267,
+      "finding": "Dirty volume flag, all other nonzero flags, and versions outside the tested 3.1 subset are explicitly refused."
+    },
+    {
+      "source": "Tests/ProviderQualification/NTFS/readonly_health_probe.c",
+      "line": 323,
+      "finding": "Bounded report always returns productionWriteEligible=false, including a clean-synthetic-subset result."
+    }
+  ],
+  "observedRuntime": {
+    "implementation": {
+      "model": "gpt-6-astra",
+      "effort": "ultra",
+      "session": "/Users/terry/.codex/sessions/2026/09/27/rollout-2026-09-27T00-15-47-01a0e000-d9c3-79e3-b8f6-f397de9b2a00.jsonl"
+    },
+    "independentReview": {
+      "model": "gpt-6-astra",
+      "effort": "ultra",
+      "session": "/Users/terry/.codex/sessions/2026/09/27/rollout-2026-09-27T00-23-56-01a0e008-50d2-7fd1-9933-9e53f50f6b2f.jsonl"
+    }
+  },
+  "earlierAttempt": {
+    "status": "harness-descriptor-handoff-failed",
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/readonly-health-owghp4ko/result.json",
+    "resultSHA256": "276f76780e30fe53c011222e62420632e8e1ac4f2debea7c6c735d24ae1dc588",
+    "observation": "Fresh image refused before inspection; unchanged hash. Darwin same-number posix_spawn dup2 retained close-on-exec; harness fixed by duplicating from a distinct descriptor into fd3."
+  },
+  "independentSourceReview": {
+    "status": "no-substantive-findings",
+    "agentPath": "/root/automount_health/ntfs_health_probe/probe_review",
+    "mode": "read-only",
+    "scope": [
+      "readonly_health_probe.c",
+      "qualify_readonly_health.py",
+      "final 18-case recorded result"
+    ],
+    "newTestsRun": false
+  }
+}

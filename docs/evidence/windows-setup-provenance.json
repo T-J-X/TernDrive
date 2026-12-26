@@ -1,0 +1,26 @@
+{
+  "date": "2026-09-27",
+  "sourceRepository": "/Users/terry/Documents/PXE",
+  "sourceCommit": "39e5497a5aa30637e6a37435652bf94d28700b6c",
+  "sourceFiles": [
+    {
+      "path": "Sources/PXECore/UnattendedInstallModels.swift",
+      "sha256": "04e4cfce7ff9017ccbc91f7054aa9e56c627a93f0c33d93a469dc31e28e130e2"
+    },
+    {
+      "path": "Sources/PXEServiceKit/UnattendedPayloadSerializer.swift",
+      "sha256": "6835812303e1cf772740dab8d295584dbee257acd93cc760e9c42462919b0f39"
+    },
+    {
+      "path": "Tests/PXEServiceKitTests/UnattendedInstallTests.swift",
+      "sha256": "fde61ec57a16da810cae56d4a7cb4be47b86cc20bdfbfb779e311d7ddf513ece"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "37b66d765363b90020031a531d5f92d165d80038b9022fe0dc465f5a9e5c9f8e"
+    }
+  ],
+  "sourceModified": false,
+  "scope": "Private project adaptation of Windows answer-file pass/component layout; no PXEase defaults, secrets, runtime artifacts or model assets copied.",
+  "qualification": "Local serializer tests only; no Windows Setup, USB write or installation result inherited from PXEase."
+}

@@ -1,0 +1,60 @@
+{
+  "auditDate": "2026-09-30",
+  "kind": "readOnlyEvidenceInventory",
+  "recordedAtUTC": "2026-09-30T05:41:24.622170+00:00",
+  "installedBuild": "6",
+  "sourceBuild": "7",
+  "installedProvider": "local7",
+  "newApplicationTestsRun": false,
+  "physicalMediaTouched": false,
+  "committedOrPublished": false,
+  "evidence": [
+    {
+      "path": ".local/NTFS/protected-payload-local8-manifest.json",
+      "exists": true,
+      "sha256": "58dc74c18fd98a7f42126dc6726cb6b9d74459a4fdf0d367e52248d12770facb"
+    },
+    {
+      "path": ".local/MountProviders/protected-existing-local1-manifest.json",
+      "exists": true,
+      "sha256": "aa0a6e55219522116484a4ac631291bbbb6f6591dfc9789173a3e2fb31d4397c"
+    },
+    {
+      "path": "LocalSetup/MountProviders/reviewed-inputs.json",
+      "exists": true,
+      "sha256": "9e6c1007cea6559ce60c9fb57688fdbb35cba0a17edd192cebf0cf4eb9b4e313"
+    },
+    {
+      "path": ".build/provider-transfer-qualification/fixture-skkewcxu/result.json",
+      "exists": true,
+      "sha256": "4bafc6ea4036ad5930f88329ac1dd9fcf2796dadb1684c02e98cd469cd31f3f4"
+    },
+    {
+      "path": ".local/BitLocker/owned-block-9f605057-5220-4e15-beca-d6bc5cdea664/report.json",
+      "exists": true,
+      "sha256": "4b8009c9582b63e6facc4d95198fdaafe166b882717b38c63fb55474b11408eb"
+    },
+    {
+      "path": ".build/build7-expanded-core-final.log",
+      "exists": true,
+      "sha256": "b5952baafe588feb4c4e8be27a01ca93ad623c9034f32362ea604de691e3b40d"
+    },
+    {
+      "path": ".build/build7-final-unsigned.log",
+      "exists": true,
+      "sha256": "371749adc82d5961415c555aa0b473ccc87942a5a599fffbce2caa97b8134007"
+    }
+  ],
+  "latestRequestedRuntime": {
+    "model": "gpt-6.1-sol",
+    "reasoningEffort": "ultra",
+    "serviceTier": "fast",
+    "requestTier": "priority"
+  },
+  "officialSources": [
+    "https://learn.chatgpt.com/docs/agent-configuration/subagents",
+    "https://learn.chatgpt.com/docs/config-file/config-reference",
+    "https://learn.chatgpt.com/docs/agent-configuration/speed",
+    "https://learn.chatgpt.com/docs/app-server"
+  ]
+}

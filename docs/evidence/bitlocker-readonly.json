@@ -1,0 +1,562 @@
+{
+  "schema": 1,
+  "date": "2026-09-27",
+  "host": {
+    "macOS": "27.2",
+    "build": "26B5091g",
+    "architecture": "arm64"
+  },
+  "status": "passed-owned-encrypted-block-readonly-subset-ad-hoc",
+  "installed": false,
+  "physicalDeviceTouched": false,
+  "scope": "Windows Server Core-created256MiB used-space-only XTS-AES128 password-protected NTFS; direct O_RDONLY BLOCK FD3 to ordinary-user libbde/NTFS-3G worker; transient private pipe credential; no plaintext image",
+  "checks": [
+    "wrong matching-kind credential refused with fixed exit81",
+    "decrypted NTFS boot bytes",
+    "kernel RO owner/source/macFUSE/nosuid/nodev/noexec identity",
+    "virtual NTFS desktop icon bytes and FinderInfo custom-icon bit",
+    "file SHA256 hello.txt",
+    "file SHA256 payload.bin",
+    "create: EROFS",
+    "truncate: EROFS",
+    "unlink: EROFS",
+    "rename: EROFS",
+    "mkdir: EROFS",
+    "chmod: EROFS"
+  ],
+  "normalUnmount": true,
+  "workerExit": 0,
+  "normalOwnedImageDetach": true,
+  "terminalDescriptorEjectQualified": false,
+  "unchangedEncryptedPartitionSHA256": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941",
+  "unchangedWholeGPTHash": "d64749d765d8dd8d23a60346f11d6b0e7209c4fef5c99e8848905e837fa1286a",
+  "records": {
+    ".local/BitLocker/worker-o53izm9o/build-record.json": {
+      "sha256": "a86279f5a5a464fde8c37a6b9c5e38a8c7aac7182a74908611944c819dae192a",
+      "record": {
+        "schema": 1,
+        "status": "compiled-not-unlock-qualified",
+        "worker": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/worker-o53izm9o/bin/terndrive-bitlocker-ro",
+        "workerSHA256": "8e93477d8f64259d93b644534fafb4096b636a9aaa8191ae17df46358abd932c",
+        "launcher": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/worker-o53izm9o/libexec/bitlocker-worker-launcher",
+        "launcherSHA256": "0f36db48d0572dd68fee342ca8537235a0ee0e5e8417191ca2b7953123aaa629",
+        "volumeIcon": "resources/NTFS.icns",
+        "volumeIconSHA256": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd",
+        "libraryRecord": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/library-tznligku/build-record.json",
+        "libraryRecordSHA256": "2818ac615563d0c5b76398b6b312dab27b4a40c4613c59b5ba9a0940dfdcba03",
+        "libbdeSHA256": "d1e8a0fec3def15edbd91e7d160c42f5cdcd4c38304e1a1d0bf9697a376458d9",
+        "ntfsArchiveSHA256": "bcf3cf301a79e42d330128ffb52d4cf615bd1d30c10a92d9d8d14f2bb4fcd9bf",
+        "libfuseSHA256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+        "sourceHashes": {
+          "ntfs-3g-2026.9.18/src/ntfs-3g.c": "87ee6bf7fefef8aa15b5d7027d4dcefd54efc43e26c7dcb8b1375c3bf636dcf9",
+          "adapter/ntfs-readonly.h": "653822e23f17ec141a26f773a952dd7254ff7f4f8745fe9b51808bac21426f44",
+          "adapter/worker-main.c": "5cf4e50c129bfa857cc4c7778bd242b8941310699dc6823cde3865ba0b5e8be8",
+          "adapter/bde-source.h": "0635ed682fdedc5521f2143f86571449ae11b9a767ea8abd1485313e84391e9b",
+          "adapter/volume-icon.h": "889d20b7e7c74eca58911dbc264913f47f526debd90ad068bab805093bb28a1e",
+          "adapter/launcher.c": "4a04fa6d435edcff190ed8858d57ede38682b8845563ec3b527d1097ee03e231",
+          "adapter/launch-contract.h": "af2fe85bc6b00053b16113a189af92fe726d70ea6d02cddeb7cc4279602de3b9",
+          "adapter/bde-source.c": "ce7ce2f9aca03974caed21c2b2282491e054eb07f203d248846b435eec52dd73"
+        },
+        "dependencies": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/worker-o53izm9o/bin/terndrive-bitlocker-ro:\n\t@executable_path/../lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n",
+        "argumentRefusalExitCode": 64,
+        "installed": false,
+        "physicalDeviceTouched": false,
+        "inputHashes": {
+          "LocalSetup/BitLocker/worker-main.c": "5cf4e50c129bfa857cc4c7778bd242b8941310699dc6823cde3865ba0b5e8be8",
+          "LocalSetup/BitLocker/launcher.c": "4a04fa6d435edcff190ed8858d57ede38682b8845563ec3b527d1097ee03e231",
+          "LocalSetup/BitLocker/bde-source.c": "ce7ce2f9aca03974caed21c2b2282491e054eb07f203d248846b435eec52dd73",
+          "LocalSetup/BitLocker/ntfs-readonly.h": "653822e23f17ec141a26f773a952dd7254ff7f4f8745fe9b51808bac21426f44",
+          "LocalSetup/BitLocker/bde-source.h": "0635ed682fdedc5521f2143f86571449ae11b9a767ea8abd1485313e84391e9b",
+          "LocalSetup/BitLocker/volume-icon.h": "889d20b7e7c74eca58911dbc264913f47f526debd90ad068bab805093bb28a1e",
+          "LocalSetup/BitLocker/launch-contract.h": "af2fe85bc6b00053b16113a189af92fe726d70ea6d02cddeb7cc4279602de3b9",
+          "LocalSetup/BitLocker/build-worker.py": "409d62b2e246e5939ad1a2bad7704e74784205714f6c01d5a3d4b54d467353fd",
+          "LocalSetup/NTFS/descriptor-operand.patch": "3e9d19fc04a0bd134790e914bbd3936ec358243b231fd640f2907ef002f12c0d",
+          "LocalSetup/NTFS/volume-icon-option.patch": "9949aefe6577a3325b45ba983d068092e53847012671f07461669b61476adf71",
+          "App/Resources/FilesystemIcons/NTFS.icns": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd",
+          "LocalSetup/NTFS/build-volume-icon-candidate.py": "2fbc69d73f76e9b4abf689e1b6884d18fa603c5e004df18c9ebaeed731e89ebb",
+          "Tests/ProviderQualification/BitLocker/source_probe.c": "4a710161270198cb0535e9dde03a08e0e7455bddd0b56e4326127eecf5f0d500"
+        },
+        "fuseHeaderHashes": {
+          "usr/local/include/fuse/fuse_lowlevel.h": "7d67999b03d629bccde48ba4c3284a9287c55fbc8620af96fb920063bae8cfcf",
+          "usr/local/include/fuse/fuse_common_compat.h": "bbfcaff369604fc5f14eb92386f38f70c2ab7c6c9a4b28db022a386e69858a70",
+          "usr/local/include/fuse/fuse.h": "4d3944c66c14d0a3b83267da697ec9cb64241ee9019649c24f07820ea406ad15",
+          "usr/local/include/fuse/fuse_common.h": "eec3a2f2e5a5c503b3835a2fa5bb8fab52faaa0acbc84c694bddbc46d28c3170",
+          "usr/local/include/fuse/fuse_lowlevel_compat.h": "a84919fda51e7ea83a35f0f0adc5845bc3d53de45153f268ff8f05184baed4d5",
+          "usr/local/include/fuse/fuse_compat.h": "72771df4823f3f4f6a90a685f3c00c810cc87e65218d6f4287dbd1c69ca70fb5",
+          "usr/local/include/fuse/fuse_opt.h": "ae678aebb063aba3112c9b2f62c013e7490daaf29ee4a41edf602eb6775bb563"
+        },
+        "probe": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/worker-o53izm9o/source-probe",
+        "probeSHA256": "e52be7b55a1e2096351d2022ce2f7cd1c0af35b15637569d409bd516ecfae6e7"
+      }
+    },
+    ".local/BitLocker/owned-block-35d06165-81d8-4691-91aa-98b2a8fa24bb/report.json": {
+      "sha256": "e6051a6aa2701c2ef437f0d1fd63853a024a0254a68a2c3180d1c22efe13ae97",
+      "record": {
+        "schema": 1,
+        "passed": true,
+        "workerSHA256": "8e93477d8f64259d93b644534fafb4096b636a9aaa8191ae17df46358abd932c",
+        "buildRecordSHA256": "a86279f5a5a464fde8c37a6b9c5e38a8c7aac7182a74908611944c819dae192a",
+        "fixtureRecordSHA256": "1d3c9ed7525f13a4ea339633800dc0a6188cec97b8c650207dce6fbed0005142",
+        "sourceSHA256Before": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941",
+        "harnessSHA256": "4d9f6c1a8515423d1fbcb6a21b5d7b10dae9e9731ae56457a302fd90e1332dd2",
+        "normalUnmount": true,
+        "workerExit": 0,
+        "sourceKind": "owned-block-partition",
+        "signedManifest": null,
+        "sourceProbeSHA256": "e52be7b55a1e2096351d2022ce2f7cd1c0af35b15637569d409bd516ecfae6e7",
+        "checks": [
+          "wrong matching-kind credential refused with fixed exit81",
+          "decrypted NTFS boot bytes",
+          "kernel RO owner/source/macFUSE/nosuid/nodev/noexec identity",
+          "virtual NTFS desktop icon bytes and FinderInfo custom-icon bit",
+          "file SHA256 hello.txt",
+          "file SHA256 payload.bin",
+          "create: EROFS",
+          "truncate: EROFS",
+          "unlink: EROFS",
+          "rename: EROFS",
+          "mkdir: EROFS",
+          "chmod: EROFS"
+        ],
+        "physicalDeviceTouched": false,
+        "blockFixtureSHA256": "fc79ff79ff6e97af6aa0d5416ea867b9ff59efd6289b5f9bc03d059ef2adc118",
+        "workerPID": 15260,
+        "mountObservation": {
+          "filesystemID": [
+            905969745,
+            30
+          ],
+          "ownerUID": 501,
+          "flags": 31
+        },
+        "volumeIcon": {
+          "iconSHA256": "104ec6094ef3cddc0c3f1faa4c33d0514e37ce50c9e9875e4da316eb008b2cfd",
+          "rootFinderInfo": "0000000000000000040000000000000000000000000000000000000000000000"
+        },
+        "unmountOutput": "Unmount successful for /Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/owned-block-35d06165-81d8-4691-91aa-98b2a8fa24bb/mount\n",
+        "sourceSHA256After": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941",
+        "ownedBlockCleanup": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/owned-block-35d06165-81d8-4691-91aa-98b2a8fa24bb/block-fixture.json"
+      }
+    },
+    ".local/BitLocker/owned-block-35d06165-81d8-4691-91aa-98b2a8fa24bb/block-fixture.json": {
+      "sha256": "624dfde7ed987839db13f70ff0c9df796a326202a70caccd0a5e905e6b2926bd",
+      "record": {
+        "filesystem": "bitlocker",
+        "source": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/encrypted-fixture-51961365-f763-4dd5-9b7d-c7d6df6f4a05/partition.img",
+        "sourceSHA256": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941",
+        "image": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/owned-block-35d06165-81d8-4691-91aa-98b2a8fa24bb/gpt.raw",
+        "physicalDeviceTouched": false,
+        "status": "detached",
+        "partitionOffset": 1048576,
+        "partitionBytes": 268435456,
+        "imageSHA256Before": "d64749d765d8dd8d23a60346f11d6b0e7209c4fef5c99e8848905e837fa1286a",
+        "partitionUUID": "82BB44D5-075E-486E-99DA-F42503E74882",
+        "imageBytes": 270532608,
+        "wholeDevice": "/dev/disk14",
+        "partitionDevice": "/dev/disk14s1",
+        "attachInfo": {
+          "/dev/disk14s1": {
+            "DeviceIdentifier": "disk14s1",
+            "DeviceNode": "/dev/disk14s1",
+            "WholeDisk": false,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk14",
+            "Content": "Microsoft Basic Data",
+            "DiskUUID": "82BB44D5-075E-486E-99DA-F42503E74882",
+            "TotalSize": 268435456,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": false,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image",
+            "PartitionMapPartitionOffset": 1048576
+          },
+          "/dev/disk14": {
+            "DeviceIdentifier": "disk14",
+            "DeviceNode": "/dev/disk14",
+            "WholeDisk": true,
+            "Whole": null,
+            "PartOfWhole": null,
+            "ParentWholeDisk": "disk14",
+            "Content": "GUID_partition_scheme",
+            "DiskUUID": null,
+            "TotalSize": 270532608,
+            "DiskSize": null,
+            "DeviceBlockSize": 512,
+            "MediaReadOnly": null,
+            "Writable": false,
+            "MountPoint": "",
+            "BusProtocol": "Disk Image",
+            "PartitionMapPartitionOffset": null
+          }
+        },
+        "ioMediaIdentity": {
+          "disk14": {
+            "IORegistryEntryID": 4295268973,
+            "BSD Name": "disk14",
+            "Whole": true,
+            "Size": 270532608,
+            "Content": "GUID_partition_scheme"
+          },
+          "disk14s1": {
+            "IORegistryEntryID": 4295268981,
+            "BSD Name": "disk14s1",
+            "Whole": false,
+            "Size": 268435456,
+            "Content": "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+          }
+        },
+        "partitionFD": 3,
+        "wholePinFD": 4,
+        "detachMethod": "close block pins after normal FUSE unmount/worker exit; revalidate owned backing-image/GPT/IOMedia association; normal hdiutil pathname detach; not production terminal-descriptor eject",
+        "detachOutput": "\"disk14\" ejected.\n",
+        "imageSHA256After": "d64749d765d8dd8d23a60346f11d6b0e7209c4fef5c99e8848905e837fa1286a",
+        "imageHashUnchanged": true
+      }
+    },
+    "LocalSetup/WindowsQualification/Evidence/windows-bitlocker-2026-09-27.json": {
+      "sha256": "d7ccf4e1df3d713bcf74ca4e7f384bf67b5d4e40a7b0cb75edc5659e4bfa06ac",
+      "record": {
+        "schema": 1,
+        "scope": "Genuine isolated Windows XTS-AES128 fixture creation; Mac decryption qualification is separate",
+        "recordedAt": 1790488632.426763,
+        "case": "4c46ed15-d519-46bd-9107-78b13c80bf13",
+        "fixtureID": "51961365-f763-4dd5-9b7d-c7d6df6f4a05",
+        "windowsSource": {
+          "edition": "Windows Server 2022 Standard Evaluation Core",
+          "isoSHA256": "3e4fa6d8507b554856fc9ca6079cc402df11a8b79344871669f0251535255325"
+        },
+        "containment": {
+          "hostMount": false,
+          "physicalDevice": false,
+          "guestNetwork": false,
+          "hostShare": false,
+          "qemuExitCode": 0
+        },
+        "featureEvents": [
+          {
+            "utc": "2026-09-27T05:18:44.4963660Z",
+            "value": {
+              "message": "Seed identity/phase mismatch",
+              "stack": "at <ScriptBlock>, C:\\Windows\\Setup\\Scripts\\qualification.ps1: line 26"
+            },
+            "kind": "failure"
+          },
+          {
+            "utc": "2026-09-27T05:20:53.4490490Z",
+            "value": {
+              "nonce": "283980d7734c81243c33ea4be8e00e158834b241ca8618cf",
+              "phase": "bitlocker-feature-enable"
+            },
+            "kind": "begin"
+          },
+          {
+            "utc": "2026-09-27T05:21:21.7151190Z",
+            "value": [
+              {
+                "Name": "BitLocker",
+                "Installed": false,
+                "InstallState": 0
+              }
+            ],
+            "kind": "featureBefore"
+          },
+          {
+            "utc": "2026-09-27T05:23:35.6208410Z",
+            "value": {
+              "Success": true,
+              "RestartNeeded": 2,
+              "ExitCode": 3010,
+              "FeatureResult": [
+                {
+                  "Id": 61,
+                  "Name": "BitLocker",
+                  "DisplayName": "BitLocker Drive Encryption",
+                  "Success": true,
+                  "RestartNeeded": true,
+                  "Message": [],
+                  "SkipReason": 0
+                },
+                {
+                  "Id": 440,
+                  "Name": "EnhancedStorage",
+                  "DisplayName": "Enhanced Storage",
+                  "Success": true,
+                  "RestartNeeded": true,
+                  "Message": [],
+                  "SkipReason": 0
+                }
+              ]
+            },
+            "kind": "featureInstall"
+          },
+          {
+            "utc": "2026-09-27T05:23:37.6511190Z",
+            "value": [
+              {
+                "Name": "BitLocker",
+                "Installed": true,
+                "InstallState": 1
+              }
+            ],
+            "kind": "featureAfter"
+          },
+          {
+            "utc": "2026-09-27T05:23:37.6511190Z",
+            "value": {
+              "nonce": "283980d7734c81243c33ea4be8e00e158834b241ca8618cf",
+              "phase": "bitlocker-feature-enable",
+              "scope": "Guest feature installation only; data disk remains unformatted"
+            },
+            "kind": "success"
+          }
+        ],
+        "encryptionEvents": [
+          {
+            "utc": "2026-09-27T05:50:06.5894520Z",
+            "value": {
+              "message": "Seed identity/phase mismatch",
+              "stack": "at <ScriptBlock>, C:\\Windows\\Setup\\Scripts\\qualification.ps1: line 26"
+            },
+            "kind": "failure"
+          },
+          {
+            "utc": "2026-09-27T05:52:52.2143670Z",
+            "value": {
+              "nonce": "0f3ca31953ee79052eefdaecacdf7ba850b7f0c0d22ad18c",
+              "phase": "bitlocker-initialize",
+              "fixtureID": "51961365-f763-4dd5-9b7d-c7d6df6f4a05"
+            },
+            "kind": "begin"
+          },
+          {
+            "utc": "2026-09-27T05:55:07.0708520Z",
+            "value": [
+              {
+                "sha256": "8742a44c69eb25017f595d1efff0a27414be16dcfb54b3802a5ecec5f181afb4",
+                "bytes": 71,
+                "relativePath": "hello.txt"
+              },
+              {
+                "sha256": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83",
+                "bytes": 1048576,
+                "relativePath": "payload.bin"
+              }
+            ],
+            "kind": "manifest"
+          },
+          {
+            "utc": "2026-09-27T05:55:07.1047490Z",
+            "value": {
+              "offset": 33554432,
+              "diskNumber": 1,
+              "gptType": "{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}",
+              "bytes": 268435456
+            },
+            "kind": "partition"
+          },
+          {
+            "utc": "2026-09-27T05:55:09.5575610Z",
+            "value": {
+              "output": "The type of the file system is NTFS.\r\nVolume label is TDBITLOCKER.\r\n\r\nWARNING!  /F parameter not specified.\r\nRunning CHKDSK in read-only mode.\r\n\r\nStage 1: Examining basic file system structure ...\r\nProgress: 0 of 256 done; Stage:  0%; Total:  4%; ETA:   0:00:02    \r\nProgress: 256 of 256 done; Stage: 100%; Total: 13%; ETA:   0:00:02 .  \r\n                                                                                       \r\n                                                                                       \r\n  256 file records processed.                                                        \r\n\r\nFile verification completed.\r\n Phase duration (File record verification): 10.36 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 34%; ETA:   0:00:02 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 large file records processed.                                   \r\n\r\n Phase duration (Orphan file record recovery): 0.44 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 34%; ETA:   0:00:02 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 bad file records processed.                                     \r\n\r\n Phase duration (Bad file record checking): 0.31 milliseconds.\r\n\r\nStage 2: Examining file name linkage ...\r\nProgress: 276 of 276 done; Stage: 100%; Total: 61%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  276 index entries processed.                                                       \r\n\r\nIndex verification completed.\r\n Phase duration (Index verification): 13.65 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 61%; ETA:   0:00:01 .  \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files scanned.                                        \r\n\r\n Phase duration (Orphan reconnection): 1.54 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 61%; ETA:   0:00:01 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files recovered to lost and found.                    \r\n\r\n Phase duration (Orphan recovery to lost and found): 0.18 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 61%; ETA:   0:00:01 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\nProgress: 0 of 0 done; Stage: 99%; Total: 61%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\n Phase duration (Reparse point and Object ID verification): 1.19 milliseconds.\r\n\r\nStage 3: Examining security descriptors ...\r\nSecurity descriptor verification completed.\r\n Phase duration (Security descriptor verification): 4.97 milliseconds.\r\nProgress: 0 of 0 done; Stage: 100%; Total: 99%; ETA:   0:00:00 .  \r\n                                                                                       \r\n                                                                                       \r\n  10 data files processed.                                           \r\n\r\n Phase duration (Data attribute verification): 0.28 milliseconds.\r\n\r\nWindows has scanned the file system and found no problems.\r\nNo further action is required.\r\n\r\n    262143 KB total disk space.\r\n      8556 KB in 7 files.\r\n        72 KB in 12 indexes.\r\n         0 KB in bad sectors.\r\n      3303 KB in use by the system.\r\n      2624 KB occupied by the log file.\r\n    250212 KB available on disk.\r\n\r\n      4096 bytes in each allocation unit.\r\n     65535 total allocation units on disk.\r\n     62553 allocation units available on disk.\r\nTotal duration: 33.86 milliseconds (33 ms).\r\n",
+              "exitCode": 0,
+              "arguments": [
+                "T:"
+              ],
+              "tool": "chkdsk.exe"
+            },
+            "kind": "command"
+          },
+          {
+            "utc": "2026-09-27T05:55:30.5428960Z",
+            "value": {
+              "status": "FullyEncrypted",
+              "protection": "On",
+              "percent": 100,
+              "method": "XtsAes128"
+            },
+            "kind": "encryptionProgress"
+          },
+          {
+            "utc": "2026-09-27T05:55:31.9779080Z",
+            "value": {
+              "output": "Volume - T: is NOT Dirty\r\n",
+              "exitCode": 0,
+              "arguments": [
+                "dirty",
+                "query",
+                "T:"
+              ],
+              "tool": "fsutil.exe"
+            },
+            "kind": "command"
+          },
+          {
+            "utc": "2026-09-27T05:55:32.5713570Z",
+            "value": {
+              "output": "The type of the file system is NTFS.\r\nVolume label is TDBITLOCKER.\r\n\r\nWARNING!  /F parameter not specified.\r\nRunning CHKDSK in read-only mode.\r\n\r\nStage 1: Examining basic file system structure ...\r\nProgress: 0 of 256 done; Stage:  0%; Total:  4%; ETA:   0:00:02    \r\nProgress: 256 of 256 done; Stage: 100%; Total: 13%; ETA:   0:00:02 .  \r\n                                                                                       \r\n                                                                                       \r\n  256 file records processed.                                                        \r\n\r\nFile verification completed.\r\n Phase duration (File record verification): 6.93 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 34%; ETA:   0:00:02 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 large file records processed.                                   \r\n\r\n Phase duration (Orphan file record recovery): 0.18 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 34%; ETA:   0:00:02 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 bad file records processed.                                     \r\n\r\n Phase duration (Bad file record checking): 0.30 milliseconds.\r\n\r\nStage 2: Examining file name linkage ...\r\nProgress: 282 of 282 done; Stage: 100%; Total: 62%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  282 index entries processed.                                                       \r\n\r\nIndex verification completed.\r\n Phase duration (Index verification): 10.29 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 62%; ETA:   0:00:01 .  \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files scanned.                                        \r\n\r\n Phase duration (Orphan reconnection): 0.86 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 63%; ETA:   0:00:01 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files recovered to lost and found.                    \r\n\r\n Phase duration (Orphan recovery to lost and found): 0.32 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 63%; ETA:   0:00:01 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\nProgress: 0 of 0 done; Stage: 99%; Total: 63%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\n Phase duration (Reparse point and Object ID verification): 0.80 milliseconds.\r\n\r\nStage 3: Examining security descriptors ...\r\nSecurity descriptor verification completed.\r\n Phase duration (Security descriptor verification): 6.38 milliseconds.\r\nProgress: 0 of 0 done; Stage: 100%; Total: 99%; ETA:   0:00:00 .  \r\n                                                                                       \r\n                                                                                       \r\n  13 data files processed.                                           \r\n\r\n Phase duration (Data attribute verification): 0.26 milliseconds.\r\n\r\nWindows has scanned the file system and found no problems.\r\nNo further action is required.\r\n\r\n    262143 KB total disk space.\r\n     41596 KB in 15 files.\r\n        80 KB in 15 indexes.\r\n         0 KB in bad sectors.\r\n      3303 KB in use by the system.\r\n      2624 KB occupied by the log file.\r\n    217164 KB available on disk.\r\n\r\n      4096 bytes in each allocation unit.\r\n     65535 total allocation units on disk.\r\n     54291 allocation units available on disk.\r\nTotal duration: 26.94 milliseconds (26 ms).\r\n",
+              "exitCode": 0,
+              "arguments": [
+                "T:"
+              ],
+              "tool": "chkdsk.exe"
+            },
+            "kind": "command"
+          },
+          {
+            "utc": "2026-09-27T05:55:34.2303520Z",
+            "value": {
+              "nonce": "0f3ca31953ee79052eefdaecacdf7ba850b7f0c0d22ad18c",
+              "phase": "bitlocker-initialize"
+            },
+            "kind": "cleanOffline"
+          },
+          {
+            "utc": "2026-09-27T05:55:34.2303520Z",
+            "value": {
+              "nonce": "0f3ca31953ee79052eefdaecacdf7ba850b7f0c0d22ad18c",
+              "phase": "bitlocker-initialize",
+              "encryptionMethod": "XtsAes128",
+              "protection": "On",
+              "fixtureID": "51961365-f763-4dd5-9b7d-c7d6df6f4a05"
+            },
+            "kind": "success"
+          }
+        ],
+        "export": {
+          "schema": 1,
+          "fixtureRecord": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/encrypted-fixture-51961365-f763-4dd5-9b7d-c7d6df6f4a05/fixture.json",
+          "fixtureRecordSHA256": "1d3c9ed7525f13a4ea339633800dc0a6188cec97b8c650207dce6fbed0005142",
+          "imageIdentity": {
+            "device": 16777232,
+            "inode": 129599231,
+            "bytes": 268435456
+          },
+          "imageSHA256": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941",
+          "wholeImageSHA256": "4c4bd1f123f622b6fc4206d782b11b4f65d3ac203ce7d0790edcf778d4d3caf0",
+          "partitionOffset": 33554432,
+          "partitionBytes": 268435456,
+          "guestEvidenceSHA256": "b4d90c718f85f2a8e00b532b4c4c4b40baad4578267605b57179403894cfa987",
+          "qemuExitCode": 0,
+          "scope": "Owned Windows XTS-AES128 password-protected fixture; credential is only in the live private broker"
+        },
+        "harness": {
+          "schema": 1,
+          "phase": "bitlocker-initialize",
+          "nonce": "0f3ca31953ee79052eefdaecacdf7ba850b7f0c0d22ad18c",
+          "recordedAt": 1790488121.234418,
+          "seedSHA256": "5f41d9a3851876af9eee3480d4df259bab577c820c70c371eb04c0cafb2f3ff3",
+          "isoSHA256": "3e4fa6d8507b554856fc9ca6079cc402df11a8b79344871669f0251535255325",
+          "sourceFiles": {
+            "LocalSetup/WindowsQualification/bitlocker_feature.ps1": "a0a31c3886ed8c6a1e565663677fbf117197dce7e4ea4e65c6f7df67bd2df580",
+            "LocalSetup/WindowsQualification/bitlocker_initialize.ps1": "d4290de92aed9f63fcff7d674e9c173c882b4474d511ae5684c6d94614fcabba",
+            "LocalSetup/WindowsQualification/download.py": "3bfa8aefb96b271368c312c6b10aaebaa40481fa60089613175f31349d30982f",
+            "LocalSetup/WindowsQualification/export_bitlocker.py": "66634f5ca62ec80709f0c251b56cbb1c412802c75cc8fe7becdc03c6fa959418",
+            "LocalSetup/WindowsQualification/export_failed_check.py": "8313c7afe4d93f3ff9bd6be0304e927994b3be226e7d0e51bef008a147ba0793",
+            "LocalSetup/WindowsQualification/export_mac_return.py": "4f37ea3cf5d3c6f70d8c06cbef03a89c570ffe880bd076f68527bb4acb7e27e5",
+            "LocalSetup/WindowsQualification/flag_experiment.ps1": "9feab5d2bbd2fa7326ba3c862185d2fa53c6240d71785bf750ef4f791f242c13",
+            "LocalSetup/WindowsQualification/guest_console.py": "90e3e8984fd2563b6998a6d0b1c96429002c4ab05b91919a1006fe28967c57c4",
+            "LocalSetup/WindowsQualification/import_mac_origin.py": "853d4ef79bb7ebf2b2dfa4c2b5a509396df3cc45cf36b3a238f6e9f7d3989158",
+            "LocalSetup/WindowsQualification/inspect_flags.py": "a0b69724c28d76121928cc62f403dd0d3c4a52e00399c45129a560fe378a0f00",
+            "LocalSetup/WindowsQualification/mac_origin_verify.ps1": "b951cfecde1a9e41eaa89223ce9c8dfb4a2de8b109c08a4d6f9a71dd6b955529",
+            "LocalSetup/WindowsQualification/owned_windows.py": "ece53e67c8def9739a8ccd2a52f650669e32789f8a8347310250205340e4d6f4",
+            "LocalSetup/WindowsQualification/prepare_bitlocker.py": "68368a9d2ea8cb0c06667b3d1b43ed62cabd3b767003360caaf396f8716b568a",
+            "LocalSetup/WindowsQualification/prepare_txf_observation.py": "edab15fe6ae63cd5c5915bb60af7b3eaad5fca94c1fb85c904caed20c07d81c0",
+            "LocalSetup/WindowsQualification/qualification.ps1": "662e106fa15964e319e975361b9ce09220e7877d22dec4c4f585d990fc418740",
+            "LocalSetup/WindowsQualification/secret_broker.py": "3eee09c309359d3e5b883c2835c990aed11c0766108b32147211b2dad6ad4e2f",
+            "LocalSetup/WindowsQualification/setupcomplete.cmd": "cf37904a327876b0a8e305453a231a8b4c3fc8075e374fc1d09150a40d162ea1",
+            "LocalSetup/WindowsQualification/stage_bitlocker_encryption.py": "e1c2240056dd8f4c59067353ac25b1d4a85670c3e7c67e587cce583db3f8a8e3",
+            "LocalSetup/WindowsQualification/test_secret_broker.py": "371e39034dc27fc33c7d46f3381dad0362ce20c55aacc76f2d913b94bca93e45",
+            "LocalSetup/WindowsQualification/txf_observe.ps1": "01b0af46b6329562d66929f3864adc3736df15ee2dd7d06d4c0b25c27e831ec5",
+            "LocalSetup/WindowsQualification/txf_queries.ps1": "e90587731a0d8d80bd028136c9b58c03d02ab3a1ba27276d6e22d5f7f48978f2"
+          }
+        },
+        "evidenceSHA256": {
+          "bitlocker-initialize-events.json": "b4d90c718f85f2a8e00b532b4c4c4b40baad4578267605b57179403894cfa987",
+          "bitlocker-initialize-argv.json": "3eb249298cc381cb928347fb236ccb140092a14b7847332746ec8a63b1d4512f",
+          "bitlocker-feature-enable-events.json": "d9d4b6e36f99ca481627c1506f648f11187e312285b706a45eb0544e62765775",
+          "bitlocker-export-evidence.json": "3101e8a39f283a993f5c393f0f93243b20200d9fc3d42326c3d4f51e45a41107"
+        },
+        "secretScope": "Password travels only on private nonlogged COM2 and broker memory; no password or password digest is in this record. Internal Windows memory copies are not claimed wiped."
+      }
+    },
+    ".local/BitLocker/worker-preflight-1bjyphlj/report.json": {
+      "sha256": "8eb06c4c482a821bd982c7c47406901b748e12bb498af5cf40dd1ef67ccc1b87",
+      "record": {
+        "schema": 1,
+        "passed": true,
+        "workerSHA256": "8e93477d8f64259d93b644534fafb4096b636a9aaa8191ae17df46358abd932c",
+        "buildRecordSHA256": "a86279f5a5a464fde8c37a6b9c5e38a8c7aac7182a74908611944c819dae192a",
+        "sourceSHA256": "080acf35a507ac9849cfcba47dc2ad83e01b75663a516279c8b9d243b719643e",
+        "workerExit": 19,
+        "sourceHashUnchanged": true,
+        "mounted": false,
+        "physicalDeviceTouched": false,
+        "realCredentialUsed": false,
+        "workerLogSHA256": "8f2c4aa0f95c6fe8e625fa102b16b2d260c6e7b4156f748d4c58ab2a76f235f0"
+      }
+    }
+  },
+  "historicalParserRefusals": {
+    ".local/BitLocker/mount-h7w8hugo/report.json": {
+      "sha256": "1ba3ba41743d551e721ce43ae011cc2c174db5544fe87c6619f779668c5e953b",
+      "record": {
+        "schema": 1,
+        "passed": false,
+        "workerSHA256": "607ea460420772f135faddcdbd934ff603e95e28f5e64e8b9c63230803dbe929",
+        "buildRecordSHA256": "e1bded44626744316c2e990928e69f50ac425d6670180f955435106be06e4b2e",
+        "fixtureRecordSHA256": "1d3c9ed7525f13a4ea339633800dc0a6188cec97b8c650207dce6fbed0005142",
+        "sourceSHA256Before": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941",
+        "harnessSHA256": "4d9f6c1a8515423d1fbcb6a21b5d7b10dae9e9731ae56457a302fd90e1332dd2",
+        "normalUnmount": false,
+        "workerExit": 11,
+        "sourceKind": "owned-regular-image",
+        "signedManifest": null,
+        "sourceProbeSHA256": "f785d951d05c60cb8594f10be082b5bce19459250919b740a63f5e6f42b0b48c",
+        "checks": [
+          "wrong matching-kind credential refused with fixed exit81",
+          "decrypted NTFS boot bytes",
+          "unlockable image refused through writable source descriptor"
+        ],
+        "physicalDeviceTouched": false,
+        "workerPID": 96677,
+        "sourceSHA256After": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941"
+      },
+      "workerLogSHA256": "e7477fc8ae82fa328f25e3fa28571b97f5fa77a9f2c5b78567fe6d83e7f7553b"
+    },
+    ".local/BitLocker/mount-gyscjar9/report.json": {
+      "sha256": "d7fbfbb7e55d82d86f06871702e52691677b3ca487f3899e07aecd1941c91505",
+      "record": {
+        "schema": 1,
+        "passed": false,
+        "workerSHA256": "e2cc1f51d4f69eb2fae01cfeed6bdf651fb633155649f6b92fd149f6f50542dd",
+        "buildRecordSHA256": "aecb992afb072a0851153073d807d74904969703ab9bea63bea8e466f067d67f",
+        "fixtureRecordSHA256": "1d3c9ed7525f13a4ea339633800dc0a6188cec97b8c650207dce6fbed0005142",
+        "sourceSHA256Before": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941",
+        "harnessSHA256": "4d9f6c1a8515423d1fbcb6a21b5d7b10dae9e9731ae56457a302fd90e1332dd2",
+        "normalUnmount": false,
+        "workerExit": 11,
+        "sourceKind": "owned-regular-image",
+        "signedManifest": null,
+        "sourceProbeSHA256": "49ff49875c1756f7dc05aa6cfb5537c794a74ea10e4beeb8954ed3054ddfc24d",
+        "checks": [
+          "wrong matching-kind credential refused with fixed exit81",
+          "decrypted NTFS boot bytes",
+          "unlockable image refused through writable source descriptor"
+        ],
+        "physicalDeviceTouched": false,
+        "workerPID": 5486,
+        "sourceSHA256After": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941"
+      },
+      "workerLogSHA256": "b5193c2e193131a22e21fdd9cbaa205cba37eb232b535b333a77eac8682dce88"
+    }
+  },
+  "limits": [
+    "Password-protected XTS-AES128 owned fixture only; recovery password and other layouts are not runtime qualified",
+    "No personally signed or installed helper qualification is claimed by this ad-hoc record",
+    "Normal owned-image pathname detach is not production terminal-descriptor eject",
+    "Real secret is absent from every evidence record; broker lifetime and request count are bounded"
+  ]
+}

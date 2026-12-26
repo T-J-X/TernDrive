@@ -1,0 +1,68 @@
+{
+  "recordedAtUTC": "2026-09-26T22:57:43.571337+00:00",
+  "status": "signed-staged-source-and-pure-fixture-subset",
+  "installedByThisWork": false,
+  "physicalMediaTouched": false,
+  "providerRevision": 6,
+  "manifestPath": ".local/NTFS/protected-payload-local6-manifest.json",
+  "manifestSHA256": "4a84dce6bf21d84bb24ce91d6ce1e3c3dbae546648fa539c0dfd9f1a5c6c4cd1",
+  "destination": "/Library/Application Support/TernDrive/Providers/ntfs-3g-2026.9.18-local6",
+  "launcherSHA256": "898f746756bac8453ab27c155ff26ca38be33dc75fda2fa13ff0f132c3aba5a8",
+  "launcherSourceSHA256": "2b799f81770751c361091d95cbfd64fe2464e1fc2cec498c93b639a587977a4c",
+  "labelHeaderSHA256": "124ba704fbd1624ae539e8e3bf39a685d6989aa424eded356bc8c11788a7ecca",
+  "launcherReadOnlySelfCheck": "TernDrive NTFS worker launcher 6; mount-parent security inspected, no mutation performed",
+  "signingIdentitySHA1": "7294EFC385DC50FEABBD01A0253D99339B167F76",
+  "codesignStrictVerification": "passed",
+  "frozenRevision5ManifestSHA256": "f3aac5d5e1af86ac7fa0d0801a22206c86f58c9f94d996580cca3ceddb4acefe",
+  "frozenRevision5ArtifactsUnchanged": true,
+  "unchangedArtifacts": [
+    {
+      "relativePath": "bin/ntfs-3g",
+      "sha256": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631",
+      "mode": "0755",
+      "designatedRequirement": "designated => identifier \"ntfs-3g\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/bin/ntfs-3g",
+      "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload-local2/bin/ntfs-3g:\n\t@loader_path/../lib/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+    },
+    {
+      "relativePath": "sbin/mkntfs",
+      "sha256": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+      "mode": "0755",
+      "designatedRequirement": "designated => identifier mkntfs and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/sbin/mkntfs",
+      "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/sbin/mkntfs:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+    },
+    {
+      "relativePath": "bin/ntfsinfo",
+      "sha256": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+      "mode": "0755",
+      "designatedRequirement": "designated => identifier ntfsinfo and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfsinfo",
+      "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/bin/ntfsinfo:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 150.0.0, current version 5027.0.69)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)\n"
+    },
+    {
+      "relativePath": "lib/libfuse.2.dylib",
+      "sha256": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655",
+      "mode": "0755",
+      "designatedRequirement": "designated => identifier \"libfuse.2\" and certificate leaf = H\"7294efc385dc50feabbd01a0253d99339b167f76\"\nExecutable=/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib",
+      "linkedLibraries": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib (architecture x86_64):\n\t@rpath/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 1.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration (compatibility version 1.0.0, current version 1.0.0)\n\t/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n/Users/terry/Documents/ChatGPT/Mac NTFS/.local/NTFS/protected-payload/lib/libfuse.2.dylib (architecture arm64):\n\t@rpath/libfuse.2.dylib (compatibility version 12.0.0, current version 12.9.0)\n\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)\n\t/usr/lib/libicucore.A.dylib (compatibility version 1.0.0, current version 78.1.0)\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation (compatibility version 1.0.0, current version 5026.5.4)\n\t/System/Library/Frameworks/DiskArbitration.framework/Versions/A/DiskArbitration (compatibility version 1.0.0, current version 1.0.0)\n\t/Library/Filesystems/macfuse.fs/Contents/Frameworks/MFMount.framework/Versions/A/MFMount (compatibility version 1.0.0, current version 4.0.0)\n\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)\n"
+    }
+  ],
+  "pureCFixtures": {
+    "status": "passed-pure-label-boundary",
+    "caseCount": 556,
+    "mediaAccess": false,
+    "launcherUnsignedSHA256": "0c2eb6471599cb2c380b77f6afb70b4341894c2621c90c1971cbda31109ea89f",
+    "launcherSourceSHA256": "2b799f81770751c361091d95cbfd64fe2464e1fc2cec498c93b639a587977a4c",
+    "labelHeaderSHA256": "124ba704fbd1624ae539e8e3bf39a685d6989aa424eded356bc8c11788a7ecca"
+  },
+  "swiftTests": {
+    "command": "swift test --package-path Packages/MacNTFSCore --scratch-path .build/provider-transfer/swift --filter 'NTFSMountLabelTests|NTFSProviderPolicyTests'",
+    "tests": 17,
+    "suites": 2,
+    "status": "passed",
+    "log": ".build/provider-transfer/swift-test.log"
+  },
+  "limits": [
+    "Launcher privilege drop and installed lifecycle require separate root-owned-image qualification.",
+    "Production existing-volume NTFS writing remains denied.",
+    "TransferKit NTFS publication and Windows interoperability require separate evidence."
+  ]
+}

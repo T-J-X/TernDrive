@@ -1,0 +1,19 @@
+{
+  "repository": "https://github.com/apple-oss-distributions/IOStorageFamily",
+  "commit": "7edb88fbae296fb7c8ce2f64e115e116e566d51c",
+  "status": "upstream-source-review; host behavior independently partially exercised",
+  "files": {
+    "IOMediaBSDClient.cpp": {
+      "sha256": "6b4ae728a8fdb267df2d35cca832b2c4fa08c489e491863d595614f6da70cc5a",
+      "url": "https://github.com/apple-oss-distributions/IOStorageFamily/blob/7edb88fbae296fb7c8ce2f64e115e116e566d51c/IOMediaBSDClient.cpp"
+    },
+    "IOStorage.cpp": {
+      "sha256": "26dc9ccabccb23a24862b4ce0b4ab6cbe73319743df10fa17f8fb5a0b1943966",
+      "url": "https://github.com/apple-oss-distributions/IOStorageFamily/blob/7edb88fbae296fb7c8ce2f64e115e116e566d51c/IOStorage.cpp"
+    },
+    "IOStorage.h": {
+      "sha256": "28a83281984b4ba81e1bbb2455b6e55c3881095de06c5b92c32d1b64536da123",
+      "url": "https://github.com/apple-oss-distributions/IOStorageFamily/blob/7edb88fbae296fb7c8ce2f64e115e116e566d51c/IOStorage.h"
+    }
+  }
+}

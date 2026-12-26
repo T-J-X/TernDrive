@@ -1,0 +1,681 @@
+{
+  "schema": 1,
+  "time": "2026-09-26T19:45:46.594341+00:00",
+  "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428\n",
+  "architecture": "arm64",
+  "diskutilSHA256": "81c90e225c6c28f812d2f2563be7fefa630266b592ca2fe02fe590fd67fca5ac",
+  "harnessSHA256": "882938454987e9020c3396210a41d9e0b49d9cab7956bdd279ee7e3ce0e19471",
+  "physicalTargetsEnabled": false,
+  "privateDirectory": "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/macntfs-native-ttk2v10k",
+  "cases": [
+    {
+      "format": "FAT32",
+      "scope": "wholeDisk",
+      "fixtureNonce": "bd5e28df9fd548038e8938311ad5a9db",
+      "bytes": 536870912,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4295455532,
+      "observed": {
+        "FilesystemName": "MS-DOS FAT32",
+        "FilesystemType": "msdos",
+        "FilesystemUserVisibleName": "MS-DOS (FAT32)",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 512,
+        "TotalSize": 533716992
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 534773760,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "eraseDisk",
+          "MS-DOS FAT32",
+          "QUALIFY",
+          "GPT",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk13"
+        ]
+      ],
+      "commitMarkers": [
+        {
+          "nonce": "bd5e28df9fd548038e8938311ad5a9db",
+          "verb": "eraseDisk",
+          "device": "/dev/disk13",
+          "registryID": 4295455532,
+          "time": "2026-09-26T19:45:46.932367+00:00"
+        }
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "FAT32",
+      "scope": "partition",
+      "fixtureNonce": "f384bfd7bf324d9982a1373c5d2b022b",
+      "bytes": 1073741824,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4295455668,
+      "beforeLayout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 299892736,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk13s2",
+          "offset": 300941312,
+          "size": 771751936,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "afterLayout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 299892736,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk13s2",
+          "offset": 300941312,
+          "size": 771751936,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "observed": {
+        "FilesystemName": "MS-DOS FAT32",
+        "FilesystemType": "msdos",
+        "FilesystemUserVisibleName": "MS-DOS (FAT32)",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 512,
+        "TotalSize": 299294720
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 299892736,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk13s2",
+          "offset": 300941312,
+          "size": 771751936,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "partitionDisk",
+          "/dev/disk13",
+          "GPT",
+          "ExFAT",
+          "TARGET",
+          "300m",
+          "ExFAT",
+          "SIBLING",
+          "R"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eraseVolume",
+          "MS-DOS FAT32",
+          "QUALIFY",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk13"
+        ]
+      ],
+      "commitMarkers": [
+        {
+          "nonce": "f384bfd7bf324d9982a1373c5d2b022b",
+          "verb": "partitionDisk",
+          "device": "/dev/disk13",
+          "registryID": 4295455668,
+          "time": "2026-09-26T19:45:52.177978+00:00"
+        },
+        {
+          "nonce": "f384bfd7bf324d9982a1373c5d2b022b",
+          "verb": "eraseVolume",
+          "device": "/dev/disk13s1",
+          "registryID": 4295455668,
+          "time": "2026-09-26T19:45:56.749714+00:00"
+        }
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "exFAT",
+      "scope": "wholeDisk",
+      "fixtureNonce": "039e94b781944150894a7cf9d6a8b3b3",
+      "bytes": 536870912,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4295455943,
+      "observed": {
+        "FilesystemName": "ExFAT",
+        "FilesystemType": "exfat",
+        "FilesystemUserVisibleName": "ExFAT",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 512,
+        "TotalSize": 534675456
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 534773760,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "eraseDisk",
+          "ExFAT",
+          "QUALIFY",
+          "GPT",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk13"
+        ]
+      ],
+      "commitMarkers": [
+        {
+          "nonce": "039e94b781944150894a7cf9d6a8b3b3",
+          "verb": "eraseDisk",
+          "device": "/dev/disk13",
+          "registryID": 4295455943,
+          "time": "2026-09-26T19:46:04.514402+00:00"
+        }
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "exFAT",
+      "scope": "partition",
+      "fixtureNonce": "4b977427dc5e486985a58a727ccc9286",
+      "bytes": 1073741824,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4295456077,
+      "beforeLayout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 299892736,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk13s2",
+          "offset": 300941312,
+          "size": 771751936,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "afterLayout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 299892736,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk13s2",
+          "offset": 300941312,
+          "size": 771751936,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "observed": {
+        "FilesystemName": "ExFAT",
+        "FilesystemType": "exfat",
+        "FilesystemUserVisibleName": "ExFAT",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 512,
+        "TotalSize": 299794432
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 299892736,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk13s2",
+          "offset": 300941312,
+          "size": 771751936,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "partitionDisk",
+          "/dev/disk13",
+          "GPT",
+          "ExFAT",
+          "TARGET",
+          "300m",
+          "ExFAT",
+          "SIBLING",
+          "R"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eraseVolume",
+          "ExFAT",
+          "QUALIFY",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk13"
+        ]
+      ],
+      "commitMarkers": [
+        {
+          "nonce": "4b977427dc5e486985a58a727ccc9286",
+          "verb": "partitionDisk",
+          "device": "/dev/disk13",
+          "registryID": 4295456077,
+          "time": "2026-09-26T19:46:09.794763+00:00"
+        },
+        {
+          "nonce": "4b977427dc5e486985a58a727ccc9286",
+          "verb": "eraseVolume",
+          "device": "/dev/disk13s1",
+          "registryID": 4295456077,
+          "time": "2026-09-26T19:46:14.591493+00:00"
+        }
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "APFS",
+      "scope": "wholeDisk",
+      "fixtureNonce": "9fe59e267618451fbf2069ce21d32ee6",
+      "bytes": 536870912,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4295456387,
+      "observed": {
+        "FilesystemName": "APFS",
+        "FilesystemType": "apfs",
+        "FilesystemUserVisibleName": "APFS",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 4096,
+        "TotalSize": 536829952
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk13s1",
+          "offset": 20480,
+          "size": 536829952,
+          "type": "Apple_APFS"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "eraseDisk",
+          "APFS",
+          "QUALIFY",
+          "GPT",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk13"
+        ]
+      ],
+      "commitMarkers": [
+        {
+          "nonce": "9fe59e267618451fbf2069ce21d32ee6",
+          "verb": "eraseDisk",
+          "device": "/dev/disk13",
+          "registryID": 4295456387,
+          "time": "2026-09-26T19:46:22.495395+00:00"
+        }
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "HFSPlus",
+      "scope": "wholeDisk",
+      "fixtureNonce": "681b3089edc448849f94d9eabe470067",
+      "bytes": 536870912,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4295456653,
+      "observed": {
+        "FilesystemName": "Journaled HFS+",
+        "FilesystemType": "hfs",
+        "FilesystemUserVisibleName": "Mac OS Extended (Journaled)",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 512,
+        "TotalSize": 536829952
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk13s1",
+          "offset": 20480,
+          "size": 536829952,
+          "type": "Apple_HFS"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "eraseDisk",
+          "JHFS+",
+          "QUALIFY",
+          "GPT",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk13"
+        ]
+      ],
+      "commitMarkers": [
+        {
+          "nonce": "681b3089edc448849f94d9eabe470067",
+          "verb": "eraseDisk",
+          "device": "/dev/disk13",
+          "registryID": 4295456653,
+          "time": "2026-09-26T19:46:27.622583+00:00"
+        }
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "HFSPlus",
+      "scope": "partition",
+      "fixtureNonce": "239455126d594a079d96d3a365509943",
+      "bytes": 1073741824,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4295456811,
+      "beforeLayout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 299892736,
+          "type": "Microsoft Basic Data"
+        },
+        {
+          "device": "disk13s2",
+          "offset": 300941312,
+          "size": 771751936,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "afterLayout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 299892736,
+          "type": "Apple_HFS"
+        },
+        {
+          "device": "disk13s2",
+          "offset": 300941312,
+          "size": 771751936,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "observed": {
+        "FilesystemName": "Journaled HFS+",
+        "FilesystemType": "hfs",
+        "FilesystemUserVisibleName": "Mac OS Extended (Journaled)",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 512,
+        "TotalSize": 299892736
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk13s1",
+          "offset": 1048576,
+          "size": 299892736,
+          "type": "Apple_HFS"
+        },
+        {
+          "device": "disk13s2",
+          "offset": 300941312,
+          "size": 771751936,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/sbin/diskutil",
+          "partitionDisk",
+          "/dev/disk13",
+          "GPT",
+          "ExFAT",
+          "TARGET",
+          "300m",
+          "ExFAT",
+          "SIBLING",
+          "R"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eraseVolume",
+          "JHFS+",
+          "QUALIFY",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk13s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk13"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk13"
+        ]
+      ],
+      "commitMarkers": [
+        {
+          "nonce": "239455126d594a079d96d3a365509943",
+          "verb": "partitionDisk",
+          "device": "/dev/disk13",
+          "registryID": 4295456811,
+          "time": "2026-09-26T19:46:32.775252+00:00"
+        },
+        {
+          "nonce": "239455126d594a079d96d3a365509943",
+          "verb": "eraseVolume",
+          "device": "/dev/disk13s1",
+          "registryID": 4295456811,
+          "time": "2026-09-26T19:46:37.389899+00:00"
+        }
+      ],
+      "normalEjectAndOwnedFileCleanup": true
+    }
+  ],
+  "stopRequested": false
+}

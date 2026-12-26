@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "startedUTC": "2026-09-26T23:39:14.461958+00:00",
+  "status": "PASSED",
+  "scope": "ordinary-user-unattached-regular-file-GPT-readback",
+  "uid": 501,
+  "effectiveUID": 501,
+  "executable": {
+    "path": "/usr/sbin/gpt",
+    "sha256": "df85677a87d144d7b1797603c75a193c98352ff7599ca5fb16c240b86021108a",
+    "uid": 0,
+    "mode": "0o755",
+    "setuidOrSetgid": false
+  },
+  "host": {
+    "swVers": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+    "architecture": "arm64",
+    "hardwareModel": "Mac16,8",
+    "xcode": "Xcode 27.0\nBuild version 27A5252f",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.33.1 clang-2100.3.33.1)\nTarget: arm64-apple-macosx27.2.0\nswift-driver version: 1.168.6",
+    "sdkBuild": "26A5419a"
+  },
+  "sourceSHA256": {
+    "gpt_readonly_272.py": "40fd02c9243ffc0f639c0889d44a33407f6d19885b068a7d95232afd4263302d",
+    "qualify_descriptor_partitions.py": "dbafdc03a3e9722b1ffe9f37f142293e4b66db99dab14761221affb7bcdad811",
+    "qualify_owned_images.py": "12678e97d07f481c87bc90ca860dcc9617cbb9adf19af3c5d392870daf3a4b87"
+  },
+  "limitations": [
+    "Regular file only; no raw/block device or physical media qualification.",
+    "No helper, root execution, attachment, mount, writable provider or installation exercised.",
+    "Apple binary source correspondence was not established by this behavior proof.",
+    "Result applies only to this exact binary, host and generated 512-byte-sector GPT map."
+  ],
+  "fixture": {
+    "path": "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/terndrive-gpt-readonly-272-9re31grx/bdcd3a3bd39546cf9437a96045a8ffaf.img",
+    "nonce": "bdcd3a3bd39546cf9437a96045a8ffaf",
+    "identity": {
+      "device": 16777232,
+      "inode": 128823793,
+      "size": 536870912,
+      "uid": 501,
+      "mode": "0o600",
+      "links": 1
+    },
+    "attached": false,
+    "sectorBytes": 512,
+    "beforeSHA256": "81d4c17529116f2af434492638677632c1e6719f903fd4b35fde80d291269740",
+    "afterSHA256": "81d4c17529116f2af434492638677632c1e6719f903fd4b35fde80d291269740",
+    "allBytesUnchanged": true
+  },
+  "invocation": {
+    "argv": [
+      "/usr/sbin/gpt",
+      "-r",
+      "show",
+      "/dev/fd/3"
+    ],
+    "environment": {
+      "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+      "LANG": "C",
+      "LC_ALL": "C"
+    },
+    "exit": 0,
+    "combinedOutput": "    start     size  index  contents\n        0        1         PMBR\n        1        1         Pri GPT header\n        2       32         Pri GPT table\n       34     2014         \n     2048   524288      1  GPT part - EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\n   526336     2048         \n   528384   262144      2  GPT part - EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\n   790528   258015         \n  1048543       32         Sec GPT table\n  1048575        1         Sec GPT header\n",
+    "sourceDescriptor": 10,
+    "childDescriptor": 3,
+    "accessMode": "O_RDONLY",
+    "duplication": "posix_spawn DUP2 from descriptor >= 10 to 3"
+  },
+  "expectedRows": [
+    [
+      0,
+      1,
+      null,
+      "PMBR"
+    ],
+    [
+      1,
+      1,
+      null,
+      "Pri GPT header"
+    ],
+    [
+      2,
+      32,
+      null,
+      "Pri GPT table"
+    ],
+    [
+      34,
+      2014,
+      null,
+      ""
+    ],
+    [
+      2048,
+      524288,
+      1,
+      "GPT part - EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+    ],
+    [
+      526336,
+      2048,
+      null,
+      ""
+    ],
+    [
+      528384,
+      262144,
+      2,
+      "GPT part - EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+    ],
+    [
+      790528,
+      258015,
+      null,
+      ""
+    ],
+    [
+      1048543,
+      32,
+      null,
+      "Sec GPT table"
+    ],
+    [
+      1048575,
+      1,
+      null,
+      "Sec GPT header"
+    ]
+  ],
+  "observedRows": [
+    [
+      0,
+      1,
+      null,
+      "PMBR"
+    ],
+    [
+      1,
+      1,
+      null,
+      "Pri GPT header"
+    ],
+    [
+      2,
+      32,
+      null,
+      "Pri GPT table"
+    ],
+    [
+      34,
+      2014,
+      null,
+      ""
+    ],
+    [
+      2048,
+      524288,
+      1,
+      "GPT part - EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+    ],
+    [
+      526336,
+      2048,
+      null,
+      ""
+    ],
+    [
+      528384,
+      262144,
+      2,
+      "GPT part - EBD0A0A2-B9E5-4433-87C0-68B6B72699C7"
+    ],
+    [
+      790528,
+      258015,
+      null,
+      ""
+    ],
+    [
+      1048543,
+      32,
+      null,
+      "Sec GPT table"
+    ],
+    [
+      1048575,
+      1,
+      null,
+      "Sec GPT header"
+    ]
+  ],
+  "exactMapMatches": true,
+  "fixtureImageRemovedAfterIdentityCheck": true,
+  "finishedUTC": "2026-09-26T23:39:15.416055+00:00"
+}

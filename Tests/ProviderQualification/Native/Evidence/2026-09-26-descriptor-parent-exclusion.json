@@ -1,0 +1,14 @@
+{
+  "ordinaryReadWrite": {
+    "opened": false,
+    "errno": 16
+  },
+  "sharedReadWrite": {
+    "opened": true
+  },
+  "exclusiveReadWrite": {
+    "opened": false,
+    "errno": 16
+  },
+  "cleanup": true
+}

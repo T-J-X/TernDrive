@@ -1,0 +1,384 @@
+{
+  "evidenceVersion": 1,
+  "scope": "Ordinary-user self-owned regular-image native_xattr/openxattr and Finder subset; no installation or physical qualification",
+  "rawResult": ".build/provider-native-xattrs/fixture-wkj69g0k/result.json",
+  "rawResultSHA256": "daef4be499ced65174631abd64c6fe2474e2fdf3fcff2108466428e1ef7d1d6a",
+  "result": {
+    "status": "passed-native-xattr-finder-subset",
+    "startedAtUTC": "2026-09-27T00:47:08.153533+00:00",
+    "fixture": "<owned-fixture>",
+    "userID": 501,
+    "groupID": 20,
+    "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.2\nBuildVersion:\t\t26B5091g",
+    "architecture": "arm64",
+    "macFUSEVersion": {
+      "BuildVersion": "1",
+      "CFBundleShortVersionString": "5.4.0",
+      "CFBundleVersion": "5.4.0",
+      "ProjectName": "macFUSE",
+      "SourceVersion": "10000"
+    },
+    "backend": "kernel",
+    "physicalDeviceTouched": false,
+    "installedArtifactsChanged": false,
+    "launcherExercised": false,
+    "helperExercised": false,
+    "windowsVerified": false,
+    "preset": "native_xattr,streams_interface=openxattr",
+    "cases": [
+      {
+        "name": "native-api-file-directory-ads-hardlink",
+        "passed": true,
+        "detail": {
+          "hardlinkInode": 64,
+          "fileAndDirectoryNamedStreams": true
+        }
+      },
+      {
+        "name": "foreign-companion-file-False-False",
+        "passed": true,
+        "detail": {
+          "createdBeforeMain": false,
+          "oldTimestamp": false,
+          "observedMainAttributes": [
+            "com.apple.provenance"
+          ],
+          "provenanceSHA256": "e08778ca5d24d9ecb7e5e467cac74714a0671348cad0e077466b4f63066fef8c"
+        }
+      },
+      {
+        "name": "foreign-companion-file-False-True",
+        "passed": true,
+        "detail": {
+          "createdBeforeMain": true,
+          "oldTimestamp": false,
+          "observedMainAttributes": [
+            "com.apple.provenance"
+          ],
+          "provenanceSHA256": "e08778ca5d24d9ecb7e5e467cac74714a0671348cad0e077466b4f63066fef8c"
+        }
+      },
+      {
+        "name": "foreign-companion-file-True-False",
+        "passed": true,
+        "detail": {
+          "createdBeforeMain": false,
+          "oldTimestamp": true,
+          "observedMainAttributes": [
+            "com.apple.provenance"
+          ],
+          "provenanceSHA256": "e08778ca5d24d9ecb7e5e467cac74714a0671348cad0e077466b4f63066fef8c"
+        }
+      },
+      {
+        "name": "foreign-companion-file-True-True",
+        "passed": true,
+        "detail": {
+          "createdBeforeMain": true,
+          "oldTimestamp": true,
+          "observedMainAttributes": [
+            "com.apple.provenance"
+          ],
+          "provenanceSHA256": "e08778ca5d24d9ecb7e5e467cac74714a0671348cad0e077466b4f63066fef8c"
+        }
+      },
+      {
+        "name": "foreign-companion-directory-False-False",
+        "passed": true,
+        "detail": {
+          "createdBeforeMain": false,
+          "oldTimestamp": false,
+          "observedMainAttributes": [
+            "com.apple.provenance"
+          ],
+          "provenanceSHA256": "e08778ca5d24d9ecb7e5e467cac74714a0671348cad0e077466b4f63066fef8c"
+        }
+      },
+      {
+        "name": "foreign-companion-directory-False-True",
+        "passed": true,
+        "detail": {
+          "createdBeforeMain": true,
+          "oldTimestamp": false,
+          "observedMainAttributes": [
+            "com.apple.provenance"
+          ],
+          "provenanceSHA256": "e08778ca5d24d9ecb7e5e467cac74714a0671348cad0e077466b4f63066fef8c"
+        }
+      },
+      {
+        "name": "foreign-companion-directory-True-False",
+        "passed": true,
+        "detail": {
+          "createdBeforeMain": false,
+          "oldTimestamp": true,
+          "observedMainAttributes": [
+            "com.apple.provenance"
+          ],
+          "provenanceSHA256": "e08778ca5d24d9ecb7e5e467cac74714a0671348cad0e077466b4f63066fef8c"
+        }
+      },
+      {
+        "name": "foreign-companion-directory-True-True",
+        "passed": true,
+        "detail": {
+          "createdBeforeMain": true,
+          "oldTimestamp": true,
+          "observedMainAttributes": [
+            "com.apple.provenance"
+          ],
+          "provenanceSHA256": "e08778ca5d24d9ecb7e5e467cac74714a0671348cad0e077466b4f63066fef8c"
+        }
+      },
+      {
+        "name": "windows-name-restrictions",
+        "passed": true,
+        "detail": [
+          {
+            "filename": "trailing-space ",
+            "errno": 22
+          },
+          {
+            "filename": "trailing-period.",
+            "errno": 22
+          },
+          {
+            "filename": "reserved:colon",
+            "errno": 22
+          },
+          {
+            "filename": "CON",
+            "errno": 22
+          },
+          {
+            "attribute": "user.",
+            "errno": 22
+          },
+          {
+            "attribute": "com.apple.",
+            "errno": 22
+          },
+          {
+            "attribute": "bad:stream",
+            "errno": 22
+          },
+          {
+            "attribute": "bad/stream",
+            "errno": 22
+          },
+          {
+            "attribute": "trailing-space ",
+            "errno": 22
+          }
+        ]
+      },
+      {
+        "name": "finder-copy-rename-delete-metadata",
+        "passed": true,
+        "detail": {
+          "output": "owned Finder duplicate, rename, readback, delete completed",
+          "byteSHA256": "3303fa3e1c0f35e7ad64f03c371cb90693f80c3b5af49fef3066fce14f531271"
+        }
+      },
+      {
+        "name": "readonly-remount-api-hardlink",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-api-directory-renamed",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-file-fresh-after",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-file-fresh-after-renamed",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-file-fresh-before",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-file-fresh-before-renamed",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-file-aged-after",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-file-aged-after-renamed",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-file-aged-before",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-file-aged-before-renamed",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-directory-fresh-after",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-directory-fresh-after-renamed",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-directory-fresh-before",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-directory-fresh-before-renamed",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-directory-aged-after",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-directory-aged-after-renamed",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-directory-aged-before",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-remount-._literal-directory-aged-before-renamed",
+        "passed": true,
+        "detail": "Exact bytes/attributes/time persisted"
+      },
+      {
+        "name": "readonly-write-refusal",
+        "passed": true,
+        "detail": {
+          "errno": 30
+        }
+      }
+    ],
+    "commands": [
+      {
+        "name": "compile-control",
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "name": "format",
+        "exit": 0,
+        "stderr": "/dev/fd/3 is not a block device.\nmkntfs forced anyway.\n"
+      },
+      {
+        "name": "finder",
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "name": "read-write-unmount",
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "name": "read-only-unmount",
+        "exit": 0,
+        "stderr": ""
+      }
+    ],
+    "artifactSHA256": {
+      "worker": "a6c181a5ac1ed01127d86438d87bc2ccbd1c84ed9d082818a95b477fdcfaf631",
+      "formatter": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+      "inspector": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+      "libfuse": "e0e61dce1d1dc345f9c7104022df648db87c532d7edae595770691d58c448655"
+    },
+    "unmountMethod": "Normal diskutil path unmount after owned-image, mount and FSID checks; not atomic FSID unmount",
+    "sourceSHA256": {
+      "Tests/ProviderQualification/NTFS/native_xattrs_finder.py": "6fe86445156fa13e9f9241f09917c0812f7f82cc328150c25aae41087ff557ce",
+      "Tests/ProviderQualification/NTFS/native_xattr_mount_snapshot.c": "2b588adfd3dc1a1cbcfeaee4d90cf9c6dcad6c1b5fa3bda8ac3602006a8ac142"
+    },
+    "read-writeWorker": {
+      "pid": 47084,
+      "options": "rw,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Native Xattr Fixture"
+    },
+    "read-writeMount": {
+      "row": "/dev/fd/3 on <owned-fixture>/mount (macfuse, local, nodev, noexec, nosuid, synchronous, mounted by terry)",
+      "snapshot": {
+        "filesystemID": [
+          905969682,
+          30
+        ],
+        "ownerUID": 501,
+        "mountDevice": 905969682,
+        "readOnly": false,
+        "nativeXattrCapabilityValid": true,
+        "nativeXattrCapability": true
+      }
+    },
+    "read-writeWorkerExit": 0,
+    "read-onlyWorker": {
+      "pid": 47345,
+      "options": "ro,norecover,no_def_opts,no_detach,windows_names,nosuid,nodev,noexec,uid=501,gid=20,fmask=0177,dmask=0077,usermapping=/dev/null,local,native_xattr,streams_interface=openxattr,volname=Native Xattr Fixture"
+    },
+    "read-onlyMount": {
+      "row": "/dev/fd/3 on <owned-fixture>/mount (macfuse, local, nodev, noexec, nosuid, read-only, synchronous, mounted by terry)",
+      "snapshot": {
+        "filesystemID": [
+          905969683,
+          30
+        ],
+        "ownerUID": 501,
+        "mountDevice": 905969683,
+        "readOnly": true,
+        "nativeXattrCapabilityValid": true,
+        "nativeXattrCapability": true
+      }
+    },
+    "read-onlyWorkerExit": 0,
+    "readOnlyImageBeforeSHA256": "d2586a2fc91159e640be467f6f19c6282a90ac573655b612bad5cd0000f2001f",
+    "readOnlyImageAfterSHA256": "d2586a2fc91159e640be467f6f19c6282a90ac573655b612bad5cd0000f2001f",
+    "readOnlyImageUnchanged": true,
+    "remainingMount": null,
+    "workerPreservedIfAlive": false,
+    "childPreservedIfAlive": false,
+    "finishedAtUTC": "2026-09-27T00:47:11.750562+00:00"
+  },
+  "priorHarnessFailure": {
+    "rawResult": ".build/provider-native-xattrs/fixture-dysc9vnb/result.json",
+    "sha256": "d9c8b2c7a98d0c5d8298a9d5502eb7d35ced7d5f4d5278ba342d24a306af8585",
+    "cause": "This Python has no os xattr functions. Replaced harness calls with the public Darwin libc xattr ABI; Finder was never invoked in the first attempt.",
+    "cleanup": "Both ordinary unmounts and worker exits completed; no live mount remained."
+  },
+  "independentReview": {
+    "runtimeModel": "gpt-6-astra",
+    "reasoningEffort": "ultra",
+    "runtimeVerified": true,
+    "findings": "No remaining high-impact findings. Added SDK-required ATTR_VOL_INFO before final run; final Darwin ABI, ownership, cleanup and assertions reviewed."
+  },
+  "limits": [
+    "Only newly formatted owned image and exact recorded worker/libfuse/host/kernel backend.",
+    "Finder roundtrip occurs during one writable mount; persistence across read-only remount is demonstrated by API-created fixtures.",
+    "NTFS named-stream mapping is grounded in pinned source and native API persistence, not a separate offline ADS parser run.",
+    "No historical AppleDouble metadata migration, arbitrary xattr size-boundary qualification, Windows roundtrip or production TransferKit metadata-fidelity change.",
+    "No physical media, root, installed artifact, daemon, production launcher, or provider binary changed."
+  ]
+}

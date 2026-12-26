@@ -1,0 +1,22 @@
+{
+  "repository": "https://github.com/apple-oss-distributions/gpt",
+  "commit": "2b6ae5aa9952952308b1a2c500cdf379cb57de51",
+  "files": {
+    "gpt.c": {
+      "sha256": "de88a535e8901c9a9ff1665760f5e65124287e1c35c973a1ee0308fe9f82f736",
+      "url": "https://github.com/apple-oss-distributions/gpt/blob/2b6ae5aa9952952308b1a2c500cdf379cb57de51/gpt.c"
+    },
+    "create.c": {
+      "sha256": "2aba02b1df70ef11490f9a1e9f93b33ccbe10f65e2d4214b2c3d0c746d1941d3",
+      "url": "https://github.com/apple-oss-distributions/gpt/blob/2b6ae5aa9952952308b1a2c500cdf379cb57de51/create.c"
+    },
+    "destroy.c": {
+      "sha256": "c8a400854d016ba9ff5ad192504f64c62e211c860985108b18efe48ddaa0d688",
+      "url": "https://github.com/apple-oss-distributions/gpt/blob/2b6ae5aa9952952308b1a2c500cdf379cb57de51/destroy.c"
+    },
+    "add.c": {
+      "sha256": "a21200af28472605842fd56cd1e4d3e32eb9fe37ec777af730d45d945141888f",
+      "url": "https://github.com/apple-oss-distributions/gpt/blob/2b6ae5aa9952952308b1a2c500cdf379cb57de51/add.c"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "scope": "Public SDK symbolic names for observed native error numbers; mapping performed after the guest run",
+  "source": {
+    "url": "https://raw.githubusercontent.com/microsoft/win32metadata/main/generation/WinSDK/RecompiledIdlHeaders/shared/winerror.h",
+    "bytes": 1555021,
+    "sha256": "787d55293b0f453186a83629e1aed7fd698dbbd4eed3e4ef6c9231b26d3b0347"
+  },
+  "errors": {
+    "87": "ERROR_INVALID_PARAMETER",
+    "6816": "ERROR_NO_TXF_METADATA"
+  }
+}

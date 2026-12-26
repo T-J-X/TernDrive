@@ -1,0 +1,44 @@
+{
+  "status": "passed-owned-block-descriptor-format-subset",
+  "physicalDeviceTouched": false,
+  "helperDelegationQualified": false,
+  "directory": "/Users/terry/Documents/ChatGPT/Mac NTFS/LocalSetup/NTFS/.work/block-descriptor-4o914cor",
+  "commands": [
+    {
+      "argv": [
+        "--quick",
+        "--sector-size",
+        "512",
+        "--partition-start",
+        "2048",
+        "--heads",
+        "0",
+        "--sectors-per-track",
+        "0",
+        "--label",
+        "TERN_FD_FIXTURE",
+        "/dev/fd/5",
+        "1044480"
+      ],
+      "artifactSHA256": "cc0c9430be4116a62d460bbc7bbc21f85089cfe3534b7a1b5decda947858cb93",
+      "exit": 0,
+      "output": "Cluster size has been automatically set to 4096 bytes.\nCreating NTFS volume structures.\nmkntfs completed successfully. Have a nice day.\n"
+    },
+    {
+      "argv": [
+        "--mft",
+        "/dev/fd/5"
+      ],
+      "artifactSHA256": "5a4475866fcd9c6d3f6893271aff69e6595934069c12e2e80362f887c092d847",
+      "exit": 0,
+      "output": "Volume Information \n\tName of device: /dev/fd/5\n\tDevice state: 11\n\tVolume Name: TERN_FD_FIXTURE\n\tVolume State: 91\n\tVolume Flags: 0x0000\n\tVolume Version: 3.1\n\tSector Size: 512\n\tCluster Size: 4096\n\tIndex Block Size: 4096\n\tVolume Size in Clusters: 130559\nMFT Information \n\tMFT Record Size: 1024\n\tMFT Zone Multiplier: 0\n\tMFT Data Position: 24\n\tMFT Zone Start: 0\n\tMFT Zone End: 16323\n\tMFT Zone Position: 4\n\tCurrent Position in First Data Zone: 16323\n\tCurrent Position in Second Data Zone: 0\n\tAllocated clusters 7 (0.0%)\n\tLCN of Data Attribute for FILE_MFT: 4\n\tFILE_MFTMirr Size: 4\n\tLCN of Data Attribute for File_MFTMirr: 65279\n\tSize of Attribute Definition Table: 2560\n\tNumber of Attached Extent Inodes: 0\nFILE_Bitmap Information \n\tFILE_Bitmap MFT Record Number: 6\n\tState of FILE_Bitmap Inode: 80\n\tLength of Attribute List: 0\n\tNumber of Attached Extent Inodes: 0\nFILE_Bitmap Data Attribute Information\n\tDecompressed Runlist: not done yet\n\tBase Inode: 6\n\tAttribute Types: not done yet\n\tAttribute Name Length: 0\n\tAttribute State: 3\n\tAttribute Allocated Size: 16384\n\tAttribute Data Size: 16320\n\tAttribute Initialized Size: 16320\n\tAttribute Compressed Size: 0\n\tCompression Block Size: 0\n\tCompression Block Size Bits: 0\n\tCompression Block Clusters: 0\n\tFree Clusters: 129791 (99.4%)\nFile_Logfile Information\n\tNo restart page\n"
+    }
+  ],
+  "partition": "/dev/disk13s1",
+  "registryID": 4294986755,
+  "partitionStart": 2048,
+  "partitionSectors": 1044480,
+  "competingRawReadWriteRefused": true,
+  "liveToolPID": null,
+  "normalFixtureCleanup": true
+}

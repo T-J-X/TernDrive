@@ -1,0 +1,29 @@
+# Windows USB answer-file implementation — 2026-09-27
+
+The new `WindowsSetupKit` generates `Autounattend.xml` in memory for the boot-media preparation flow. This is a serializer and editor implementation. It is not a completed Windows installation, USB boot test, or permission to erase a PC disk.
+
+The implementation adapts the Windows pass/component layout from the user's PXEase project at `/Users/terry/Documents/PXE`, commit `39e5497a5aa30637e6a37435652bf94d28700b6c`. The inspected model, serializer and serializer-test files were clean at that commit. [Source provenance](windows-setup-provenance.json) records their exact SHA-256 values and the local licence. PXEase identifies itself as private development/evaluation, with all rights reserved; this adaptation remains within the user's private local project. No PXEase shared password, profile, automatic logon, first-logon command or runtime evidence was imported, and no PXEase file was modified.
+
+## Implemented behavior
+
+- Every component uses the selected install image's inspected architecture: WIM architecture 0 maps to x86, 9 to amd64, and 12 to arm64. Unknown architectures are refused. Image selection uses the actual inspected edition index; the Mac's CPU never supplies the Windows architecture.
+- Setup language, system/user locale and keyboard are emitted in both the WinPE and first-run passes. Time zone and an optional validated computer name are in the specialize pass.
+- Windows destination selection is manual by default. The generated default has no `DiskConfiguration`, `InstallTo`, `InstallToAvailablePartition`, partition creation or disk-erasure directive. The selected image index is supplied while `OSImage/WillShowUI` remains `Always`.
+- Advanced erasure requires an explicit disk index from 0 through 127, a UEFI/GPT or BIOS/MBR layout, and the matching `ERASE DISK <number>` confirmation. There is no default disk number. UEFI creates a 260 MiB EFI system partition, 16 MiB MSR and remaining Windows partition; BIOS creates a 500 MiB active NTFS system partition and remaining Windows partition. ARM64 refuses BIOS layout. These are installation layouts without a dedicated recovery partition, not a claim of every OEM/WinRE layout requirement.
+- Account selection can remain interactive, show Microsoft account sign-in, or create a specified local user with a supplied password and administrator/standard-user choice. Local passwords are separate non-Codable transient values. Credentials and generated files redact their descriptions and mirrors. Nothing writes a password to app preferences, operation receipts or logs.
+- The generated answer file necessarily contains a recoverable local password. The editor requires acknowledgement before generating that file, recommends a setup-only password, and states that encoding is not encryption. It does not claim secure memory erasure.
+- License acceptance, skipped product-key entry, wireless-page suppression and Windows `ProtectYourPC` express settings are explicit options. They are not a blanket telemetry policy or a guarantee that all editions skip all first-run prompts.
+- TPM, Secure Boot, RAM, storage and CPU compatibility flags are off by default. When requested, only fixed registry commands are emitted in WinPE. The separate automatic-device-encryption option uses a fixed command during specialize, so it affects the installed Windows registry rather than WinPE. There is no arbitrary command field. Hardware bypasses and encryption behavior remain version-dependent and unqualified on Windows here.
+
+The options model resets edition selection, credentials and erase confirmation when the inspected media identity changes. Disabling customization also clears the password. Password entry is bounded and rejects control characters before retaining it. The current USB writer supports UEFI only, so the editor hides and rejects BIOS layouts unless a future caller supplies an explicitly qualified BIOS-boot capability; the pure serializer's BIOS branch is fixture-tested only. Boot-media preparation must supply the ISO identity from its inspection and bind the answer-file bytes to the same reviewed staging operation. Root/helper USB writing is outside this module.
+
+## Validation boundary
+
+The focused run passed **8 test functions / 10 cases**, recorded in `.build/windows-setup-tests.log`, using `swift test --package-path Packages/MacNTFSCore --scratch-path .build/windows-setup --filter windowsAnswerFile`. `WindowsAnswerFileTests.swift` checks parsed XML namespaces, component architectures and passes, destination omission, explicit target/partition mapping, account/OOBE options, fixed commands, redacted descriptions, invalid input (including trailing line breaks) and XML-injection resistance. This is structural testing against the documented vocabulary. Microsoft Windows System Image Manager/edition-specific catalog validation and a current-candidate Windows install/reboot are separate gates; no such result is claimed here.
+
+Microsoft references consulted:
+
+- [OSImage and its destination/UI children](https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-setup-imageinstall-osimage)
+- [Local-account password fields](https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-useraccounts-localaccounts-localaccount-password)
+- [HideOnlineAccountScreens](https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-oobe-hideonlineaccountscreens)
+- [PreventDeviceEncryption](https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-securestartup-filterdriver-preventdeviceencryption), whose documented applicability is limited; the optional registry policy is not treated as validated compatibility for all Windows releases.

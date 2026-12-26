@@ -1,0 +1,213 @@
+{
+  "schema": 1,
+  "recordedAtUTC": "2026-09-27T04:24:59.352128+00:00",
+  "status": "PASS/SUBSET",
+  "host": {
+    "macOS": "27.2",
+    "build": "26B5091g",
+    "architecture": "arm64",
+    "uid": 501
+  },
+  "scope": "Unprivileged Btrfs read-only provider, freshly self-owned regular and read-only attached block images; not installed helper or physical media",
+  "sourceRevision": "b03483b6cc0599c6a940042ff5d31434239b4874",
+  "sourceArchiveSHA256": "48ffc3c1758589e1779bc6ce802e43833e1f62dcece4955be58cc94e4a1cad4f",
+  "patchSHA256": "34d71f552913883492c5ae5c347df73744d1f70b3f5ce738ea739e7a7d75c2b0",
+  "provider": {
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/btrfs-mount-build-y39ajioh/bin/terndrive-btrfs-ro",
+    "sha256": "aeb0dd5f76b100e13507f5c52ab988f7533837de45bf9923c7c648ac879f7383",
+    "signing": "ad-hoc local qualification candidate"
+  },
+  "macFUSE3": {
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/btrfs-mount-build-y39ajioh/lib/libfuse3.4.dylib",
+    "sha256": "7b3825d48db500917e3e0bf0f8f600b336482d8ca0e376887e63d32b0becd18a",
+    "copiedBytesUnchanged": true
+  },
+  "buildRecord": {
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/btrfs-mount-build-y39ajioh/build-record.json",
+    "sha256": "878754ae5aac4d8f0b2135b8a9d914c217d492e42b89cff47a17c02533b4f851"
+  },
+  "blockQualification": {
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-25ee0a5d-e724-41e7-b22e-2aad39b111ec/block-fixture.json",
+    "sha256": "a9c24e8e06f0451ef9d74e3bee139eb076539b6415a1493bb2c27ea223ad1319",
+    "passed": true,
+    "checks": [
+      "observed source, provider, read-only and containment flags",
+      "root enumeration",
+      "virtual icon bytes and root FinderInfo custom-icon bit",
+      "exact bytes payload.bin",
+      "exact bytes inline.txt",
+      "exact bytes empty",
+      "exact bytes nested/note.txt",
+      "symlink target and bytes",
+      "five odd/cross-sector/EOF reads",
+      "create: EROFS",
+      "truncate: EROFS",
+      "unlink: EROFS",
+      "rename: EROFS",
+      "mkdir: EROFS",
+      "chmod: EROFS",
+      "xattr: EROFS"
+    ],
+    "normalUnmount": true,
+    "workerExit": 0,
+    "imageHashUnchanged": true,
+    "detachMethod": "close block pins after normal FUSE unmount/worker exit; revalidate owned backing-image/GPT/IOMedia association; normal hdiutil pathname detach; not production terminal-descriptor eject",
+    "volumeIcon": {
+      "iconSHA256": "073802bfce592240c6b4003db44f54ad5fe7431560427de425796c3cc03a5d52",
+      "rootFinderInfo": "0000000000000000040000000000000000000000000000000000000000000000"
+    },
+    "imageSHA256": "b212b52d4fca11dd64424dde58d6e02f06c0ee659663cbab55d38b144230dfdf",
+    "terminalDescriptorEjectQualified": false
+  },
+  "priorUnrelocatedRegularMatrix": {
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/btrfs-mount-run-volvcjb8/report.json",
+    "sha256": "a0797b2b5611bfe40ad00e5c37aabc6d007bf74b2efd92b4b8f9ce8f40883cda",
+    "providerSHA256": "07beff4f10c2692519b2fb9dfe7445d8770762c761f91426100b10beda492a66",
+    "passed": true,
+    "mountCount": 2,
+    "negativeCases": 13
+  },
+  "sourceHashes": {
+    "LICENSE": "e4cec99028f89ab990049f08689d56e39e784488e05df1d6d4ce66d562cd7cbe",
+    "README.md": "49796c6ec8beda8ad32bee4563598a12e1f48a3f284fab95504c1e017bf379b5",
+    "accessors.c": "9a09ff40fb8aa55f28e137edf080c1d2202d125c6463f228b8cfcf397c572e5a",
+    "accessors.h": "d43b331fa9917886c4b4082004de3bbb8da75766d8cf54c673ec0064f16d8748",
+    "compat.h": "f463eb279cf8817447f80593fad7ca0dfd4a8b485d711b7a6e7463fd30e64fb4",
+    "compression.c": "a78340b825abe889c629ea08dfad5f9790f405ee137a2d79baacb64c6842564f",
+    "compression.h": "c703d385989033308721c9ce7a7f4315cc99c3fb89b348cf70b04225801c3639",
+    "ctree.h": "800d97dfcb7ff8b3fd34c42a5bcb35f0f70e6f297e2ebf0c287141fa35362521",
+    "darwin.h": "a46ac94679a75a35f5ed87cbfa91156663c4fe18ee269c3752a03902658db19e",
+    "data.c": "b802014e6f065078195719e7889d4f909337d243f2cdd3b69bb49525f341b2f2",
+    "data.h": "343d1b8ea3d45112e30c4f518de5c36953304097a0f1f05ff436d2192ea6eca8",
+    "hash.c": "52c488f8723042664c57913415624f3a8933547fedb1a90c1672fd049d0b86d3",
+    "hash.h": "10bdc87792a7b47ba3fa703beb6cd4213b31641a58ba27bd92601bc0fb677322",
+    "inode.c": "a8b496f8680eda657ae25478a669440a75fd9edc5889fb2b5936397f5d9f8a0a",
+    "inode.h": "b917ee246a5412e6979e307c0c0a835008473dad4bb694cabc8a0d19570ed170",
+    "libs/crc32c.c": "541da1336336204dfd25158fe11faabb56945e58af74ecb30d5a776dacfca956",
+    "libs/crc32c.h": "7f075102621342c395051a5a59010f3cb52a0cecfcc7276fb0af3f8f81922cbe",
+    "libs/list.h": "3f5106c2f6915643b35e8df6f4d4360c0882d2491a0974bc5fff6616952fe59f",
+    "libs/raid56.c": "43d902e3cd6d212f86819591e860d07f9062386d62f91cc7d4e633a56cd53be0",
+    "libs/raid56.h": "939432fa4ef2b25548d987bb883df9f6e5dcac10cb5cd7bbf6900170a067d7ae",
+    "libs/rbtree.c": "2e104eeb62a2fa97afbe58f865e599a62175823cfdd132a227b4e2078b873559",
+    "libs/rbtree.h": "11c4dbf94e78ce0e69f2e08f4e12fd1601d85c00c1878a0b53dcd7ceb0fbd87f",
+    "libs/rbtree_augmented.h": "bdcc3e0342c04bc5f22b0aff14c8a7958bbc684fd7a5df757cb236d640bb5065",
+    "libs/tables.c": "e9c8adb9e3f2b6d79533e2243aa76aec5fea7775dbabf78b55093f3596b2eead",
+    "main.c": "9a1a4da145b10d144aaaed5704c3ba1c8d95cdeab9d7e36ddd62eb1cefc23e79",
+    "meson.build": "f6a4793d2717783996006f359cb523b004360b31cb3393605306b1edcbb354a8",
+    "meson_options.txt": "85d5f13973a03d2d3003b66e9022c4b4cf94c059468b8eb15ab189e6b7870e6d",
+    "messages.c": "954708c0ddd63c80025d3527bd66424da63453d4bdf21c59d598801c22026c40",
+    "messages.h": "112ccbca724c649ce552a934dc170de209055d8eaff4854b3c501944a9c9fc10",
+    "metadata.c": "896400844a7951b8167d5971a77d26e1a2aea94cd0f11fa208705a1f69207f53",
+    "metadata.h": "22130fcef4040d913ba1d3f4a895e17c190fad8d39a07c43e04ca15b747359b8",
+    "ondisk_format.h": "c10b173adae92f390f9d02090f2b59b097d24a8cb18871edf87928796e855f8d",
+    "source.c": "90e916b686d292805a712b65c42ecee75d50483949526b4cea66d946ea941850",
+    "super.c": "8a878e20881581233752317254b8a2944865c429e59076203a89e0ac17037b9b",
+    "super.h": "05f8482376a666fa9bbc8c86da71405eed2ec517aba342573927deae9b3c7ca1",
+    "terndrive-main.c": "323ed2fe99107290edb01559c9db2cbab56c503768116c348d4a087e9c521d34",
+    "tests/corrupt.c": "654e168b5476b5d30291bc8c91c29412ffb0f7e66feda5bb2c71974f0e97d78c",
+    "tests/fsstress.c": "d1ff0621d0dd295a481a6c4e1641fae7c95506bdce73646ef9baf993f28297ae",
+    "tests/fssum.c": "041002ca31c1931328a9f3b878d0f2f27fd191e4cb9055da041fea0ccf750736",
+    "tests/global.h": "fccd575221399231348fdc36c97da188293fad1e1417c75fb6a1b3201974f048",
+    "tests/test.sh": "4e5628a540592e7665eddfe3b1fec18d98d3020c146b125a1725c44f658341e3",
+    "tree-check.c": "92d462bd9b8cde15dbfe52107af757d5cbec3b97c1b6cafd6addd125bbdedf37",
+    "volume-icon.h": "c438f03fb1c910a28234403c2ce23b8e1390b1591f83f0dbf35c36ebb902e9d2",
+    "volumes.c": "413489d7febdb6fe882094be7dc841936e9a252be762ef1040a31b7b35758a08",
+    "volumes.h": "f79e8e737090bf6edccbf87b1b521d861b1b7305b757958f505b827fc7750e70"
+  },
+  "physicalDeviceTouched": false,
+  "installed": false,
+  "readWriteQualified": false,
+  "excluded": [
+    "compression",
+    "encoded extents",
+    "unchecksummed data",
+    "RAID",
+    "multi-device",
+    "broader checksum or sector/node geometry",
+    "subvolume/snapshot qualification",
+    "installed helper path",
+    "physical media/hotplug",
+    "complete hostile-image qualification"
+  ],
+  "priorRelocatedBlockQualification": {
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/owned-block-0e7fedb2-e78f-4ccf-9cd6-8f9f8c322e77/block-fixture.json",
+    "sha256": "21f8bf919461300db468cae781bbdbaf927b607597e6322490720b6fed710745",
+    "passed": true,
+    "checks": [
+      "observed source, provider, read-only and containment flags",
+      "root enumeration",
+      "exact bytes payload.bin",
+      "exact bytes inline.txt",
+      "exact bytes empty",
+      "exact bytes nested/note.txt",
+      "symlink target and bytes",
+      "five odd/cross-sector/EOF reads",
+      "create: EROFS",
+      "truncate: EROFS",
+      "unlink: EROFS",
+      "rename: EROFS",
+      "mkdir: EROFS",
+      "chmod: EROFS",
+      "xattr: EROFS"
+    ],
+    "normalUnmount": true,
+    "workerExit": 0,
+    "imageHashUnchanged": true,
+    "imageSHA256": "634a063fb9a141eda2a57c97f269a537c34548d44c952a0340f5367c337a958b",
+    "detachMethod": "close block pins after normal FUSE unmount/worker exit; revalidate owned backing-image/GPT/IOMedia association; normal hdiutil pathname detach; not production terminal-descriptor eject",
+    "terminalDescriptorEjectQualified": false,
+    "providerSHA256": "923951c4a7c969847b2aac95b94346a47e0bc950106981553bef46e56d1258b1"
+  },
+  "fixture": {
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/btrfs-fixture-run-outtxpie/report.json",
+    "sha256": "98eaa451a40198d1cd6c8c03e147d84845787f117f048b2a7f7e3f34ceabd02e",
+    "sourceImageSHA256": "cb8f38f8e47e47042d4738883ce1835a9792abab74b1d59319a954494809f12a",
+    "originalVolumeIcon": {
+      "size": 32,
+      "sha256": "3fc79de13f1c91673ebcfd44ab197f1843d26ef09caccb23a01bbefdd0be23fb",
+      "expected_path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/btrfs-fixture-run-outtxpie/expected/.VolumeIcon.icns"
+    },
+    "completeImageHashUnchanged": true
+  },
+  "volumeIcon": {
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/btrfs-mount-build-y39ajioh/resources/BTRFS.icns",
+    "sha256": "073802bfce592240c6b4003db44f54ad5fe7431560427de425796c3cc03a5d52",
+    "required": true,
+    "options": "modules=volicon,iconpath=<fixed canonical sibling resource>",
+    "sourceLiteralIconMaskedButPreserved": true
+  },
+  "regressions": {
+    "read_error": {
+      "sourceSHA256": "87b501704538da89dd3276a35ef566c7a179a7728db90005b0a08f259ea6e240",
+      "output": "3 next-leaf failure/hole regression cases passed"
+    },
+    "tree_type": {
+      "sourceSHA256": "9e2d24048f90156c45700424d9f8d6217c556f6737cb288e1b0a437795464c44",
+      "output": "5 directory-type bounds regression cases passed"
+    }
+  },
+  "regressionPriorFailureProof": {
+    "path": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/LinuxProviders/btrfs-mount-build-y39ajioh/review-regression-proof.json",
+    "sha256": "685cceb0f1b69bcfed0082d1e2bc6265a88d0a1fac5d1511a1e5fc5869d8a117"
+  },
+  "independentReview": {
+    "twoTraversalFindings": "fixed and independently closed against retained source and prior/fixed regressions",
+    "fdGeometryHeadersIcon": "reviewed, no remaining actionable findings",
+    "completeHostileImageAudit": false
+  },
+  "macFUSEHeaderSHA256": {
+    "/usr/local/include/fuse3/fuse.h": "a972007b405a5611c474beccb9c59b648b82305606b07075d5c95f3db45ec55d",
+    "/usr/local/include/fuse3/fuse_common.h": "dcb9884437a3accadaa2798ef27f2c32b941edb1da89f6ef6e10e71253ec9266",
+    "/usr/local/include/fuse3/fuse_log.h": "568b5d90bdc73a1b14aef3eb6355a100b5bac11079469b90c61e01f2c48c9b2c",
+    "/usr/local/include/fuse3/fuse_lowlevel.h": "d3ee5ccc285dec8f9ae9b0dc334609039c805cece180c0da0b83d401c728b6ff",
+    "/usr/local/include/fuse3/fuse_opt.h": "bb59f3ae105bd325948c100435cc99fb495729d7e2ba75706afb905fd202992c",
+    "/usr/local/include/fuse3/libfuse_config.h": "71ab06804d25b33a7129026c4d1a9a343fc9907b5295814600ebf8cd0fd8910c"
+  },
+  "harnessHashes": {
+    "Tests/ProviderQualification/Linux/btrfs_mount_block.py": "728ca1b3fe53167864d74efb7a1962822525f56e8a08f285906b07e332b1cbcf",
+    "Tests/ProviderQualification/Linux/btrfs_mount_fixture.py": "e0a9f991e74824de028e00b3b83f9c8e8f95403aa905e615bb4574d680893fe5",
+    "Tests/ProviderQualification/Linux/btrfs_mount_qualify.py": "41c8e133db6ced37938752f4895c8ae82393394ca61c2d78b2cac49f7672f6e5",
+    "Tests/ProviderQualification/Linux/btrfs_mount_read_error_test.c": "87b501704538da89dd3276a35ef566c7a179a7728db90005b0a08f259ea6e240",
+    "Tests/ProviderQualification/Linux/btrfs_mount_tree_type_test.c": "9e2d24048f90156c45700424d9f8d6217c556f6737cb288e1b0a437795464c44"
+  }
+}

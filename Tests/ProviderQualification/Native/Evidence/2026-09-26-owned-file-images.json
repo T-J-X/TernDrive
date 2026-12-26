@@ -1,0 +1,313 @@
+{
+  "schema": 1,
+  "time": "2026-09-26T20:14:29.187090+00:00",
+  "host": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0\nBuildVersion:\t\t26A428\n",
+  "architecture": "arm64",
+  "diskutilSHA256": "81c90e225c6c28f812d2f2563be7fefa630266b592ca2fe02fe590fd67fca5ac",
+  "harnessSHA256": "12678e97d07f481c87bc90ca860dcc9617cbb9adf19af3c5d392870daf3a4b87",
+  "physicalTargetsEnabled": false,
+  "privateDirectory": "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/macntfs-native-vcgq42cj",
+  "cases": [
+    {
+      "format": "FAT32",
+      "scope": "wholeDisk",
+      "fixtureNonce": "f2678ac1359147a8a6183046657a5a50",
+      "bytes": 536870912,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4294978657,
+      "observed": {
+        "FilesystemName": "MS-DOS FAT32",
+        "FilesystemType": "msdos",
+        "FilesystemUserVisibleName": "MS-DOS (FAT32)",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 512,
+        "TotalSize": 533716992
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk14s1",
+          "offset": 1048576,
+          "size": 534773760,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/bin/hdiutil",
+          "create",
+          "-size",
+          "512m",
+          "-layout",
+          "GPTSPUD",
+          "-fs",
+          "MS-DOS FAT32",
+          "-volname",
+          "QUALIFY",
+          "-type",
+          "UDIF",
+          "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/macntfs-native-vcgq42cj/f2678ac1359147a8a6183046657a5a50.dmg"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk14"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk14"
+        ]
+      ],
+      "commitMarkers": [],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "exFAT",
+      "scope": "wholeDisk",
+      "fixtureNonce": "42f922c5ba4f49658f947c60de21f296",
+      "bytes": 536870912,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4294978813,
+      "observed": {
+        "FilesystemName": "ExFAT",
+        "FilesystemType": "exfat",
+        "FilesystemUserVisibleName": "ExFAT",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 512,
+        "TotalSize": 534675456
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk14s1",
+          "offset": 1048576,
+          "size": 534773760,
+          "type": "Microsoft Basic Data"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/bin/hdiutil",
+          "create",
+          "-size",
+          "512m",
+          "-layout",
+          "GPTSPUD",
+          "-fs",
+          "ExFAT",
+          "-volname",
+          "QUALIFY",
+          "-type",
+          "UDIF",
+          "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/macntfs-native-vcgq42cj/42f922c5ba4f49658f947c60de21f296.dmg"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk14"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk14"
+        ]
+      ],
+      "commitMarkers": [],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "APFS",
+      "scope": "wholeDisk",
+      "fixtureNonce": "ece99feca0f54585974a28e2a53c7570",
+      "bytes": 536870912,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4294978990,
+      "observed": {
+        "FilesystemName": "APFS",
+        "FilesystemType": "apfs",
+        "FilesystemUserVisibleName": "APFS",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 4096,
+        "TotalSize": 536829952
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk14s1",
+          "offset": 20480,
+          "size": 536829952,
+          "type": "Apple_APFS"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/bin/hdiutil",
+          "create",
+          "-size",
+          "512m",
+          "-layout",
+          "GPTSPUD",
+          "-fs",
+          "APFS",
+          "-volname",
+          "QUALIFY",
+          "-type",
+          "UDIF",
+          "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/macntfs-native-vcgq42cj/ece99feca0f54585974a28e2a53c7570.dmg"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "/dev/disk15s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk15s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk15s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk14"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk14"
+        ]
+      ],
+      "commitMarkers": [],
+      "normalEjectAndOwnedFileCleanup": true
+    },
+    {
+      "format": "HFSPlus",
+      "scope": "wholeDisk",
+      "fixtureNonce": "b4ffff06af6e404e9e68ad21fe3b24e6",
+      "bytes": 536870912,
+      "status": "PASSED_IMAGE_SUBSET",
+      "registryID": 4294979226,
+      "observed": {
+        "FilesystemName": "Journaled HFS+",
+        "FilesystemType": "hfs",
+        "FilesystemUserVisibleName": "Mac OS Extended (Journaled)",
+        "VolumeName": "QUALIFY",
+        "WritableVolume": true,
+        "DeviceBlockSize": 512,
+        "TotalSize": 536829952
+      },
+      "corpus": {
+        "bytes": 1048832,
+        "sha256": "dd7e5c49d123e860c8bb7016bada722b5d0baa37ef8b19d5e270cf2a3000c31d",
+        "verifiedAfterReadOnlyRemount": true
+      },
+      "layout": [
+        {
+          "device": "disk14s1",
+          "offset": 20480,
+          "size": 536829952,
+          "type": "Apple_HFS"
+        }
+      ],
+      "commands": [
+        [
+          "/usr/bin/hdiutil",
+          "create",
+          "-size",
+          "512m",
+          "-layout",
+          "GPTSPUD",
+          "-fs",
+          "Journaled HFS+",
+          "-volname",
+          "QUALIFY",
+          "-type",
+          "UDIF",
+          "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/macntfs-native-vcgq42cj/b4ffff06af6e404e9e68ad21fe3b24e6.dmg"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmount",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "mount",
+          "readOnly",
+          "/dev/disk14s1"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "unmountDisk",
+          "/dev/disk14"
+        ],
+        [
+          "/usr/sbin/diskutil",
+          "eject",
+          "/dev/disk14"
+        ]
+      ],
+      "commitMarkers": [],
+      "normalEjectAndOwnedFileCleanup": true
+    }
+  ],
+  "stopRequested": false
+}

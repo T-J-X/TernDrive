@@ -1,0 +1,27 @@
+{
+  "scope": "only-owned-image-with-retained-whole-device-pin",
+  "registryID": 4295001706,
+  "command": {
+    "argv": [
+      "/usr/sbin/diskutil",
+      "partitionDisk",
+      "/dev/disk13",
+      "GPT",
+      "ExFAT",
+      "PINNED",
+      "100%"
+    ],
+    "exit": 1,
+    "stdout": "Started partitioning on disk13\nUnmounting disk\n",
+    "stderr": "Error: -69877: Couldn't open device\n(Is a disk in use by a storage system such as AppleRAID, CoreStorage, or APFS?)\n"
+  },
+  "layout": [
+    {
+      "device": "disk13s1",
+      "offset": 1048576,
+      "size": 534773760,
+      "type": "Microsoft Basic Data"
+    }
+  ],
+  "cleanup": true
+}

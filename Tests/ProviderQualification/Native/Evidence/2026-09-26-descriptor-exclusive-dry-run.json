@@ -1,0 +1,31 @@
+{
+  "fixture": "/var/folders/b_/1xj0gxys24l4cjnfzgjt0j_h0000gn/T/macntfs-descriptor-3ecl7vz2/19ef33f0cbb54854a622fbe8bab583bd.dmg",
+  "scope": "owned-image read-only command probes",
+  "registryID": 4294982458,
+  "exclusiveOpen": "passed",
+  "rdev": 16777255,
+  "readerCompetitor": {
+    "errno": 16,
+    "error": "[Errno 16] Resource busy: '/dev/rdisk13'"
+  },
+  "writerCompetitor": {
+    "errno": 16,
+    "error": "[Errno 16] Resource busy: '/dev/rdisk13'"
+  },
+  "gptReadOnly": {
+    "status": 0,
+    "stdout": "    start     size  index  contents\n        0        1         PMBR\n        1        1         Pri GPT header\n        2       32         Pri GPT table\n       34     2014         \n     2048  1044480      1  GPT part - EBD0A0A2-B9E5-4433-87C0-68B6B72699C7\n  1046528     2015         \n  1048543       32         Sec GPT table\n  1048575        1         Sec GPT header\n",
+    "stderr": ""
+  },
+  "fatDryRun": {
+    "status": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "exfatDryRun": {
+    "status": 0,
+    "stdout": "Partition offset : 0 sectors (0 bytes)\nVolume size      : 1048576 sectors (536870912 bytes)\nBytes per sector : 512\nBytes per cluster: 32768\nFAT offset       : 128 sectors (65536 bytes)\n# FAT sectors    : 128\nNumber of FATs   : 1\nCluster offset   : 256 sectors (131072 bytes)\n# Clusters       : 16380\nVolume Serial #  : 6ab82b36\nBitmap start     : 2\nBitmap file size : 2048\nUpcase start     : 3\nUpcase file size : 5836\nRoot start       : 4\n",
+    "stderr": ""
+  },
+  "cleanup": "normal eject and owned file removed"
+}

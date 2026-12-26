@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "fixture": ".build/provider-transfer-qualification/fixture-6osfs32k",
+  "resultSHA256": "741114b7fbeb124ba3d9ce568271469073b6d7fd51c43f778aa5d4d3bb61fedd",
+  "reason": "completed generated corpus cleanup; no physical media; logs/results/small fixtures retained",
+  "files": [
+    {
+      "path": ".build/provider-transfer-qualification/fixture-6osfs32k/owned.raw",
+      "device": 16777232,
+      "inode": 128906119,
+      "bytes": 8589934592,
+      "allocatedBytes": 4378869760,
+      "sha256": "a48e7a20bfa68e0ea1b687e067f9a5e0f4b94354e124e7cb26001863666a80f2",
+      "removed": true
+    },
+    {
+      "path": ".build/provider-transfer-qualification/fixture-6osfs32k/offline-read-7.stdout",
+      "device": 16777232,
+      "inode": 128912934,
+      "bytes": 4294971393,
+      "allocatedBytes": 4294975488,
+      "sha256": "278f30650f19e156bd8444cdfe0b8e4621e81d412b1979b196aa21808a282550",
+      "removed": true
+    },
+    {
+      "path": ".build/provider-transfer-qualification/fixture-6osfs32k/source-large-file/beyond-four-gib.bin",
+      "device": 16777232,
+      "inode": 128906869,
+      "bytes": 4294971393,
+      "allocatedBytes": 24576,
+      "sha256": "278f30650f19e156bd8444cdfe0b8e4621e81d412b1979b196aa21808a282550",
+      "removed": true
+    }
+  ],
+  "completed": true,
+  "completedAtUTC": "2026-09-27T05:21:20.107323+00:00"
+}

@@ -1,0 +1,263 @@
+{
+  "schema": 1,
+  "scope": "Genuine isolated Windows XTS-AES128 fixture creation; Mac decryption qualification is separate",
+  "recordedAt": 1790488632.426763,
+  "case": "4c46ed15-d519-46bd-9107-78b13c80bf13",
+  "fixtureID": "51961365-f763-4dd5-9b7d-c7d6df6f4a05",
+  "windowsSource": {
+    "edition": "Windows Server 2022 Standard Evaluation Core",
+    "isoSHA256": "3e4fa6d8507b554856fc9ca6079cc402df11a8b79344871669f0251535255325"
+  },
+  "containment": {
+    "hostMount": false,
+    "physicalDevice": false,
+    "guestNetwork": false,
+    "hostShare": false,
+    "qemuExitCode": 0
+  },
+  "featureEvents": [
+    {
+      "utc": "2026-09-27T05:18:44.4963660Z",
+      "value": {
+        "message": "Seed identity/phase mismatch",
+        "stack": "at <ScriptBlock>, C:\\Windows\\Setup\\Scripts\\qualification.ps1: line 26"
+      },
+      "kind": "failure"
+    },
+    {
+      "utc": "2026-09-27T05:20:53.4490490Z",
+      "value": {
+        "nonce": "283980d7734c81243c33ea4be8e00e158834b241ca8618cf",
+        "phase": "bitlocker-feature-enable"
+      },
+      "kind": "begin"
+    },
+    {
+      "utc": "2026-09-27T05:21:21.7151190Z",
+      "value": [
+        {
+          "Name": "BitLocker",
+          "Installed": false,
+          "InstallState": 0
+        }
+      ],
+      "kind": "featureBefore"
+    },
+    {
+      "utc": "2026-09-27T05:23:35.6208410Z",
+      "value": {
+        "Success": true,
+        "RestartNeeded": 2,
+        "ExitCode": 3010,
+        "FeatureResult": [
+          {
+            "Id": 61,
+            "Name": "BitLocker",
+            "DisplayName": "BitLocker Drive Encryption",
+            "Success": true,
+            "RestartNeeded": true,
+            "Message": [],
+            "SkipReason": 0
+          },
+          {
+            "Id": 440,
+            "Name": "EnhancedStorage",
+            "DisplayName": "Enhanced Storage",
+            "Success": true,
+            "RestartNeeded": true,
+            "Message": [],
+            "SkipReason": 0
+          }
+        ]
+      },
+      "kind": "featureInstall"
+    },
+    {
+      "utc": "2026-09-27T05:23:37.6511190Z",
+      "value": [
+        {
+          "Name": "BitLocker",
+          "Installed": true,
+          "InstallState": 1
+        }
+      ],
+      "kind": "featureAfter"
+    },
+    {
+      "utc": "2026-09-27T05:23:37.6511190Z",
+      "value": {
+        "nonce": "283980d7734c81243c33ea4be8e00e158834b241ca8618cf",
+        "phase": "bitlocker-feature-enable",
+        "scope": "Guest feature installation only; data disk remains unformatted"
+      },
+      "kind": "success"
+    }
+  ],
+  "encryptionEvents": [
+    {
+      "utc": "2026-09-27T05:50:06.5894520Z",
+      "value": {
+        "message": "Seed identity/phase mismatch",
+        "stack": "at <ScriptBlock>, C:\\Windows\\Setup\\Scripts\\qualification.ps1: line 26"
+      },
+      "kind": "failure"
+    },
+    {
+      "utc": "2026-09-27T05:52:52.2143670Z",
+      "value": {
+        "nonce": "0f3ca31953ee79052eefdaecacdf7ba850b7f0c0d22ad18c",
+        "phase": "bitlocker-initialize",
+        "fixtureID": "51961365-f763-4dd5-9b7d-c7d6df6f4a05"
+      },
+      "kind": "begin"
+    },
+    {
+      "utc": "2026-09-27T05:55:07.0708520Z",
+      "value": [
+        {
+          "sha256": "8742a44c69eb25017f595d1efff0a27414be16dcfb54b3802a5ecec5f181afb4",
+          "bytes": 71,
+          "relativePath": "hello.txt"
+        },
+        {
+          "sha256": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83",
+          "bytes": 1048576,
+          "relativePath": "payload.bin"
+        }
+      ],
+      "kind": "manifest"
+    },
+    {
+      "utc": "2026-09-27T05:55:07.1047490Z",
+      "value": {
+        "offset": 33554432,
+        "diskNumber": 1,
+        "gptType": "{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}",
+        "bytes": 268435456
+      },
+      "kind": "partition"
+    },
+    {
+      "utc": "2026-09-27T05:55:09.5575610Z",
+      "value": {
+        "output": "The type of the file system is NTFS.\r\nVolume label is TDBITLOCKER.\r\n\r\nWARNING!  /F parameter not specified.\r\nRunning CHKDSK in read-only mode.\r\n\r\nStage 1: Examining basic file system structure ...\r\nProgress: 0 of 256 done; Stage:  0%; Total:  4%; ETA:   0:00:02    \r\nProgress: 256 of 256 done; Stage: 100%; Total: 13%; ETA:   0:00:02 .  \r\n                                                                                       \r\n                                                                                       \r\n  256 file records processed.                                                        \r\n\r\nFile verification completed.\r\n Phase duration (File record verification): 10.36 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 34%; ETA:   0:00:02 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 large file records processed.                                   \r\n\r\n Phase duration (Orphan file record recovery): 0.44 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 34%; ETA:   0:00:02 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 bad file records processed.                                     \r\n\r\n Phase duration (Bad file record checking): 0.31 milliseconds.\r\n\r\nStage 2: Examining file name linkage ...\r\nProgress: 276 of 276 done; Stage: 100%; Total: 61%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  276 index entries processed.                                                       \r\n\r\nIndex verification completed.\r\n Phase duration (Index verification): 13.65 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 61%; ETA:   0:00:01 .  \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files scanned.                                        \r\n\r\n Phase duration (Orphan reconnection): 1.54 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 61%; ETA:   0:00:01 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files recovered to lost and found.                    \r\n\r\n Phase duration (Orphan recovery to lost and found): 0.18 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 61%; ETA:   0:00:01 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\nProgress: 0 of 0 done; Stage: 99%; Total: 61%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\n Phase duration (Reparse point and Object ID verification): 1.19 milliseconds.\r\n\r\nStage 3: Examining security descriptors ...\r\nSecurity descriptor verification completed.\r\n Phase duration (Security descriptor verification): 4.97 milliseconds.\r\nProgress: 0 of 0 done; Stage: 100%; Total: 99%; ETA:   0:00:00 .  \r\n                                                                                       \r\n                                                                                       \r\n  10 data files processed.                                           \r\n\r\n Phase duration (Data attribute verification): 0.28 milliseconds.\r\n\r\nWindows has scanned the file system and found no problems.\r\nNo further action is required.\r\n\r\n    262143 KB total disk space.\r\n      8556 KB in 7 files.\r\n        72 KB in 12 indexes.\r\n         0 KB in bad sectors.\r\n      3303 KB in use by the system.\r\n      2624 KB occupied by the log file.\r\n    250212 KB available on disk.\r\n\r\n      4096 bytes in each allocation unit.\r\n     65535 total allocation units on disk.\r\n     62553 allocation units available on disk.\r\nTotal duration: 33.86 milliseconds (33 ms).\r\n",
+        "exitCode": 0,
+        "arguments": [
+          "T:"
+        ],
+        "tool": "chkdsk.exe"
+      },
+      "kind": "command"
+    },
+    {
+      "utc": "2026-09-27T05:55:30.5428960Z",
+      "value": {
+        "status": "FullyEncrypted",
+        "protection": "On",
+        "percent": 100,
+        "method": "XtsAes128"
+      },
+      "kind": "encryptionProgress"
+    },
+    {
+      "utc": "2026-09-27T05:55:31.9779080Z",
+      "value": {
+        "output": "Volume - T: is NOT Dirty\r\n",
+        "exitCode": 0,
+        "arguments": [
+          "dirty",
+          "query",
+          "T:"
+        ],
+        "tool": "fsutil.exe"
+      },
+      "kind": "command"
+    },
+    {
+      "utc": "2026-09-27T05:55:32.5713570Z",
+      "value": {
+        "output": "The type of the file system is NTFS.\r\nVolume label is TDBITLOCKER.\r\n\r\nWARNING!  /F parameter not specified.\r\nRunning CHKDSK in read-only mode.\r\n\r\nStage 1: Examining basic file system structure ...\r\nProgress: 0 of 256 done; Stage:  0%; Total:  4%; ETA:   0:00:02    \r\nProgress: 256 of 256 done; Stage: 100%; Total: 13%; ETA:   0:00:02 .  \r\n                                                                                       \r\n                                                                                       \r\n  256 file records processed.                                                        \r\n\r\nFile verification completed.\r\n Phase duration (File record verification): 6.93 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 34%; ETA:   0:00:02 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 large file records processed.                                   \r\n\r\n Phase duration (Orphan file record recovery): 0.18 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 34%; ETA:   0:00:02 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 bad file records processed.                                     \r\n\r\n Phase duration (Bad file record checking): 0.30 milliseconds.\r\n\r\nStage 2: Examining file name linkage ...\r\nProgress: 282 of 282 done; Stage: 100%; Total: 62%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  282 index entries processed.                                                       \r\n\r\nIndex verification completed.\r\n Phase duration (Index verification): 10.29 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 62%; ETA:   0:00:01 .  \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files scanned.                                        \r\n\r\n Phase duration (Orphan reconnection): 0.86 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 63%; ETA:   0:00:01 .. \r\n                                                                                       \r\n                                                                                       \r\n  0 unindexed files recovered to lost and found.                    \r\n\r\n Phase duration (Orphan recovery to lost and found): 0.32 milliseconds.\r\nProgress: 0 of 0 done; Stage: 99%; Total: 63%; ETA:   0:00:01 ...\r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\nProgress: 0 of 0 done; Stage: 99%; Total: 63%; ETA:   0:00:01    \r\n                                                                                       \r\n                                                                                       \r\n  0 reparse records processed.                                      \r\n\r\n Phase duration (Reparse point and Object ID verification): 0.80 milliseconds.\r\n\r\nStage 3: Examining security descriptors ...\r\nSecurity descriptor verification completed.\r\n Phase duration (Security descriptor verification): 6.38 milliseconds.\r\nProgress: 0 of 0 done; Stage: 100%; Total: 99%; ETA:   0:00:00 .  \r\n                                                                                       \r\n                                                                                       \r\n  13 data files processed.                                           \r\n\r\n Phase duration (Data attribute verification): 0.26 milliseconds.\r\n\r\nWindows has scanned the file system and found no problems.\r\nNo further action is required.\r\n\r\n    262143 KB total disk space.\r\n     41596 KB in 15 files.\r\n        80 KB in 15 indexes.\r\n         0 KB in bad sectors.\r\n      3303 KB in use by the system.\r\n      2624 KB occupied by the log file.\r\n    217164 KB available on disk.\r\n\r\n      4096 bytes in each allocation unit.\r\n     65535 total allocation units on disk.\r\n     54291 allocation units available on disk.\r\nTotal duration: 26.94 milliseconds (26 ms).\r\n",
+        "exitCode": 0,
+        "arguments": [
+          "T:"
+        ],
+        "tool": "chkdsk.exe"
+      },
+      "kind": "command"
+    },
+    {
+      "utc": "2026-09-27T05:55:34.2303520Z",
+      "value": {
+        "nonce": "0f3ca31953ee79052eefdaecacdf7ba850b7f0c0d22ad18c",
+        "phase": "bitlocker-initialize"
+      },
+      "kind": "cleanOffline"
+    },
+    {
+      "utc": "2026-09-27T05:55:34.2303520Z",
+      "value": {
+        "nonce": "0f3ca31953ee79052eefdaecacdf7ba850b7f0c0d22ad18c",
+        "phase": "bitlocker-initialize",
+        "encryptionMethod": "XtsAes128",
+        "protection": "On",
+        "fixtureID": "51961365-f763-4dd5-9b7d-c7d6df6f4a05"
+      },
+      "kind": "success"
+    }
+  ],
+  "export": {
+    "schema": 1,
+    "fixtureRecord": "/Users/terry/Documents/ChatGPT/Mac NTFS/.local/BitLocker/encrypted-fixture-51961365-f763-4dd5-9b7d-c7d6df6f4a05/fixture.json",
+    "fixtureRecordSHA256": "1d3c9ed7525f13a4ea339633800dc0a6188cec97b8c650207dce6fbed0005142",
+    "imageIdentity": {
+      "device": 16777232,
+      "inode": 129599231,
+      "bytes": 268435456
+    },
+    "imageSHA256": "066464597e98398300bfa7987cd4e9fcf4208c917e2b88ad07c58cee425fb941",
+    "wholeImageSHA256": "4c4bd1f123f622b6fc4206d782b11b4f65d3ac203ce7d0790edcf778d4d3caf0",
+    "partitionOffset": 33554432,
+    "partitionBytes": 268435456,
+    "guestEvidenceSHA256": "b4d90c718f85f2a8e00b532b4c4c4b40baad4578267605b57179403894cfa987",
+    "qemuExitCode": 0,
+    "scope": "Owned Windows XTS-AES128 password-protected fixture; credential is only in the live private broker"
+  },
+  "harness": {
+    "schema": 1,
+    "phase": "bitlocker-initialize",
+    "nonce": "0f3ca31953ee79052eefdaecacdf7ba850b7f0c0d22ad18c",
+    "recordedAt": 1790488121.234418,
+    "seedSHA256": "5f41d9a3851876af9eee3480d4df259bab577c820c70c371eb04c0cafb2f3ff3",
+    "isoSHA256": "3e4fa6d8507b554856fc9ca6079cc402df11a8b79344871669f0251535255325",
+    "sourceFiles": {
+      "LocalSetup/WindowsQualification/bitlocker_feature.ps1": "a0a31c3886ed8c6a1e565663677fbf117197dce7e4ea4e65c6f7df67bd2df580",
+      "LocalSetup/WindowsQualification/bitlocker_initialize.ps1": "d4290de92aed9f63fcff7d674e9c173c882b4474d511ae5684c6d94614fcabba",
+      "LocalSetup/WindowsQualification/download.py": "3bfa8aefb96b271368c312c6b10aaebaa40481fa60089613175f31349d30982f",
+      "LocalSetup/WindowsQualification/export_bitlocker.py": "66634f5ca62ec80709f0c251b56cbb1c412802c75cc8fe7becdc03c6fa959418",
+      "LocalSetup/WindowsQualification/export_failed_check.py": "8313c7afe4d93f3ff9bd6be0304e927994b3be226e7d0e51bef008a147ba0793",
+      "LocalSetup/WindowsQualification/export_mac_return.py": "4f37ea3cf5d3c6f70d8c06cbef03a89c570ffe880bd076f68527bb4acb7e27e5",
+      "LocalSetup/WindowsQualification/flag_experiment.ps1": "9feab5d2bbd2fa7326ba3c862185d2fa53c6240d71785bf750ef4f791f242c13",
+      "LocalSetup/WindowsQualification/guest_console.py": "90e3e8984fd2563b6998a6d0b1c96429002c4ab05b91919a1006fe28967c57c4",
+      "LocalSetup/WindowsQualification/import_mac_origin.py": "853d4ef79bb7ebf2b2dfa4c2b5a509396df3cc45cf36b3a238f6e9f7d3989158",
+      "LocalSetup/WindowsQualification/inspect_flags.py": "a0b69724c28d76121928cc62f403dd0d3c4a52e00399c45129a560fe378a0f00",
+      "LocalSetup/WindowsQualification/mac_origin_verify.ps1": "b951cfecde1a9e41eaa89223ce9c8dfb4a2de8b109c08a4d6f9a71dd6b955529",
+      "LocalSetup/WindowsQualification/owned_windows.py": "ece53e67c8def9739a8ccd2a52f650669e32789f8a8347310250205340e4d6f4",
+      "LocalSetup/WindowsQualification/prepare_bitlocker.py": "68368a9d2ea8cb0c06667b3d1b43ed62cabd3b767003360caaf396f8716b568a",
+      "LocalSetup/WindowsQualification/prepare_txf_observation.py": "edab15fe6ae63cd5c5915bb60af7b3eaad5fca94c1fb85c904caed20c07d81c0",
+      "LocalSetup/WindowsQualification/qualification.ps1": "662e106fa15964e319e975361b9ce09220e7877d22dec4c4f585d990fc418740",
+      "LocalSetup/WindowsQualification/secret_broker.py": "3eee09c309359d3e5b883c2835c990aed11c0766108b32147211b2dad6ad4e2f",
+      "LocalSetup/WindowsQualification/setupcomplete.cmd": "cf37904a327876b0a8e305453a231a8b4c3fc8075e374fc1d09150a40d162ea1",
+      "LocalSetup/WindowsQualification/stage_bitlocker_encryption.py": "e1c2240056dd8f4c59067353ac25b1d4a85670c3e7c67e587cce583db3f8a8e3",
+      "LocalSetup/WindowsQualification/test_secret_broker.py": "371e39034dc27fc33c7d46f3381dad0362ce20c55aacc76f2d913b94bca93e45",
+      "LocalSetup/WindowsQualification/txf_observe.ps1": "01b0af46b6329562d66929f3864adc3736df15ee2dd7d06d4c0b25c27e831ec5",
+      "LocalSetup/WindowsQualification/txf_queries.ps1": "e90587731a0d8d80bd028136c9b58c03d02ab3a1ba27276d6e22d5f7f48978f2"
+    }
+  },
+  "evidenceSHA256": {
+    "bitlocker-initialize-events.json": "b4d90c718f85f2a8e00b532b4c4c4b40baad4578267605b57179403894cfa987",
+    "bitlocker-initialize-argv.json": "3eb249298cc381cb928347fb236ccb140092a14b7847332746ec8a63b1d4512f",
+    "bitlocker-feature-enable-events.json": "d9d4b6e36f99ca481627c1506f648f11187e312285b706a45eb0544e62765775",
+    "bitlocker-export-evidence.json": "3101e8a39f283a993f5c393f0f93243b20200d9fc3d42326c3d4f51e45a41107"
+  },
+  "secretScope": "Password travels only on private nonlogged COM2 and broker memory; no password or password digest is in this record. Internal Windows memory copies are not claimed wiped."
+}
