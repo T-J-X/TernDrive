@@ -16,11 +16,12 @@ struct ISO9660EmpiricalChallengeTests {
     private func createTempISO(sectorCount: Int) throws -> (URL, Int32) {
         let tempDir = FileManager.default.temporaryDirectory
         let url = tempDir.appendingPathComponent("challenge-iso-\(UUID().uuidString).iso")
-        let fd = open(url.path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0o600)
+        let fd = open(url.path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw ISO9660Parser.ISOParserError.readFailed }
-        let emptySector = [UInt8](repeating: 0, count: 2048)
-        for _ in 0..<sectorCount {
-            _ = write(fd, emptySector, 2048)
+        guard ftruncate(fd, off_t(sectorCount * ISOFixture.sectorSize)) == 0 else {
+            close(fd)
+            try? FileManager.default.removeItem(at: url)
+            throw ISO9660Parser.ISOParserError.readFailed
         }
         return (url, fd)
     }
@@ -30,11 +31,11 @@ struct ISO9660EmpiricalChallengeTests {
         for i in 0..<min(data.count, 2048) {
             buf[i] = data[i]
         }
-        _ = pwrite(fd, buf, 2048, off_t(sector * 2048))
+        #expect(pwrite(fd, buf, 2048, off_t(sector * 2048)) == 2048)
     }
 
     private func writeBytes(fd: Int32, offset: off_t, data: [UInt8]) {
-        _ = pwrite(fd, data, data.count, offset)
+        #expect(pwrite(fd, data, data.count, offset) == data.count)
     }
 
     #if os(macOS)
@@ -56,7 +57,7 @@ struct ISO9660EmpiricalChallengeTests {
         pvd[6] = 1
         let vol = Array("CHALLENGE_VOL".utf8)
         for i in 0..<vol.count { pvd[40 + i] = vol[i] }
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 20))
 
         // Write Terminator at Sector 17
         var term = [UInt8](repeating: 0, count: 2048)
@@ -145,7 +146,7 @@ struct ISO9660EmpiricalChallengeTests {
         pvd[6] = 1
         let pvdVol = Array("SHORT_ASCII".utf8)
         for i in 0..<pvdVol.count { pvd[40 + i] = pvdVol[i] }
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 22))
 
         // SVD (Joliet Level 3: %/E) at Sector 17
         var svd = [UInt8](repeating: 0, count: 2048)
@@ -193,7 +194,7 @@ struct ISO9660EmpiricalChallengeTests {
         pvd[0] = 1
         for i in 0..<5 { pvd[1 + i] = cd001[i] }
         pvd[6] = 1
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 30))
 
         // Sector 17: Boot Record Descriptor
         var bootRecord = [UInt8](repeating: 0, count: 2048)
@@ -234,7 +235,7 @@ struct ISO9660EmpiricalChallengeTests {
         catalog[43] = 0
 
         // 3. Section Header (64..95) for EFI
-        catalog[64] = 0x90 // Section Header
+        catalog[64] = 0x91 // Section Header
         catalog[65] = 0xEF // EFI Platform
         catalog[66] = 1    // 1 section entry following
 
@@ -247,14 +248,14 @@ struct ISO9660EmpiricalChallengeTests {
         catalog[106] = 0
         catalog[107] = 0
 
-        writeSector(fd: fd, sector: 20, data: catalog)
+        writeSector(fd: fd, sector: 20, data: ISOFixture.checksummed(catalog))
 
         let inspection = try ISO9660Parser.inspect(fileURL: url)
         #expect(inspection.isElToritoBootable)
         #expect(inspection.hasEFIBootImage)
         #expect(inspection.hasBIOSBootImage)
         #expect(inspection.efiBootCatalogLBA == 20)
-        #expect(inspection.bootEntries.count == 2)
+        try #require(inspection.bootEntries.count == 2)
 
         #expect(inspection.bootEntries[0].platformID == 0x00)
         #expect(inspection.bootEntries[0].isBootable)
@@ -282,7 +283,7 @@ struct ISO9660EmpiricalChallengeTests {
         pvd[0] = 1
         for i in 0..<5 { pvd[1 + i] = cd001[i] }
         pvd[6] = 1
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 20))
 
         var term = [UInt8](repeating: 0, count: 2048)
         term[0] = 255
@@ -301,6 +302,7 @@ struct ISO9660EmpiricalChallengeTests {
         mbr[510] = 0x55
         mbr[511] = 0xAA
         mbr[446 + 4] = 0x83
+        mbr[446 + 12] = 80
         writeBytes(fd: fd, offset: 0, data: mbr)
         inspection = try ISO9660Parser.inspect(fileURL: url)
         #expect(inspection.isIsohybrid)
@@ -310,6 +312,8 @@ struct ISO9660EmpiricalChallengeTests {
         mbr[510] = 0x55
         mbr[511] = 0xAA
         mbr[462 + 4] = 0xEF
+        mbr[462 + 8] = 64
+        mbr[462 + 12] = 16
         writeBytes(fd: fd, offset: 0, data: mbr)
         inspection = try ISO9660Parser.inspect(fileURL: url)
         #expect(inspection.isIsohybrid)
@@ -319,6 +323,7 @@ struct ISO9660EmpiricalChallengeTests {
         mbr[510] = 0x55
         mbr[511] = 0xAA
         mbr[478] = 0x80
+        mbr[478 + 12] = 80
         writeBytes(fd: fd, offset: 0, data: mbr)
         inspection = try ISO9660Parser.inspect(fileURL: url)
         #expect(inspection.isIsohybrid)
@@ -390,7 +395,7 @@ struct ISO9660EmpiricalChallengeTests {
         pvd[0] = 1
         for i in 0..<5 { pvd[1 + i] = cd001[i] }
         pvd[6] = 1
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 20))
 
         // Boot Record pointing to Sector 99999 (far beyond 20 sectors)
         var bootRecord = [UInt8](repeating: 0, count: 2048)
@@ -412,23 +417,20 @@ struct ISO9660EmpiricalChallengeTests {
         term[6] = 1
         writeSector(fd: fd, sector: 18, data: term)
 
-        // Must succeed without crashing, reporting isElToritoBootable but with no boot entries
+        // Must succeed without crashing, without inferring bootability from the pointer
         let inspection = try ISO9660Parser.inspect(fileURL: url)
-        #expect(inspection.isElToritoBootable)
+        #expect(!inspection.isElToritoBootable)
         #expect(!inspection.hasEFIBootImage)
         #expect(!inspection.hasBIOSBootImage)
         #expect(inspection.bootEntries.isEmpty)
     }
 
-    #if os(macOS)
-    // MARK: - Challenge 8: Toolchain Absence & In-Process Independence
+    // MARK: - Challenge 8: In-Process Inspection
 
-    @Test("BootMediaToolchain.installedQualified is nil when external 7zz is absent, but ISO inspection succeeds")
-    func testToolchainAbsenceAndInspectionReadiness() throws {
-        // Verify toolchain is not qualified/available without external 7zz binary
-        #expect(BootMediaToolchain.installedQualified == nil,
-                "Toolchain must be nil when /Library/Application Support/TernDrive/Providers/boot-media-local1/bin/7zz does not exist")
-
+    @Test("ISO metadata inspection is independent of the installed boot-media toolchain")
+    func testToolchainIndependentInspection() throws {
+        // The installed provider may be present or absent on a given Mac.
+        // This fixture exercises the native metadata API without checking either state.
         // Create a valid UEFI bootable ISO fixture
         let (url, fd) = try createTempISO(sectorCount: 25)
         defer {
@@ -443,7 +445,7 @@ struct ISO9660EmpiricalChallengeTests {
         pvd[6] = 1
         let vol = Array("NO_7ZZ_NEEDED".utf8)
         for i in 0..<vol.count { pvd[40 + i] = vol[i] }
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 25))
 
         var bootRecord = [UInt8](repeating: 0, count: 2048)
         bootRecord[0] = 0
@@ -468,7 +470,7 @@ struct ISO9660EmpiricalChallengeTests {
         catalog[32] = 0x88 // Bootable
         catalog[38] = 4
         catalog[40] = 22 // LBA
-        writeSector(fd: fd, sector: 20, data: catalog)
+        writeSector(fd: fd, sector: 20, data: ISOFixture.checksummed(catalog))
 
         // Inspection must succeed completely in pure Swift
         let inspection = try ISO9660Parser.inspect(fileURL: url)
@@ -476,11 +478,10 @@ struct ISO9660EmpiricalChallengeTests {
         #expect(inspection.isElToritoBootable)
         #expect(inspection.hasEFIBootImage)
         #expect(!inspection.hasBIOSBootImage)
-        #expect(inspection.bootEntries.count == 1)
+        try #require(inspection.bootEntries.count == 1)
         #expect(inspection.bootEntries[0].platformID == 0xEF)
         #expect(inspection.bootEntries[0].isBootable)
     }
-    #endif
 
     // MARK: - Challenge 9: Adversarial PVD Corruption & Loop Termination
 
@@ -523,7 +524,7 @@ struct ISO9660EmpiricalChallengeTests {
         pvd[0] = 1
         for i in 0..<5 { pvd[1 + i] = cd001[i] }
         pvd[6] = 1
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 25))
 
         var bootRecord = [UInt8](repeating: 0, count: 2048)
         bootRecord[0] = 0
@@ -548,6 +549,7 @@ struct ISO9660EmpiricalChallengeTests {
         catalog[31] = 0xAA
 
         catalog[32] = 0x88
+        catalog[38] = 4
         catalog[40] = 21
 
         // Fill remaining entries with 0x90 (section header indicator)
@@ -555,12 +557,12 @@ struct ISO9660EmpiricalChallengeTests {
             catalog[offset] = 0x90
             catalog[offset + 1] = 0xEF
         }
-        writeSector(fd: fd, sector: 20, data: catalog)
+        writeSector(fd: fd, sector: 20, data: ISOFixture.checksummed(catalog))
 
         // Must terminate safely when entryOffset + 32 reaches 2048
         let inspection = try ISO9660Parser.inspect(fileURL: url)
         #expect(inspection.isElToritoBootable)
-        #expect(inspection.hasEFIBootImage) // Recognized EFI from section headers
+        #expect(!inspection.hasEFIBootImage) // Headers alone are insufficient
         #expect(inspection.bootEntries.count == 1) // Only initial default boot entry was valid
     }
 }

@@ -13,12 +13,12 @@ struct ISO9660ParserTests {
     private func createTempISO(sectorCount: Int = 25) throws -> (URL, Int32) {
         let tempDir = FileManager.default.temporaryDirectory
         let url = tempDir.appendingPathComponent("test-\(UUID().uuidString).iso")
-        let fd = open(url.path, O_RDWR | O_CREAT | O_TRUNC | O_CLOEXEC, 0o600)
+        let fd = open(url.path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw ISO9660Parser.ISOParserError.readFailed }
-        // Pre-allocate zeroed sectors
-        let emptySector = [UInt8](repeating: 0, count: 2048)
-        for _ in 0..<sectorCount {
-            _ = write(fd, emptySector, 2048)
+        guard ftruncate(fd, off_t(sectorCount * ISOFixture.sectorSize)) == 0 else {
+            close(fd)
+            try? FileManager.default.removeItem(at: url)
+            throw ISO9660Parser.ISOParserError.readFailed
         }
         return (url, fd)
     }
@@ -28,7 +28,7 @@ struct ISO9660ParserTests {
         for i in 0..<min(data.count, 2048) {
             buf[i] = data[i]
         }
-        _ = pwrite(fd, buf, 2048, off_t(sector * 2048))
+        #expect(pwrite(fd, buf, 2048, off_t(sector * 2048)) == 2048)
     }
 
     @Test func testPVDParsing() throws {
@@ -53,18 +53,6 @@ struct ISO9660ParserTests {
         let volID = Array("TERNDRIVE_TEST".utf8)
         for i in 0..<volID.count { pvd[40 + i] = volID[i] }
 
-        // Block count LE at 80..<84: 5000 sectors
-        let blockCount: UInt32 = 5000
-        pvd[80] = UInt8(blockCount & 0xFF)
-        pvd[81] = UInt8((blockCount >> 8) & 0xFF)
-        pvd[82] = UInt8((blockCount >> 16) & 0xFF)
-        pvd[83] = UInt8((blockCount >> 24) & 0xFF)
-
-        // Block size LE at 128..<130: 2048 bytes
-        let blockSize: UInt16 = 2048
-        pvd[128] = UInt8(blockSize & 0xFF)
-        pvd[129] = UInt8((blockSize >> 8) & 0xFF)
-
         // Publisher ID at 318..<446
         let pubID = Array("TERNDRIVE PUBLISHING".utf8)
         for i in 0..<pubID.count { pvd[318 + i] = pubID[i] }
@@ -73,7 +61,7 @@ struct ISO9660ParserTests {
         let appID = Array("TERNDRIVE BOOT STUDIO".utf8)
         for i in 0..<appID.count { pvd[574 + i] = appID[i] }
 
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 20))
 
         // Sector 17: Terminator
         var term = [UInt8](repeating: 0, count: 2048)
@@ -87,7 +75,7 @@ struct ISO9660ParserTests {
         #expect(inspection.systemIdentifier == "TERNDRIVE_SYSTEM")
         #expect(inspection.publisherIdentifier == "TERNDRIVE PUBLISHING")
         #expect(inspection.applicationIdentifier == "TERNDRIVE BOOT STUDIO")
-        #expect(inspection.totalBytes == 5000 * 2048)
+        #expect(inspection.totalBytes == 20 * 2048)
         #expect(inspection.sectorSize == 2048)
         #expect(!inspection.isElToritoBootable)
         #expect(!inspection.isIsohybrid)
@@ -111,7 +99,7 @@ struct ISO9660ParserTests {
         pvd[6] = 1
         let asciiLabel = Array("SHORT_ASCII".utf8)
         for i in 0..<asciiLabel.count { pvd[40 + i] = asciiLabel[i] }
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 22))
 
         // Sector 17: SVD (Joliet, type code 2)
         var svd = [UInt8](repeating: 0, count: 2048)
@@ -145,7 +133,7 @@ struct ISO9660ParserTests {
     }
 
     @Test func testElToritoBootCatalogParsing() throws {
-        let (url, fd) = try createTempISO(sectorCount: 45)
+        let (url, fd) = try createTempISO(sectorCount: 760)
         defer {
             close(fd)
             try? FileManager.default.removeItem(at: url)
@@ -158,7 +146,7 @@ struct ISO9660ParserTests {
         pvd[0] = 1
         for i in 0..<5 { pvd[1 + i] = cd001[i] }
         pvd[6] = 1
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 760))
 
         // Sector 17: Boot Record Descriptor (Type 0)
         var bootRecord = [UInt8](repeating: 0, count: 2048)
@@ -207,6 +195,7 @@ struct ISO9660ParserTests {
         // Section Header (Bytes 64..95)
         catalog[64] = 0x91 // Header Indicator (0x91 = Final Section Header)
         catalog[65] = 0xEF // Platform ID: EFI
+        catalog[66] = 1 // Number of entries
 
         // Section Entry for EFI (Bytes 96..127)
         catalog[96] = 0x88 // Bootable indicator
@@ -220,13 +209,13 @@ struct ISO9660ParserTests {
         catalog[106] = UInt8((efiLBA >> 16) & 0xFF)
         catalog[107] = UInt8((efiLBA >> 24) & 0xFF)
 
-        writeSector(fd: fd, sector: 20, data: catalog)
+        writeSector(fd: fd, sector: 20, data: ISOFixture.checksummed(catalog))
 
         let inspection = try ISO9660Parser.inspect(fileURL: url)
         #expect(inspection.isElToritoBootable)
         #expect(inspection.hasBIOSBootImage)
         #expect(inspection.hasEFIBootImage)
-        #expect(inspection.bootEntries.count == 2)
+        try #require(inspection.bootEntries.count == 2)
 
         let initialEntry = inspection.bootEntries[0]
         #expect(initialEntry.platformID == 0x00)
@@ -242,7 +231,7 @@ struct ISO9660ParserTests {
     }
 
     @Test func testIsohybridMBRSectorDetection() throws {
-        let (url, fd) = try createTempISO(sectorCount: 20)
+        let (url, fd) = try createTempISO(sectorCount: 5736)
         defer {
             close(fd)
             try? FileManager.default.removeItem(at: url)
@@ -280,7 +269,7 @@ struct ISO9660ParserTests {
         pvd[6] = 1
         let volLabel = Array("HYBRID_LINUX".utf8)
         for i in 0..<volLabel.count { pvd[40 + i] = volLabel[i] }
-        writeSector(fd: fd, sector: 16, data: pvd)
+        writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 5736))
 
         // Sector 17: Terminator
         var term = [UInt8](repeating: 0, count: 2048)
@@ -328,7 +317,7 @@ struct ISO9660ParserTests {
         pvd[0] = 1
         for i in 0..<5 { pvd[1 + i] = cd001[i] }
         pvd[6] = 1
-        writeSector(fd: cfd, sector: 16, data: pvd)
+        writeSector(fd: cfd, sector: 16, data: ISOFixture.primary(pvd, sectors: 20))
 
         var bootRec = [UInt8](repeating: 0, count: 2048)
         bootRec[0] = 0
@@ -350,7 +339,7 @@ struct ISO9660ParserTests {
         writeSector(fd: cfd, sector: 18, data: term)
 
         let safeInspection = try ISO9660Parser.inspect(fileURL: corruptCatURL)
-        #expect(safeInspection.isElToritoBootable)
+        #expect(!safeInspection.isElToritoBootable)
         #expect(!safeInspection.hasEFIBootImage)
         #expect(!safeInspection.hasBIOSBootImage)
         #expect(safeInspection.bootEntries.isEmpty)
@@ -396,11 +385,12 @@ struct ISO9660ParserTests {
         pvd[6] = 1
         let pvdName = Array("VALID_PVD".utf8)
         for i in 0..<pvdName.count { pvd[40 + i] = pvdName[i] }
-        writeSector(fd: truncFD, sector: 16, data: pvd)
+        writeSector(fd: truncFD, sector: 16, data: ISOFixture.primary(pvd, sectors: 18))
         // Truncate file so sector 17 only has 100 bytes
         ftruncate(truncFD, off_t(17 * 2048 + 100))
-        let truncInspection = try ISO9660Parser.inspect(fileURL: truncDescURL)
-        #expect(truncInspection.volumeIdentifier == "VALID_PVD")
+        #expect(throws: ISO9660Parser.ISOParserError.invalidDescriptorSignature) {
+            try ISO9660Parser.inspect(fileURL: truncDescURL)
+        }
 
         // 4. Invalid / unknown descriptor types (type 3, 42, 254) with valid CD001 magic
         let (unkURL, unkFD) = try createTempISO(sectorCount: 22)
@@ -408,7 +398,7 @@ struct ISO9660ParserTests {
             close(unkFD)
             try? FileManager.default.removeItem(at: unkURL)
         }
-        writeSector(fd: unkFD, sector: 16, data: pvd)
+        writeSector(fd: unkFD, sector: 16, data: ISOFixture.primary(pvd, sectors: 22, rootSector: 21))
         for (idx, unkType) in [UInt8(3), UInt8(42), UInt8(254)].enumerated() {
             var unkDesc = [UInt8](repeating: 0, count: 2048)
             unkDesc[0] = unkType
@@ -430,15 +420,16 @@ struct ISO9660ParserTests {
             close(nsFD)
             try? FileManager.default.removeItem(at: nsURL)
         }
-        writeSector(fd: nsFD, sector: 16, data: pvd)
+        writeSector(fd: nsFD, sector: 16, data: ISOFixture.primary(pvd, sectors: 20))
         var beaDesc = [UInt8](repeating: 0, count: 2048)
         beaDesc[0] = 0
         let bea = Array("BEA01".utf8)
         for i in 0..<5 { beaDesc[1 + i] = bea[i] }
         writeSector(fd: nsFD, sector: 17, data: beaDesc)
         writeSector(fd: nsFD, sector: 18, data: term)
-        let nsInspection = try ISO9660Parser.inspect(fileURL: nsURL)
-        #expect(nsInspection.volumeIdentifier == "VALID_PVD")
+        #expect(throws: ISO9660Parser.ISOParserError.invalidDescriptorSignature) {
+            try ISO9660Parser.inspect(fileURL: nsURL)
+        }
 
         // 6. Immediate terminator at Sector 16: throws missingPrimaryVolumeDescriptor
         let (termURL, termFD) = try createTempISO(sectorCount: 18)
@@ -457,17 +448,18 @@ struct ISO9660ParserTests {
             close(maxFD)
             try? FileManager.default.removeItem(at: maxURL)
         }
-        writeSector(fd: maxFD, sector: 16, data: pvd)
+        writeSector(fd: maxFD, sector: 16, data: ISOFixture.primary(pvd, sectors: 75, rootSector: 71))
         for s in 17..<70 {
             var repDesc = [UInt8](repeating: 0, count: 2048)
             repDesc[0] = 254
             for i in 0..<5 { repDesc[1 + i] = cd001[i] }
             writeSector(fd: maxFD, sector: s, data: repDesc)
         }
-        let maxInspection = try ISO9660Parser.inspect(fileURL: maxURL)
-        #expect(maxInspection.volumeIdentifier == "VALID_PVD")
+        #expect(throws: ISO9660Parser.ISOParserError.invalidDescriptorSignature) {
+            try ISO9660Parser.inspect(fileURL: maxURL)
+        }
 
-        // 8. PVD with 0 blockCount and 0 blockSize defaults totalBytes to file size
+        // 8. PVD with 0 blockCount and 0 blockSize cannot establish a volume
         let (zeroURL, zeroFD) = try createTempISO(sectorCount: 18)
         defer {
             close(zeroFD)
@@ -478,8 +470,9 @@ struct ISO9660ParserTests {
         zeroPvd[128] = 0; zeroPvd[129] = 0
         writeSector(fd: zeroFD, sector: 16, data: zeroPvd)
         writeSector(fd: zeroFD, sector: 17, data: term)
-        let zeroInspection = try ISO9660Parser.inspect(fileURL: zeroURL)
-        #expect(zeroInspection.totalBytes == UInt64(18 * 2048))
+        #expect(throws: ISO9660Parser.ISOParserError.invalidDescriptorSignature) {
+            try ISO9660Parser.inspect(fileURL: zeroURL)
+        }
     }
 
     @Test func testStressJolietSVDEdgeCases() throws {
@@ -493,7 +486,7 @@ struct ISO9660ParserTests {
             pvd[6] = 1
             let asciiName = Array("BASE_ISO".utf8)
             for i in 0..<asciiName.count { pvd[40 + i] = asciiName[i] }
-            writeSector(fd: fd, sector: 16, data: pvd)
+            writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 22))
 
             var term = [UInt8](repeating: 0, count: 2048)
             term[0] = 255
@@ -581,7 +574,7 @@ struct ISO9660ParserTests {
             #expect(inspection.volumeIdentifier == "BASE_ISO")
         }
 
-        // 5. Zero escape sequence (0x00, 0x00, 0x00): accepted as legacy Joliet
+        // 5. Zero escape sequence (0x00, 0x00, 0x00): not a Joliet escape
         do {
             let (url, fd) = try makeBaseISO()
             defer { close(fd); try? FileManager.default.removeItem(at: url) }
@@ -597,7 +590,8 @@ struct ISO9660ParserTests {
             }
             writeSector(fd: fd, sector: 17, data: svd)
             let inspection = try ISO9660Parser.inspect(fileURL: url)
-            #expect(inspection.jolietVolumeIdentifier == legacyName)
+            #expect(inspection.jolietVolumeIdentifier == nil)
+            #expect(inspection.volumeIdentifier == "BASE_ISO")
         }
 
         // 6. Empty / all-spaces Joliet label: ignored, keeps PVD label
@@ -632,7 +626,7 @@ struct ISO9660ParserTests {
             svd[42] = 0x00; svd[43] = 0x41
             writeSector(fd: fd, sector: 17, data: svd)
             let inspection = try ISO9660Parser.inspect(fileURL: url)
-            #expect(inspection.jolietVolumeIdentifier != nil)
+            #expect(inspection.jolietVolumeIdentifier == nil)
         }
     }
 
@@ -640,12 +634,12 @@ struct ISO9660ParserTests {
         let cd001 = Array("CD001".utf8)
 
         func makeBootableBaseISO(catalogLBA: UInt32 = 20) throws -> (URL, Int32) {
-            let (url, fd) = try createTempISO(sectorCount: 30)
+            let (url, fd) = try createTempISO(sectorCount: 202)
             var pvd = [UInt8](repeating: 0, count: 2048)
             pvd[0] = 1
             for i in 0..<5 { pvd[1 + i] = cd001[i] }
             pvd[6] = 1
-            writeSector(fd: fd, sector: 16, data: pvd)
+            writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 202))
 
             var bootRecord = [UInt8](repeating: 0, count: 2048)
             bootRecord[0] = 0
@@ -674,9 +668,9 @@ struct ISO9660ParserTests {
             var catalog = [UInt8](repeating: 0, count: 2048)
             catalog[0] = 0x02
             catalog[30] = 0x55; catalog[31] = 0xAA
-            writeSector(fd: fd, sector: 20, data: catalog)
+            writeSector(fd: fd, sector: 20, data: ISOFixture.checksummed(catalog))
             let inspection = try ISO9660Parser.inspect(fileURL: url)
-            #expect(inspection.isElToritoBootable)
+            #expect(!inspection.isElToritoBootable)
             #expect(!inspection.hasBIOSBootImage)
             #expect(!inspection.hasEFIBootImage)
             #expect(inspection.bootEntries.isEmpty)
@@ -688,9 +682,9 @@ struct ISO9660ParserTests {
             var catalog = [UInt8](repeating: 0, count: 2048)
             catalog[0] = 0x01
             catalog[30] = 0x00; catalog[31] = 0x00
-            writeSector(fd: fd, sector: 20, data: catalog)
+            writeSector(fd: fd, sector: 20, data: ISOFixture.checksummed(catalog))
             let inspection = try ISO9660Parser.inspect(fileURL: url)
-            #expect(inspection.isElToritoBootable)
+            #expect(!inspection.isElToritoBootable)
             #expect(inspection.bootEntries.isEmpty)
         }
 
@@ -701,13 +695,13 @@ struct ISO9660ParserTests {
             var catalog = [UInt8](repeating: 0, count: 2048)
             catalog[0] = 0x01; catalog[30] = 0x55; catalog[31] = 0xAA
             catalog[32] = 0x88
+            catalog[38] = 4
             catalog[40] = 30
             catalog[64] = 0x42
-            writeSector(fd: fd, sector: 20, data: catalog)
+            writeSector(fd: fd, sector: 20, data: ISOFixture.checksummed(catalog))
             let inspection = try ISO9660Parser.inspect(fileURL: url)
             #expect(inspection.hasBIOSBootImage)
-            #expect(inspection.bootEntries.count == 2)
-            #expect(!inspection.bootEntries[1].isBootable)
+            #expect(inspection.bootEntries.count == 1) // Retain only the default entry.
         }
 
         // 3. Consecutive empty section headers (0x90 followed immediately by 0x91)
@@ -717,14 +711,15 @@ struct ISO9660ParserTests {
             var catalog = [UInt8](repeating: 0, count: 2048)
             catalog[0] = 0x01; catalog[30] = 0x55; catalog[31] = 0xAA
             catalog[32] = 0x88
+            catalog[38] = 4
             catalog[40] = 30
             catalog[64] = 0x90
             catalog[65] = 0xEF
             catalog[96] = 0x91
             catalog[97] = 0x00
-            writeSector(fd: fd, sector: 20, data: catalog)
+            writeSector(fd: fd, sector: 20, data: ISOFixture.checksummed(catalog))
             let inspection = try ISO9660Parser.inspect(fileURL: url)
-            #expect(inspection.hasEFIBootImage)
+            #expect(!inspection.hasEFIBootImage)
             #expect(inspection.hasBIOSBootImage)
             #expect(inspection.bootEntries.count == 1)
         }
@@ -735,23 +730,24 @@ struct ISO9660ParserTests {
             defer { close(fd); try? FileManager.default.removeItem(at: url) }
             var catalog = [UInt8](repeating: 0, count: 2048)
             catalog[0] = 0x01; catalog[30] = 0x55; catalog[31] = 0xAA
-            catalog[32] = 0x88; catalog[40] = 30
+            catalog[32] = 0x88; catalog[38] = 4; catalog[40] = 30
 
             // Offset 64: EFI section header
-            catalog[64] = 0x90; catalog[65] = 0xEF
+            catalog[64] = 0x90; catalog[65] = 0xEF; catalog[66] = 3
             for i in 0..<3 {
                 let off = 96 + i * 32
                 catalog[off] = 0x88
                 catalog[off + 8] = UInt8(100 + i)
             }
             // Offset 192: BIOS section header
-            catalog[192] = 0x91; catalog[193] = 0x00
+            catalog[192] = 0x91; catalog[193] = 0x00; catalog[194] = 2
             for i in 0..<2 {
                 let off = 224 + i * 32
                 catalog[off] = 0x88
+                catalog[off + 6] = 4
                 catalog[off + 8] = UInt8(200 + i)
             }
-            writeSector(fd: fd, sector: 20, data: catalog)
+            writeSector(fd: fd, sector: 20, data: ISOFixture.checksummed(catalog))
             let inspection = try ISO9660Parser.inspect(fileURL: url)
             #expect(inspection.hasEFIBootImage)
             #expect(inspection.hasBIOSBootImage)
@@ -780,7 +776,7 @@ struct ISO9660ParserTests {
             pvd[0] = 1
             for i in 0..<5 { pvd[1 + i] = cd001[i] }
             pvd[6] = 1
-            writeSector(fd: fd, sector: 16, data: pvd)
+            writeSector(fd: fd, sector: 16, data: ISOFixture.primary(pvd, sectors: 20))
 
             var term = [UInt8](repeating: 0, count: 2048)
             term[0] = 255
@@ -817,7 +813,7 @@ struct ISO9660ParserTests {
             let (url, fd) = try makeISOWithMBR(mbr: mbr)
             defer { close(fd); try? FileManager.default.removeItem(at: url) }
             let inspection = try ISO9660Parser.inspect(fileURL: url)
-            #expect(inspection.isIsohybrid)
+            #expect(!inspection.isIsohybrid)
         }
 
         // 4. Sector 0 has valid 0x55AA, partition 1 has pType = 0x83 (Linux)
@@ -828,7 +824,7 @@ struct ISO9660ParserTests {
             let (url, fd) = try makeISOWithMBR(mbr: mbr)
             defer { close(fd); try? FileManager.default.removeItem(at: url) }
             let inspection = try ISO9660Parser.inspect(fileURL: url)
-            #expect(inspection.isIsohybrid)
+            #expect(!inspection.isIsohybrid)
         }
 
         // 5. Sector 0 has valid 0x55AA, partition 2 has pType = 0xEF (EFI)
@@ -839,7 +835,7 @@ struct ISO9660ParserTests {
             let (url, fd) = try makeISOWithMBR(mbr: mbr)
             defer { close(fd); try? FileManager.default.removeItem(at: url) }
             let inspection = try ISO9660Parser.inspect(fileURL: url)
-            #expect(inspection.isIsohybrid)
+            #expect(!inspection.isIsohybrid)
         }
 
         // 6. Sector 0 has valid 0x55AA, partition 3 has pType = 0x07 (exFAT/NTFS) with sector count > 0

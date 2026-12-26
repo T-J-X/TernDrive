@@ -195,13 +195,14 @@ public enum MultiBootMediaEngine {
 
     /// Calculates multi-boot partition layout with a 32 MiB ESP and remainder for Data/ISOs.
     public static func calculateLayout(diskSizeBytes: UInt64, sectorSize: UInt32 = 512) -> MultiBootGeometry? {
-        guard diskSizeBytes >= 1024 * 1024 * 1024, sectorSize == 512 || sectorSize == 4096 else { return nil }
+        guard diskSizeBytes >= 1024 * 1024 * 1024, sectorSize == 512 || sectorSize == 4096,
+              diskSizeBytes.isMultiple(of: UInt64(sectorSize)) else { return nil }
 
         let totalSectors = diskSizeBytes / UInt64(sectorSize)
         let espSizeBytes: UInt64 = 32 * 1024 * 1024 // 32 MiB
         let espSectors = espSizeBytes / UInt64(sectorSize)
 
-        let espStart: UInt64 = 2048 // 1 MiB alignment
+        let espStart: UInt64 = (1024 * 1024) / UInt64(sectorSize) // 1 MiB on both 512-byte and 4 KiB media
         let dataStart: UInt64 = espStart + espSectors // Aligned to boundary
         let gptReservedSectors: UInt64 = 34
 
