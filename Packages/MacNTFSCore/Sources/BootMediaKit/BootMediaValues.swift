@@ -94,7 +94,9 @@ public struct BootImageDescriptor: Codable, Equatable, Sendable {
         guard ranges[0].offset == 0 else { throw BootMediaError.invalidLayout }
         switch kind {
         case .linuxHybrid:
-            guard ranges.count == 1, ranges[0].byteCount == logicalByteCount else {
+            // Raw mode copies the reviewed source byte for byte.
+            guard ranges.count == 1, ranges[0].byteCount == logicalByteCount,
+                  ranges[0].sha256 == sourceISOHash else {
                 throw BootMediaError.invalidLayout
             }
         case .windowsUEFIGPT, .isoFAT32GPT:

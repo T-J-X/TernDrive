@@ -191,7 +191,7 @@ private struct FlashHarness: Sendable {
     let clock: FlashClock
     let image = BootImageDescriptor(kind: .linuxHybrid, logicalByteCount: 4096,
         ranges: [.init(offset: 0, byteCount: 4096, sha256: String(repeating: "a", count: 64))],
-        sourceISOHash: String(repeating: "b", count: 64))
+        sourceISOHash: String(repeating: "a", count: 64))
 
     static func make(recover: Bool = true) async throws -> Self {
         let file = try FlashFile(), environment = FlashEnvironment(), journal = FlashJournal()
