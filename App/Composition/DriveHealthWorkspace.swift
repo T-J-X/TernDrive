@@ -15,12 +15,12 @@ struct DriveHealthWorkspace: View {
                             Text("\(disk.displayName) · \(disk.identity.bsdName)").tag(Optional(disk.identity))
                         }
                     }
-                    .disabled(catalog.isRefreshing)
+                    .disabled(catalog.isRefreshing || model.blocksDiskOperations || model.isInspecting)
                     .accessibilityIdentifier("health.drive-picker")
                     Button("Refresh", systemImage: "arrow.clockwise") {
                         Task { await catalog.refresh() }
                     }
-                    .disabled(catalog.isRefreshing)
+                    .disabled(catalog.isRefreshing || model.blocksDiskOperations || model.isInspecting)
                     .accessibilityIdentifier("health.refresh-devices")
                 }
                 Text("Drive Health reads the selected device’s reported information. Some USB bridges and drives do not expose SMART data.")

@@ -2,539 +2,251 @@ import Darwin
 import DiskDomain
 import Foundation
 
-/// Result of a completed direct unbuffered storage benchmark.
-public struct StorageBenchmarkResult: Sendable, Equatable, Codable {
-    public let sequentialReadMBs: Double
-    public let sequentialWriteMBs: Double?
-    public let bytesSampled: UInt64
-    public let elapsedSeconds: Double
-    public let timestamp: Date
-
-    public init(
-        sequentialReadMBs: Double,
-        sequentialWriteMBs: Double? = nil,
-        bytesSampled: UInt64,
-        elapsedSeconds: Double,
-        timestamp: Date = Date()
-    ) {
-        self.sequentialReadMBs = sequentialReadMBs
-        self.sequentialWriteMBs = sequentialWriteMBs
-        self.bytesSampled = bytesSampled
-        self.elapsedSeconds = elapsedSeconds
-        self.timestamp = timestamp
-    }
-}
-
-/// Operational phase of a storage benchmark execution.
-public enum BenchmarkPhase: String, Sendable, Codable, CaseIterable {
-    case preparing
-    case reading
-    case writing
-    case completed
-}
-
-/// Real-time progress observation emitted during benchmark sampling.
-public struct StorageBenchmarkProgress: Sendable, Equatable {
-    public let phase: BenchmarkPhase
-    public let currentSpeedMBs: Double
-    public let fraction: Double
-    public let bytesProcessed: UInt64
-    public let totalBytes: UInt64
-
-    public init(
-        phase: BenchmarkPhase,
-        currentSpeedMBs: Double,
-        fraction: Double,
-        bytesProcessed: UInt64,
-        totalBytes: UInt64
-    ) {
-        self.phase = phase
-        self.currentSpeedMBs = currentSpeedMBs
-        self.fraction = fraction
-        self.bytesProcessed = bytesProcessed
-        self.totalBytes = totalBytes
-    }
-}
-
-/// Specific, presentation-safe errors during storage benchmarking.
-public enum StorageBenchmarkError: Error, Sendable, Equatable, LocalizedError {
-    case invalidLocation
-    case fileOpenFailed(Int32)
-    case memoryAllocationFailed(Int32)
-    case readFailed(Int32)
-    case writeFailed(Int32)
-    case cancelled
-    case targetTooSmall
-
-    public var errorDescription: String? {
-        switch self {
-        case .invalidLocation:
-            return "No valid mount directory or readable file was provided for storage benchmarking."
-        case .fileOpenFailed(let code):
-            return "Failed to open benchmark target (POSIX error \(code))."
-        case .memoryAllocationFailed(let code):
-            return "Failed to allocate page-aligned benchmark memory buffer (error \(code))."
-        case .readFailed(let code):
-            return "Read benchmark failed (POSIX error \(code))."
-        case .writeFailed(let code):
-            return "Write benchmark failed (POSIX error \(code))."
-        case .cancelled:
-            return "Storage benchmark was cancelled."
-        case .targetTooSmall:
-            return "Benchmark target does not contain sufficient data to sample."
-        }
-    }
-}
-
-/// Direct I/O Pure Swift storage benchmark engine.
-///
-/// Bypasses the macOS Unified Buffer Cache (UBC) using POSIX `fcntl(fd, F_NOCACHE, 1)`
-/// and page-aligned 1 MiB chunk buffers allocated via `posix_memalign`.
-///
-/// Safety Invariants:
-/// - Strictly zero writes to raw block devices or partition tables.
-/// - Writes exclusively use temporary files (`.terndrive-benchmark-<UUID>.tmp`) on mounted directories
-///   with immediate `defer { close(fd); unlink(tempPath) }` cleanup.
-/// - Sequential reads use non-destructive `pread` with zero mutation risk.
+/// Ordinary-user file I/O only. The app reviews a helper-issued volume and
+/// revalidates it on both sides of sampling. No pathname is reopened for readback.
 public enum StorageBenchmarkEngine: Sendable {
-    /// Default buffer chunk size: 1 MiB (1,048,576 bytes).
-    public static let standardChunkSize: Int = 1_048_576
+    public static let standardChunkSize = BenchmarkSample.chunkSize
+    public static let memoryPageAlignment = 4_096
+    public static let defaultSampleBytes = StorageBenchmarkTarget.sampleBytes
 
-    /// Page alignment boundary for direct I/O: 4,096 bytes.
-    public static let memoryPageAlignment: Int = 4096
-
-    /// Default sample size: 64 MiB (67,108,864 bytes).
-    public static let defaultSampleBytes: UInt64 = 67_108_864
-
-    /// Allocates a page-aligned memory buffer suitable for direct unbuffered I/O.
     public static func allocateAlignedBuffer(
-        size: Int = standardChunkSize,
-        alignment: Int = memoryPageAlignment
+        size: Int = standardChunkSize, alignment: Int = memoryPageAlignment
     ) throws -> UnsafeMutableRawPointer {
-        var ptr: UnsafeMutableRawPointer?
-        let err = posix_memalign(&ptr, alignment, size)
-        guard err == 0, let allocated = ptr else {
-            throw StorageBenchmarkError.memoryAllocationFailed(err)
+        guard size > 0, alignment >= MemoryLayout<UnsafeRawPointer>.size, alignment.nonzeroBitCount == 1 else {
+            throw StorageBenchmarkError.memoryAllocationFailed(EINVAL)
         }
-        return allocated
+        var pointer: UnsafeMutableRawPointer?
+        let error = posix_memalign(&pointer, alignment, size)
+        guard error == 0, let pointer else { throw StorageBenchmarkError.memoryAllocationFailed(error) }
+        return pointer
     }
 
-    /// Safely deallocates a memory buffer previously allocated by `allocateAlignedBuffer`.
-    public static func deallocateAlignedBuffer(_ ptr: UnsafeMutableRawPointer) {
-        free(ptr)
-    }
+    public static func deallocateAlignedBuffer(_ pointer: UnsafeMutableRawPointer) { free(pointer) }
 
-    /// Enables direct unbuffered I/O on an open file descriptor by disabling the Darwin UBC cache.
     @discardableResult
     public static func enableDirectIO(fd: Int32) -> Bool {
         Darwin.fcntl(fd, F_NOCACHE, 1) == 0
     }
 
-    /// Measures non-destructive sequential read throughput from a file or device descriptor.
-    ///
-    /// - Parameters:
-    ///   - fileURL: Target file or block device URL to sample.
-    ///   - sampleBytes: Number of bytes to read sequentially.
-    ///   - progress: Callback streaming real-time throughput metrics.
-    /// - Returns: Tuple of measured speed in MB/s, elapsed seconds, and actual bytes read.
-    public static func benchmarkRead(
-        fileURL: URL,
-        sampleBytes: UInt64 = defaultSampleBytes,
-        progress: @Sendable (StorageBenchmarkProgress) -> Void = { _ in }
-    ) async throws -> (speedMBs: Double, elapsedSeconds: Double, bytesRead: UInt64) {
-        let path = fileURL.path(percentEncoded: false)
-        let fd = Darwin.open(path, O_RDONLY | O_CLOEXEC)
-        guard fd >= 0 else {
-            throw StorageBenchmarkError.fileOpenFailed(errno)
-        }
-        defer { Darwin.close(fd) }
-
-        _ = enableDirectIO(fd: fd)
-
-        let bufferSize = min(standardChunkSize, Int(min(sampleBytes, UInt64(standardChunkSize))))
-        let buffer = try allocateAlignedBuffer(size: bufferSize, alignment: memoryPageAlignment)
-        defer { deallocateAlignedBuffer(buffer) }
-
-        progress(StorageBenchmarkProgress(
-            phase: .reading,
-            currentSpeedMBs: 0.0,
-            fraction: 0.0,
-            bytesProcessed: 0,
-            totalBytes: sampleBytes
-        ))
-
-        let clock = ContinuousClock()
-        let start = clock.now
-        var totalBytesRead: UInt64 = 0
-
-        while totalBytesRead < sampleBytes {
-            try Task.checkCancellation()
-
-            let toRead = Int(min(UInt64(bufferSize), sampleBytes - totalBytesRead))
-            let count = Darwin.pread(fd, buffer, toRead, off_t(totalBytesRead))
-
-            if count < 0 {
-                throw StorageBenchmarkError.readFailed(errno)
-            }
-            if count == 0 {
-                // End of file encountered before reaching sampleBytes
-                break
-            }
-
-            totalBytesRead += UInt64(count)
-
-            let elapsed = clock.now - start
-            let elapsedSec = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-            let currentSpeed = elapsedSec > 0 ? (Double(totalBytesRead) / 1_048_576.0) / max(elapsedSec, 1e-6) : 0.0
-            let fraction = Double(totalBytesRead) / Double(sampleBytes)
-
-            progress(StorageBenchmarkProgress(
-                phase: .reading,
-                currentSpeedMBs: currentSpeed,
-                fraction: min(1.0, fraction),
-                bytesProcessed: totalBytesRead,
-                totalBytes: sampleBytes
-            ))
-        }
-
-        guard totalBytesRead > 0 else {
-            throw StorageBenchmarkError.targetTooSmall
-        }
-
-        let totalDuration = clock.now - start
-        let totalElapsedSec = Double(totalDuration.components.seconds) + Double(totalDuration.components.attoseconds) / 1e18
-        let finalSpeedMBs = totalElapsedSec > 0 ? (Double(totalBytesRead) / 1_048_576.0) / max(totalElapsedSec, 1e-6) : 0.0
-
-        return (speedMBs: finalSpeedMBs, elapsedSeconds: totalElapsedSec, bytesRead: totalBytesRead)
-    }
-
-    /// Measures non-destructive sequential write throughput on a mounted directory.
-    ///
-    /// Creates a dedicated `.terndrive-benchmark-<UUID>.tmp` file, streams aligned 1 MiB chunk writes,
-    /// flushes to disk via `fsync`, measures elapsed time, and guarantees immediate deletion in `defer`.
-    ///
-    /// - Parameters:
-    ///   - mountURL: Directory URL of a mounted volume to benchmark.
-    ///   - sampleBytes: Number of bytes to write.
-    ///   - progress: Callback streaming real-time throughput metrics.
-    /// - Returns: Tuple of measured speed in MB/s, elapsed seconds, and bytes written.
-    public static func benchmarkWrite(
-        toDirectory mountURL: URL,
-        sampleBytes: UInt64 = defaultSampleBytes,
-        progress: @Sendable (StorageBenchmarkProgress) -> Void = { _ in }
-    ) async throws -> (speedMBs: Double, elapsedSeconds: Double, bytesWritten: UInt64) {
-        let directoryPath = mountURL.path(percentEncoded: false)
-
-        // Strict physical device protection: Refuse raw block devices or device nodes
-        guard !directoryPath.hasPrefix("/dev/") else {
-            throw StorageBenchmarkError.invalidLocation
-        }
-
-        var isDir: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: directoryPath, isDirectory: &isDir), isDir.boolValue else {
-            throw StorageBenchmarkError.invalidLocation
-        }
-
-        let tempName = ".terndrive-benchmark-\(UUID().uuidString).tmp"
-        let tempFileURL = mountURL.appendingPathComponent(tempName)
-        let tempPath = tempFileURL.path(percentEncoded: false)
-
-        let fd = Darwin.open(tempPath, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
-        guard fd >= 0 else {
-            throw StorageBenchmarkError.fileOpenFailed(errno)
-        }
-
-        // Guaranteed cleanup of temporary file and descriptor
-        var openFD: Int32? = fd
-        defer {
-            if let f = openFD {
-                Darwin.close(f)
-            }
-            Darwin.unlink(tempPath)
-        }
-
-        _ = enableDirectIO(fd: fd)
-
-        let bufferSize = min(standardChunkSize, Int(min(sampleBytes, UInt64(standardChunkSize))))
-        let buffer = try allocateAlignedBuffer(size: bufferSize, alignment: memoryPageAlignment)
-        defer { deallocateAlignedBuffer(buffer) }
-
-        // Fill buffer with a non-zero test pattern to prevent inline filesystem compression
-        memset(buffer, 0x5A, bufferSize)
-
-        progress(StorageBenchmarkProgress(
-            phase: .writing,
-            currentSpeedMBs: 0.0,
-            fraction: 0.0,
-            bytesProcessed: 0,
-            totalBytes: sampleBytes
-        ))
-
-        let clock = ContinuousClock()
-        let start = clock.now
-        var totalBytesWritten: UInt64 = 0
-
-        while totalBytesWritten < sampleBytes {
-            try Task.checkCancellation()
-
-            let toWrite = Int(min(UInt64(bufferSize), sampleBytes - totalBytesWritten))
-            let count = Darwin.pwrite(fd, buffer, toWrite, off_t(totalBytesWritten))
-
-            if count < 0 {
-                throw StorageBenchmarkError.writeFailed(errno)
-            }
-            if count == 0 {
-                throw StorageBenchmarkError.writeFailed(ENOSPC)
-            }
-
-            totalBytesWritten += UInt64(count)
-
-            let elapsed = clock.now - start
-            let elapsedSec = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-            let currentSpeed = elapsedSec > 0 ? (Double(totalBytesWritten) / 1_048_576.0) / max(elapsedSec, 1e-6) : 0.0
-            let fraction = Double(totalBytesWritten) / Double(sampleBytes)
-
-            progress(StorageBenchmarkProgress(
-                phase: .writing,
-                currentSpeedMBs: currentSpeed,
-                fraction: min(1.0, fraction),
-                bytesProcessed: totalBytesWritten,
-                totalBytes: sampleBytes
-            ))
-        }
-
-        // Force physical storage flush before stopping the timer
-        guard Darwin.fsync(fd) == 0 else {
-            throw StorageBenchmarkError.writeFailed(errno)
-        }
-
-        let totalDuration = clock.now - start
-        let totalElapsedSec = Double(totalDuration.components.seconds) + Double(totalDuration.components.attoseconds) / 1e18
-        let finalSpeedMBs = totalElapsedSec > 0 ? (Double(totalBytesWritten) / 1_048_576.0) / max(totalElapsedSec, 1e-6) : 0.0
-
-        Darwin.close(fd)
-        openFD = nil
-
-        return (speedMBs: finalSpeedMBs, elapsedSeconds: totalElapsedSec, bytesWritten: totalBytesWritten)
-    }
-
-    /// Combined sequential benchmark orchestrator.
-    ///
-    /// - If `mountURL` is provided:
-    ///   Performs a non-destructive write benchmark creating a `.terndrive-benchmark-<UUID>.tmp` file,
-    ///   flushes with `fsync`, benchmarks read performance from that file using Direct I/O, and
-    ///   immediately unlinks the temporary file in `defer`.
-    /// - If only `fileURL` is provided:
-    ///   Performs a strictly non-destructive sequential read benchmark.
-    ///
-    /// - Parameters:
-    ///   - mountURL: Directory URL of a mounted volume to benchmark write and read.
-    ///   - fileURL: Optional file URL for read-only benchmarking.
-    ///   - sampleBytes: Number of bytes to sample (default: 64 MiB).
-    ///   - progress: Callback streaming real-time throughput metrics.
-    /// - Returns: Complete `StorageBenchmarkResult` with verified Direct I/O metrics.
-    public static func run(
-        mountURL: URL? = nil,
-        fileURL: URL? = nil,
-        sampleBytes: UInt64 = defaultSampleBytes,
+    /// The sole app-facing write entry point. A path or a health report alone
+    /// cannot select a directory. Refresh the same helper identity after opening
+    /// the mount and again before accepting any measured result.
+    @concurrent public static func run(
+        reviewed target: StorageBenchmarkTarget,
+        refresh: @Sendable () async throws -> CatalogSnapshot,
         progress: @Sendable (StorageBenchmarkProgress) -> Void = { _ in }
     ) async throws -> StorageBenchmarkResult {
-        guard mountURL != nil || fileURL != nil else {
+        let sample = try BenchmarkSample(bytes: defaultSampleBytes, mode: .writeThenRead)
+        try admitProcess()
+        let volume = URL(fileURLWithPath: target.mount.mountPath, isDirectory: true)
+        let directory = try openDirectory(BenchmarkSample.components(volume))
+        defer { close(directory) }
+        try target.validate(filesystem(directory), userID: getuid(), needsSpace: true)
+        let result = try await target.withCurrentMount(userID: getuid(), refresh: refresh) {
+            try scratch(in: directory, target: target, sample: sample, progress: progress)
+        }
+        try target.validate(filesystem(directory), userID: getuid(), needsSpace: false)
+        try Task.checkCancellation()
+        announceCompletion(result, progress: progress)
+        return result
+    }
+
+    /// Read an explicitly supplied, regular local file. Never open a raw device,
+    /// a FIFO or a symlink. A short source may be sampled up to its original EOF.
+    @concurrent public static func benchmarkRead(
+        fileURL: URL, sampleBytes: UInt64 = defaultSampleBytes,
+        progress: @Sendable (StorageBenchmarkProgress) -> Void = { _ in }
+    ) async throws -> (speedMBs: Double, elapsedSeconds: Double, bytesRead: UInt64) {
+        _ = try BenchmarkSample(bytes: sampleBytes, mode: .read)
+        try admitProcess()
+        var parts = try BenchmarkSample.components(fileURL)
+        let name = parts.removeLast()
+        let parent = try openDirectory(parts, forRead: true)
+        defer { close(parent) }
+        var initial = stat()
+        guard fstatat(parent, name, &initial, AT_SYMLINK_NOFOLLOW) == 0 else {
+            throw StorageBenchmarkError.fileOpenFailed(errno)
+        }
+        guard initial.st_mode & S_IFMT == S_IFREG, initial.st_nlink == 1 else {
             throw StorageBenchmarkError.invalidLocation
         }
+        guard initial.st_size > 0 else { throw StorageBenchmarkError.targetTooSmall }
+        let sample = try BenchmarkSample(bytes: min(sampleBytes, UInt64(initial.st_size)), mode: .read)
+        try Task.checkCancellation()
+        let fd = openat(parent, name, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOFOLLOW)
+        guard fd >= 0 else { throw StorageBenchmarkError.fileOpenFailed(errno) }
+        defer { close(fd) }
 
-        let clock = ContinuousClock()
-        let start = clock.now
+        func validate() throws {
+            var descriptor = stat(), entry = stat()
+            guard fstat(fd, &descriptor) == 0, fstatat(parent, name, &entry, AT_SYMLINK_NOFOLLOW) == 0,
+                  descriptor.st_mode & S_IFMT == S_IFREG, descriptor.st_nlink == 1,
+                  descriptor.st_dev == initial.st_dev, descriptor.st_ino == initial.st_ino,
+                  entry.st_dev == descriptor.st_dev, entry.st_ino == descriptor.st_ino,
+                  descriptor.st_size == initial.st_size,
+                  descriptor.st_mtimespec.tv_sec == initial.st_mtimespec.tv_sec,
+                  descriptor.st_mtimespec.tv_nsec == initial.st_mtimespec.tv_nsec,
+                  descriptor.st_ctimespec.tv_sec == initial.st_ctimespec.tv_sec,
+                  descriptor.st_ctimespec.tv_nsec == initial.st_ctimespec.tv_nsec,
+                  try filesystem(fd).local else { throw StorageBenchmarkError.targetChanged }
+        }
+        try validate()
+        guard enableDirectIO(fd: fd) else { throw StorageBenchmarkError.cacheControlUnavailable }
+        let buffer = try allocateAlignedBuffer(size: sample.bufferSize)
+        defer { deallocateAlignedBuffer(buffer) }
+        let measurement = try read(fd, buffer: buffer, sample: sample, progress: progress)
+        try validate()
+        try Task.checkCancellation()
+        return (measurement.speed, measurement.elapsed, sample.bytes)
+    }
 
-        progress(StorageBenchmarkProgress(
-            phase: .preparing,
-            currentSpeedMBs: 0.0,
-            fraction: 0.0,
-            bytesProcessed: 0,
-            totalBytes: sampleBytes
-        ))
+    /// Package-internal support for the existing self-owned directory fixtures.
+    /// The app cannot use these URL-only overloads for a selected drive.
+    @concurrent package static func benchmarkWrite(
+        toDirectory mountURL: URL, sampleBytes: UInt64 = defaultSampleBytes,
+        progress: @Sendable (StorageBenchmarkProgress) -> Void = { _ in }
+    ) async throws -> (speedMBs: Double, elapsedSeconds: Double, bytesWritten: UInt64) {
+        let sample = try BenchmarkSample(bytes: sampleBytes, mode: .write)
+        try admitProcess()
+        let directory = try openDirectory(BenchmarkSample.components(mountURL))
+        defer { close(directory) }
+        let result = try scratch(in: directory, target: nil, sample: sample, progress: progress)
+        guard let speed = result.sequentialWriteMBs else { throw StorageBenchmarkError.writeFailed(EIO) }
+        return (speed, result.elapsedSeconds, sample.bytes)
+    }
 
-        // Case 1: mountURL is available -> Run Write + Read on the mounted filesystem
-        if let mountURL {
-            let directoryPath = mountURL.path(percentEncoded: false)
-            guard !directoryPath.hasPrefix("/dev/") else {
+    @concurrent package static func run(
+        mountURL: URL? = nil, fileURL: URL? = nil, sampleBytes: UInt64 = defaultSampleBytes,
+        progress: @Sendable (StorageBenchmarkProgress) -> Void = { _ in }
+    ) async throws -> StorageBenchmarkResult {
+        let result: StorageBenchmarkResult
+        switch (mountURL, fileURL) {
+        case (let directoryURL?, nil):
+            let sample = try BenchmarkSample(bytes: sampleBytes, mode: .writeThenRead)
+            try admitProcess()
+            let directory = try openDirectory(BenchmarkSample.components(directoryURL))
+            defer { close(directory) }
+            result = try scratch(in: directory, target: nil, sample: sample, progress: progress)
+        case (nil, let file?):
+            let read = try await benchmarkRead(fileURL: file, sampleBytes: sampleBytes, progress: progress)
+            result = .init(sequentialReadMBs: read.speedMBs, bytesSampled: read.bytesRead, elapsedSeconds: read.elapsedSeconds)
+        default:
+            throw StorageBenchmarkError.invalidLocation
+        }
+        try Task.checkCancellation()
+        announceCompletion(result, progress: progress)
+        return result
+    }
+
+    private static func admitProcess() throws {
+        try Task.checkCancellation()
+        guard getuid() != 0, getuid() == geteuid() else { throw StorageBenchmarkError.invalidLocation }
+    }
+
+    private static func openDirectory(_ parts: [String], forRead: Bool = false) throws -> Int32 {
+        let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
+        var fd = open("/", flags)
+        guard fd >= 0 else { throw StorageBenchmarkError.fileOpenFailed(errno) }
+        for part in parts {
+            let next = openat(fd, part, flags)
+            let error = errno
+            close(fd)
+            guard next >= 0 else {
+                if forRead { throw StorageBenchmarkError.fileOpenFailed(error) }
                 throw StorageBenchmarkError.invalidLocation
             }
-
-            var isDir: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: directoryPath, isDirectory: &isDir), isDir.boolValue else {
-                throw StorageBenchmarkError.invalidLocation
-            }
-
-            let tempName = ".terndrive-benchmark-\(UUID().uuidString).tmp"
-            let tempFileURL = mountURL.appendingPathComponent(tempName)
-            let tempPath = tempFileURL.path(percentEncoded: false)
-
-            let writeFD = Darwin.open(tempPath, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
-            guard writeFD >= 0 else {
-                throw StorageBenchmarkError.fileOpenFailed(errno)
-            }
-
-            var openWriteFD: Int32? = writeFD
-            var openReadFD: Int32?
-            defer {
-                if let fd = openWriteFD { Darwin.close(fd) }
-                if let fd = openReadFD { Darwin.close(fd) }
-                Darwin.unlink(tempPath)
-            }
-
-            _ = enableDirectIO(fd: writeFD)
-
-            let bufferSize = min(standardChunkSize, Int(min(sampleBytes, UInt64(standardChunkSize))))
-            let buffer = try allocateAlignedBuffer(size: bufferSize, alignment: memoryPageAlignment)
-            defer { deallocateAlignedBuffer(buffer) }
-
-            memset(buffer, 0x5A, bufferSize)
-
-            // 1. Write Phase
-            let writeStart = clock.now
-            var totalWritten: UInt64 = 0
-
-            while totalWritten < sampleBytes {
-                try Task.checkCancellation()
-
-                let toWrite = Int(min(UInt64(bufferSize), sampleBytes - totalWritten))
-                let count = Darwin.pwrite(writeFD, buffer, toWrite, off_t(totalWritten))
-
-                if count < 0 {
-                    throw StorageBenchmarkError.writeFailed(errno)
-                }
-                if count == 0 {
-                    throw StorageBenchmarkError.writeFailed(ENOSPC)
-                }
-
-                totalWritten += UInt64(count)
-
-                let elapsed = clock.now - writeStart
-                let elapsedSec = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-                let speed = elapsedSec > 0 ? (Double(totalWritten) / 1_048_576.0) / max(elapsedSec, 1e-6) : 0.0
-                let fraction = (Double(totalWritten) / Double(sampleBytes)) * 0.5
-
-                progress(StorageBenchmarkProgress(
-                    phase: .writing,
-                    currentSpeedMBs: speed,
-                    fraction: min(0.5, fraction),
-                    bytesProcessed: totalWritten,
-                    totalBytes: sampleBytes * 2
-                ))
-            }
-
-            guard Darwin.fsync(writeFD) == 0 else {
-                throw StorageBenchmarkError.writeFailed(errno)
-            }
-
-            let writeDuration = clock.now - writeStart
-            let writeElapsedSec = Double(writeDuration.components.seconds) + Double(writeDuration.components.attoseconds) / 1e18
-            let writeSpeedMBs = writeElapsedSec > 0 ? (Double(totalWritten) / 1_048_576.0) / max(writeElapsedSec, 1e-6) : 0.0
-
-            Darwin.close(writeFD)
-            openWriteFD = nil
-
-            // 2. Read Phase (From the temporary benchmark file or fileURL if provided)
-            let readTargetURL = fileURL ?? tempFileURL
-            let readPath = readTargetURL.path(percentEncoded: false)
-
-            let readFD = Darwin.open(readPath, O_RDONLY | O_CLOEXEC)
-            guard readFD >= 0 else {
-                throw StorageBenchmarkError.fileOpenFailed(errno)
-            }
-            openReadFD = readFD
-
-            _ = enableDirectIO(fd: readFD)
-
-            let readStart = clock.now
-            var totalRead: UInt64 = 0
-
-            while totalRead < sampleBytes {
-                try Task.checkCancellation()
-
-                let toRead = Int(min(UInt64(bufferSize), sampleBytes - totalRead))
-                let count = Darwin.pread(readFD, buffer, toRead, off_t(totalRead))
-
-                if count < 0 {
-                    throw StorageBenchmarkError.readFailed(errno)
-                }
-                if count == 0 {
-                    break
-                }
-
-                totalRead += UInt64(count)
-
-                let elapsed = clock.now - readStart
-                let elapsedSec = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-                let speed = elapsedSec > 0 ? (Double(totalRead) / 1_048_576.0) / max(elapsedSec, 1e-6) : 0.0
-                let fraction = 0.5 + (Double(totalRead) / Double(sampleBytes)) * 0.5
-
-                progress(StorageBenchmarkProgress(
-                    phase: .reading,
-                    currentSpeedMBs: speed,
-                    fraction: min(1.0, fraction),
-                    bytesProcessed: totalWritten + totalRead,
-                    totalBytes: sampleBytes * 2
-                ))
-            }
-
-            Darwin.close(readFD)
-            openReadFD = nil
-
-            guard totalRead > 0 else {
-                throw StorageBenchmarkError.targetTooSmall
-            }
-
-            let readDuration = clock.now - readStart
-            let readElapsedSec = Double(readDuration.components.seconds) + Double(readDuration.components.attoseconds) / 1e18
-            let readSpeedMBs = readElapsedSec > 0 ? (Double(totalRead) / 1_048_576.0) / max(readElapsedSec, 1e-6) : 0.0
-
-            let totalDuration = clock.now - start
-            let totalElapsedSec = Double(totalDuration.components.seconds) + Double(totalDuration.components.attoseconds) / 1e18
-
-            progress(StorageBenchmarkProgress(
-                phase: .completed,
-                currentSpeedMBs: readSpeedMBs,
-                fraction: 1.0,
-                bytesProcessed: totalWritten + totalRead,
-                totalBytes: sampleBytes * 2
-            ))
-
-            return StorageBenchmarkResult(
-                sequentialReadMBs: readSpeedMBs,
-                sequentialWriteMBs: writeSpeedMBs,
-                bytesSampled: totalWritten + totalRead,
-                elapsedSeconds: totalElapsedSec,
-                timestamp: Date()
-            )
+            fd = next
         }
+        return fd
+    }
 
-        // Case 2: Only fileURL is provided -> Strictly Read Benchmark
-        if let fileURL {
-            let readResult = try await benchmarkRead(
-                fileURL: fileURL,
-                sampleBytes: sampleBytes,
-                progress: progress
-            )
-
-            progress(StorageBenchmarkProgress(
-                phase: .completed,
-                currentSpeedMBs: readResult.speedMBs,
-                fraction: 1.0,
-                bytesProcessed: readResult.bytesRead,
-                totalBytes: sampleBytes
-            ))
-
-            return StorageBenchmarkResult(
-                sequentialReadMBs: readResult.speedMBs,
-                sequentialWriteMBs: nil,
-                bytesSampled: readResult.bytesRead,
-                elapsedSeconds: readResult.elapsedSeconds,
-                timestamp: Date()
-            )
+    private static func filesystem(_ fd: Int32) throws -> BenchmarkFilesystem {
+        var fs = statfs()
+        guard fstatfs(fd, &fs) == 0 else { throw StorageBenchmarkError.targetChanged }
+        func string<T>(_ value: T) throws -> String {
+            try withUnsafeBytes(of: value) { bytes in
+                guard let end = bytes.firstIndex(of: 0),
+                      let text = String(bytes: bytes.prefix(end), encoding: .utf8) else {
+                    throw StorageBenchmarkError.targetChanged
+                }
+                return text
+            }
         }
+        return try BenchmarkFilesystem(owner: fs.f_owner, local: fs.f_flags & UInt32(MNT_LOCAL) != 0,
+            readOnly: fs.f_flags & UInt32(MNT_RDONLY) != 0, path: string(fs.f_mntonname),
+            source: string(fs.f_mntfromname), filesystemID: "\(fs.f_fsid.val.0):\(fs.f_fsid.val.1)",
+            type: string(fs.f_fstypename), availableBlocks: fs.f_bavail, blockSize: UInt64(fs.f_bsize))
+    }
 
-        throw StorageBenchmarkError.invalidLocation
+    /// Drop the exclusive scratch name before writing a byte. On refusal never
+    /// unlink by full path or make a second attempt against a replacement name.
+    private static func anonymousFile(in directory: Int32) throws -> Int32 {
+        let name = ".terndrive-benchmark-\(UUID().uuidString).tmp"
+        let fd = openat(directory, name, O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { throw StorageBenchmarkError.fileOpenFailed(errno) }
+        var parent = stat(), opened = stat(), entry = stat()
+        guard fstat(directory, &parent) == 0, fstat(fd, &opened) == 0,
+              fstatat(directory, name, &entry, AT_SYMLINK_NOFOLLOW) == 0,
+              BenchmarkScratchFile.mayUnlink(opened: opened, named: entry, directory: parent, owner: getuid()),
+              unlinkat(directory, name, 0) == 0, fstat(fd, &opened) == 0, opened.st_nlink == 0 else {
+            close(fd)
+            throw StorageBenchmarkError.cleanupFailed
+        }
+        return fd
+    }
+
+    private static func scratch(
+        in directory: Int32, target: StorageBenchmarkTarget?, sample: BenchmarkSample,
+        progress: @Sendable (StorageBenchmarkProgress) -> Void
+    ) throws -> StorageBenchmarkResult {
+        let volume = try filesystem(directory)
+        guard volume.local, !volume.readOnly else { throw StorageBenchmarkError.invalidLocation }
+        try volume.requireSpace(sample.bytes)
+        try target?.validate(volume, userID: getuid(), needsSpace: true)
+        progress(.init(phase: .preparing, currentSpeedMBs: 0, fraction: 0, bytesProcessed: 0, totalBytes: sample.total))
+        try Task.checkCancellation()
+        let fd = try anonymousFile(in: directory)
+        defer { close(fd) }
+        guard enableDirectIO(fd: fd) else { throw StorageBenchmarkError.cacheControlUnavailable }
+        let buffer = try allocateAlignedBuffer(size: sample.bufferSize)
+        defer { deallocateAlignedBuffer(buffer) }
+        memset(buffer, 0x5A, sample.bufferSize)
+        try target?.validate(filesystem(fd), userID: getuid(), needsSpace: true)
+        let written = try sample.transfer(phase: .writing, progress: progress, perform: { length, offset in
+            let count = pwrite(fd, buffer, length, off_t(offset))
+            guard count >= 0 else { throw StorageBenchmarkError.writeFailed(errno) }
+            guard count > 0 else { throw StorageBenchmarkError.writeFailed(ENOSPC) }
+            return count
+        }, flush: {
+            guard fsync(fd) == 0 else { throw StorageBenchmarkError.writeFailed(errno) }
+        })
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_nlink == 0, info.st_size == sample.bytes else {
+            throw StorageBenchmarkError.targetChanged
+        }
+        try target?.validate(filesystem(fd), userID: getuid(), needsSpace: false)
+        if sample.mode == .write {
+            return .init(sequentialReadMBs: 0, sequentialWriteMBs: written.speed, bytesSampled: sample.bytes,
+                         elapsedSeconds: written.elapsed)
+        }
+        let measured = try read(fd, buffer: buffer, sample: sample, progress: progress)
+        try target?.validate(filesystem(fd), userID: getuid(), needsSpace: false)
+        try Task.checkCancellation()
+        return .init(sequentialReadMBs: measured.speed, sequentialWriteMBs: written.speed,
+                     bytesSampled: sample.total, elapsedSeconds: written.elapsed + measured.elapsed)
+    }
+
+    private static func read(_ fd: Int32, buffer: UnsafeMutableRawPointer, sample: BenchmarkSample,
+                             progress: @Sendable (StorageBenchmarkProgress) -> Void) throws -> (speed: Double, elapsed: Double) {
+        try sample.transfer(phase: .reading, progress: progress) { length, offset in
+            let count = pread(fd, buffer, length, off_t(offset))
+            guard count >= 0 else { throw StorageBenchmarkError.readFailed(errno) }
+            return count
+        }
+    }
+
+    private static func announceCompletion(_ result: StorageBenchmarkResult, progress: (StorageBenchmarkProgress) -> Void) {
+        progress(.init(phase: .completed, currentSpeedMBs: result.sequentialReadMBs, fraction: 1,
+                       bytesProcessed: result.bytesSampled, totalBytes: result.bytesSampled))
     }
 }

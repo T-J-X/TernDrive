@@ -8,7 +8,7 @@ import Testing
 struct StorageBenchmarkEngineDeviceSafetyChallengeTests {
 
     private func makeIsolatedTestDirectory() throws -> URL {
-        let dir = FileManager.default.temporaryDirectory
+        let dir = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("benchmark_safety_\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir

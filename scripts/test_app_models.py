@@ -19,9 +19,10 @@ let package = Package(
         .target(name: "BootMediaKit"),
         .target(name: "WindowsSetupKit"),
         .target(name: "DiskDiscovery", dependencies: ["DiskDomain"]),
+        .target(name: "DriveHealth", dependencies: ["DiskDomain"]),
         .target(name: "RecoveryKit", dependencies: ["DiskDomain"]),
-        .target(name: "TernDrive", dependencies: ["DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit"]),
-        .testTarget(name: "AppModelChecks", dependencies: ["TernDrive", "DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit"])
+        .target(name: "TernDrive", dependencies: ["DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "DriveHealth"]),
+        .testTarget(name: "AppModelChecks", dependencies: ["TernDrive", "DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "DriveHealth"])
     ],
     swiftLanguageModes: [.v6]
 )
@@ -31,11 +32,12 @@ let package = Package(
 def stage(folder):
     """Copy production and test files verbatim. No installed service or dependency fetch is needed."""
     (folder / "Package.swift").write_text(MANIFEST)
-    for module in ["DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "TernDrive"]:
+    for module in ["DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "DriveHealth", "TernDrive"]:
         (folder / "Sources" / module).mkdir(parents=True)
-    for module in ["DiskDomain", "DiskDiscovery", "WindowsSetupKit"]:
+    for module in ["DiskDomain", "DiskDiscovery", "WindowsSetupKit", "DriveHealth"]:
         for source in (CORE / "Sources" / module).glob("*.swift"):
-            if source.name not in {"DiskArbitrationEjectBackend.swift", "HelperDiskArbitrationOperations.swift"}:
+            if source.name not in {"DiskArbitrationEjectBackend.swift", "HelperDiskArbitrationOperations.swift",
+                                   "StorageBenchmarkEngine.swift"}:
                 shutil.copyfile(source, folder / "Sources" / module / source.name)
     for name in ["BootMediaValues.swift", "ISO9660Parser.swift"]:
         shutil.copyfile(CORE / "Sources/BootMediaKit" / name, folder / "Sources/BootMediaKit" / name)
@@ -50,6 +52,7 @@ def stage(folder):
         "Features/BootMedia/BootSourceAssessment.swift",
         "Features/BootMedia/WindowsSetupOptionsModel.swift",
         "Features/Devices/DeviceDetailModel.swift",
+        "Features/DriveHealth/DriveHealthModel.swift",
         "Features/Recovery/PartitionReviewModel.swift",
         "Features/Recovery/RecoveryGalleryModel.swift",
     ]:
@@ -57,7 +60,8 @@ def stage(folder):
     tests = folder / "Tests/AppModelChecks"
     tests.mkdir(parents=True)
     for name in ["UpdateStreamChecks.swift", "DeviceInspectionChecks.swift", "PartitionReviewChecks.swift",
-                 "RecoveryGalleryChecks.swift", "BootSourceChecks.swift", "FixtureLaunchChecks.swift"]:
+                 "RecoveryGalleryChecks.swift", "BootSourceChecks.swift", "FixtureLaunchChecks.swift",
+                 "DriveHealthModelChecks.swift"]:
         shutil.copyfile(ROOT / "Tests/AppPresentationTests" / name, tests / name)
     shutil.copyfile(CORE / "Tests/RecoveryKitTests/SyntheticGPTFixture.swift", tests / "SyntheticGPTFixture.swift")
 

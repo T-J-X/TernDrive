@@ -3,25 +3,53 @@ import DriveHealth
 import Foundation
 import Observation
 
-/// Presentation owns a request task; the helper independently owns controller I/O and its device pin.
+/// Controller inspection is read-only. Scratch sampling requires its own selection,
+/// one-use approval and ordinary-user operation against a current mounted volume.
 @MainActor @Observable
 final class DriveHealthModel: Equatable {
+    struct Approval: Identifiable, Equatable, Sendable {
+        let id = UUID()
+        let target: StorageBenchmarkTarget
+    }
+    typealias Snapshot = @MainActor @Sendable (DiskIdentity) async throws -> CatalogSnapshot
+    typealias Benchmark = @Sendable (StorageBenchmarkTarget, @escaping @Sendable () async throws -> CatalogSnapshot,
+                                     @escaping @Sendable (StorageBenchmarkProgress) -> Void) async throws -> StorageBenchmarkResult
+
     private(set) var report: DriveHealthReport?
     private(set) var isInspecting = false
+    #if os(macOS)
     private(set) var message: LocalizedStringResource?
+    #else
+    private(set) var message: String?
+    #endif
 
-    // Benchmark state
+    private(set) var approvals = [Approval]()
     private(set) var benchmarkResult: StorageBenchmarkResult?
+    private(set) var measuredTarget: StorageBenchmarkTarget?
+    private(set) var isReviewingBenchmark = false
     private(set) var isBenchmarking = false
+    private(set) var isCancellingBenchmark = false
     private(set) var benchmarkProgress: StorageBenchmarkProgress?
-
+    private(set) var benchmarkMessage: String?
+    var blocksDiskOperations: Bool { isBenchmarking || isReviewingBenchmark }
+    @ObservationIgnored var benchmarkPermitted: @MainActor (DiskIdentity) -> Bool = { _ in false }
     @ObservationIgnored private let query: @Sendable (DiskIdentity) async throws -> DriveHealthReport
+    @ObservationIgnored private let snapshot: Snapshot?
+    @ObservationIgnored private let benchmark: Benchmark?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var benchmarkTask: Task<Void, Never>?
     @ObservationIgnored private var selection: DiskIdentity?
     @ObservationIgnored private var requestID = UUID()
+    @ObservationIgnored private var operationID = UUID()
+    private var stopped = false
 
-    init(query: @escaping @Sendable (DiskIdentity) async throws -> DriveHealthReport) { self.query = query }
+    init(query: @escaping @Sendable (DiskIdentity) async throws -> DriveHealthReport,
+         snapshot: Snapshot? = nil, benchmark: Benchmark? = nil) {
+        self.query = query
+        self.snapshot = snapshot
+        self.benchmark = benchmark
+    }
+
     nonisolated static func == (lhs: DriveHealthModel, rhs: DriveHealthModel) -> Bool { lhs === rhs }
 
     func select(_ target: DiskIdentity?) {
@@ -29,13 +57,14 @@ final class DriveHealthModel: Equatable {
         task?.cancel(); task = nil; requestID = UUID()
         cancelBenchmark()
         selection = target; report = nil; message = nil; isInspecting = false
-        benchmarkResult = nil
-        benchmarkProgress = nil
+        clearMeasurement()
     }
 
     func inspect(_ target: DiskIdentity) {
+        guard !stopped, !blocksDiskOperations else { return }
         select(target)
         guard !isInspecting else { return }
+        clearMeasurement()
         let request = UUID(); requestID = request; isInspecting = true; message = nil; report = nil
         task = Task { [weak self, query] in
             do {
@@ -52,57 +81,123 @@ final class DriveHealthModel: Equatable {
         }
     }
 
-    func runBenchmark(mountURL: URL? = nil, fileURL: URL? = nil) {
-        cancelBenchmark()
-        isBenchmarking = true
-        message = nil
-        benchmarkProgress = StorageBenchmarkProgress(
-            phase: .preparing,
-            currentSpeedMBs: 0.0,
-            fraction: 0.0,
-            bytesProcessed: 0,
-            totalBytes: StorageBenchmarkEngine.defaultSampleBytes
-        )
+    var canReviewBenchmark: Bool {
+        guard !stopped, !isInspecting, !blocksDiskOperations, let report, report.target == selection,
+              report.outcome == .reported, report.assessment == .passed,
+              report.criticalWarningBits ?? 0 == 0,
+              report.warnings.allSatisfy({ $0 == .vendorSpecificAttributes }),
+              snapshot != nil, benchmark != nil else { return false }
+        return benchmarkPermitted(report.target)
+    }
 
+    func reviewBenchmark(for target: DiskIdentity) {
+        guard canReviewBenchmark, target == selection else { return }
+        clearMeasurement()
+        isReviewingBenchmark = true
+        let id = UUID()
+        operationID = id
         benchmarkTask = Task { [weak self] in
+            defer { self?.finish(id) }
             do {
-                let targetMountURL = mountURL ?? (fileURL == nil ? FileManager.default.temporaryDirectory : nil)
-                let result = try await StorageBenchmarkEngine.run(
-                    mountURL: targetMountURL,
-                    fileURL: fileURL,
-                    sampleBytes: StorageBenchmarkEngine.defaultSampleBytes,
-                    progress: { [weak self] progress in
-                        Task { @MainActor [weak self] in
-                            guard let self, self.isBenchmarking else { return }
-                            self.benchmarkProgress = progress
-                        }
-                    }
-                )
-                guard !Task.isCancelled, let self else { return }
-                self.benchmarkResult = result
-                self.isBenchmarking = false
-                self.benchmarkTask = nil
-            } catch is CancellationError {
-                guard let self else { return }
-                self.isBenchmarking = false
-                self.benchmarkTask = nil
+                try Task.checkCancellation()
+                guard let catalog = try await self?.currentCatalog(for: target, operation: id) else { return }
+                let choices = try StorageBenchmarkTarget.choices(for: target, in: catalog, userID: getuid())
+                guard !Task.isCancelled, let self, self.selection == target, self.operationID == id else { return }
+                guard self.benchmarkPermitted(target) else { throw StorageBenchmarkError.targetChanged }
+                self.approvals = choices.map { Approval(target: $0) }
+                if choices.isEmpty {
+                    self.benchmarkMessage = "Choose a writable APFS or journaled HFS+ volume mounted by your account with 64 MiB available."
+                }
             } catch {
-                guard !Task.isCancelled, let self else { return }
-                self.isBenchmarking = false
-                self.benchmarkTask = nil
-                self.message = "Storage benchmark failed: \(error.localizedDescription)"
+                guard !Task.isCancelled, let self, self.operationID == id else { return }
+                self.benchmarkMessage = "No current volume could be confirmed. Refresh the drive and try again."
             }
         }
     }
 
+    func startBenchmark(_ approval: Approval) {
+        let target = approval.target
+        guard canReviewBenchmark, selection == target.physical, approvals.contains(approval), let benchmark else { return }
+        clearMeasurement()
+        isBenchmarking = true
+        let id = UUID()
+        operationID = id
+        benchmarkProgress = .init(phase: .preparing, currentSpeedMBs: 0, fraction: 0, bytesProcessed: 0,
+                                  totalBytes: 2 * StorageBenchmarkTarget.sampleBytes)
+        benchmarkTask = Task { [weak self] in
+            defer { self?.finish(id) }
+            do {
+                try Task.checkCancellation()
+                let result = try await benchmark(target, { [weak self] in
+                    guard let self else { throw CancellationError() }
+                    return try await self.currentCatalog(for: target.physical, operation: id)
+                }, { [weak self] update in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.operationID == id, self.selection == target.physical, self.isBenchmarking,
+                              !self.isCancellingBenchmark, update.bytesProcessed >= (self.benchmarkProgress?.bytesProcessed ?? 0)
+                        else { return }
+                        self.benchmarkProgress = update
+                    }
+                })
+                guard !Task.isCancelled, let self, self.operationID == id, self.selection == target.physical else { return }
+                guard self.benchmarkPermitted(target.physical) else { throw StorageBenchmarkError.targetChanged }
+                self.measuredTarget = target
+                self.benchmarkResult = result
+            } catch {
+                guard !Task.isCancelled, let self, self.operationID == id else { return }
+                self.benchmarkMessage = (error as? StorageBenchmarkError)?.errorDescription
+                    ?? "The selected drive could not be rechecked. Refresh the drive and try again."
+            }
+        }
+    }
+
+    private func currentCatalog(for target: DiskIdentity, operation: UUID) async throws -> CatalogSnapshot {
+        func validate() throws {
+            try Task.checkCancellation()
+            guard !stopped, operationID == operation, selection == target, benchmarkPermitted(target) else {
+                throw StorageBenchmarkError.targetChanged
+            }
+        }
+        guard let snapshot else { throw StorageBenchmarkError.targetChanged }
+        try validate()
+        let current = try await snapshot(target)
+        try validate()
+        return current
+    }
+
+    private func clearMeasurement() {
+        approvals.removeAll()
+        measuredTarget = nil
+        benchmarkResult = nil
+        benchmarkProgress = nil
+        benchmarkMessage = nil
+    }
+
     func cancelBenchmark() {
-        benchmarkTask?.cancel()
-        benchmarkTask = nil
+        approvals.removeAll()
+        guard let benchmarkTask else { return }
+        isCancellingBenchmark = true
+        benchmarkTask.cancel()
+        // Do not release operation admission until the worker's descriptors drain.
+    }
+
+    private func finish(_ id: UUID) {
+        guard operationID == id else { return }
         isBenchmarking = false
+        isReviewingBenchmark = false
+        isCancellingBenchmark = false
+        benchmarkTask = nil
+        benchmarkProgress = nil
     }
 
     func stop() {
-        task?.cancel(); task = nil; requestID = UUID(); isInspecting = false
+        stopped = true
+        task?.cancel(); requestID = UUID(); isInspecting = false
         cancelBenchmark()
+    }
+
+    func waitForCompletion() async {
+        await task?.value
+        await benchmarkTask?.value
     }
 }

@@ -8,16 +8,6 @@ struct DriveHealthView: View {
     let target: DiskIdentity?
     let displayName: String
     let unavailableReason: String?
-    var mountURL: URL? = nil
-
-    private var effectiveMountURL: URL {
-        if let mountURL { return mountURL }
-        let candidate = URL(fileURLWithPath: "/Volumes/\(displayName)")
-        if FileManager.default.fileExists(atPath: candidate.path) {
-            return candidate
-        }
-        return FileManager.default.temporaryDirectory
-    }
 
     var body: some View {
         ScrollView {
@@ -26,7 +16,7 @@ struct DriveHealthView: View {
                 DriveHealthHeaderCard(
                     displayName: displayName,
                     target: target,
-                    unavailableReason: unavailableReason,
+                    unavailableReason: model.blocksDiskOperations ? "Finish the volume test before inspecting health again." : unavailableReason,
                     isInspecting: model.isInspecting,
                     onInspect: {
                         if let target { model.inspect(target) }
@@ -80,7 +70,7 @@ struct DriveHealthView: View {
                             TemperatureGaugeCard(temperatureCelsius: report.temperatureCelsius)
                             WearLevelCard(percentageUsed: report.percentageUsed, availableSparePercent: report.availableSparePercent)
                             PowerOnHoursCard(powerOnHours: report.powerOnHours, powerCycleCount: report.powerCycleCount)
-                            StorageBenchmarkCard(model: model, report: report, mountURL: effectiveMountURL)
+                            StorageBenchmarkCard(model: model, report: report)
                         }
                     }
 
@@ -107,6 +97,7 @@ struct DriveHealthView: View {
         }
         .navigationTitle("Drive Health")
         .onChange(of: target, initial: true) { _, selection in model.select(selection) }
+        .onDisappear { model.cancelBenchmark() }
         .accessibilityIdentifier("drive-health.view")
     }
 }
@@ -146,7 +137,7 @@ private struct DriveHealthHeaderCard: View {
                             .font(.headline)
                             .foregroundStyle(.primary)
                             .textSelection(.enabled)
-                        Text("Read controller temperature, lifetime counters, and non-destructive storage benchmark telemetry. Self-assessments reflect controller state.")
+                        Text("Check controller temperature and lifetime counters. A separate file test measures read and write speeds.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -216,7 +207,7 @@ private struct DriveHealthSummaryCard: View {
                     HStack(spacing: 8) {
                         Image(systemName: "questionmark.circle")
                             .foregroundStyle(.secondary)
-                        Text("Some USB adapters and external enclosures do not expose SMART commands through macOS. This indicates an interface limitation, not a failed drive.")
+                        Text("This connection cannot provide a SMART assessment. Check whether the USB adapter or enclosure supports SMART.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -224,7 +215,7 @@ private struct DriveHealthSummaryCard: View {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.circle")
                             .foregroundStyle(Color.orange)
-                        Text("The provider or device did not return a complete health observation. The drive may be in low-power sleep or busy.")
+                        Text("The provider or device did not return a complete health observation.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -234,14 +225,14 @@ private struct DriveHealthSummaryCard: View {
                         HStack(spacing: 8) {
                             Image(systemName: "checkmark.circle.fill")
                                 .foregroundStyle(Color.green)
-                            Text("All internal diagnostic routines and monitored thresholds are within factory operating limits.")
+                            Text("The controller reported a passing self-assessment at the last check. Keep your backups current.")
                                 .font(.callout)
                         }
                     case .failing:
                         HStack(spacing: 8) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(Color.red)
-                            Text("The device controller reports an active health problem. Backup your contents immediately.")
+                            Text("The controller reported a health problem. Back up important files before further use.")
                                 .font(.callout)
                                 .fontWeight(.medium)
                                 .foregroundStyle(.red)
@@ -250,7 +241,7 @@ private struct DriveHealthSummaryCard: View {
                         HStack(spacing: 8) {
                             Image(systemName: "questionmark.circle")
                                 .foregroundStyle(.secondary)
-                            Text("The controller did not report an overall pass/fail status code.")
+                            Text("The available data could not confirm the overall health of this drive.")
                                 .font(.callout)
                                 .foregroundStyle(.secondary)
                         }
@@ -283,16 +274,7 @@ private struct TemperatureGaugeCard: View {
     let temperatureCelsius: Int?
 
     private var statusInfo: (label: String, color: Color, style: StatusBadgeStyle) {
-        guard let temp = temperatureCelsius else {
-            return ("Not Reported", .secondary, .neutral)
-        }
-        if temp < 45 {
-            return ("Nominal", Color(red: 0.13, green: 0.77, blue: 0.36), .emerald)
-        } else if temp <= 60 {
-            return ("Warm", Color(red: 0.96, green: 0.62, blue: 0.14), .amber)
-        } else {
-            return ("Critical", Color(red: 0.94, green: 0.27, blue: 0.24), .red)
-        }
+        temperatureCelsius == nil ? ("Not Reported", .secondary, .neutral) : ("Reported", .blue, .blue)
     }
 
     private var normalizedProgress: Double {
@@ -322,7 +304,7 @@ private struct TemperatureGaugeCard: View {
                             .foregroundStyle(.secondary)
                         Text("·")
                             .foregroundStyle(.tertiary)
-                        Text("\(Int(Double(temp) * 9.0 / 5.0 + 32.0))°F")
+                        Text("\(Int((Double(temp) * 9.0 / 5.0 + 32.0).rounded()))°F")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -340,11 +322,7 @@ private struct TemperatureGaugeCard: View {
                             Capsule()
                                 .fill(
                                     LinearGradient(
-                                        stops: [
-                                            .init(color: Color(red: 0.13, green: 0.77, blue: 0.36), location: 0.0),
-                                            .init(color: Color(red: 0.96, green: 0.62, blue: 0.14), location: 0.6),
-                                            .init(color: Color(red: 0.94, green: 0.27, blue: 0.24), location: 1.0)
-                                        ],
+                                        colors: [.blue, .cyan],
                                         startPoint: .leading,
                                         endPoint: .trailing
                                     )
@@ -362,11 +340,11 @@ private struct TemperatureGaugeCard: View {
                     .frame(height: 16)
 
                     HStack {
-                        Text("20°C (Cold)")
+                        Text("20°C")
                         Spacer()
-                        Text("45°C (Warm)")
+                        Text("50°C")
                         Spacer()
-                        Text("80°C (Max)")
+                        Text("80°C")
                     }
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -375,7 +353,7 @@ private struct TemperatureGaugeCard: View {
                         Image(systemName: "thermometer.slash")
                             .font(.title)
                             .foregroundStyle(.secondary)
-                        Text("No thermal sensor exposed")
+                        Text("Temperature not reported")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                     }
@@ -395,16 +373,8 @@ private struct WearLevelCard: View {
     let availableSparePercent: UInt8?
 
     private var wearBadge: (label: String, style: StatusBadgeStyle) {
-        if let used = percentageUsed {
-            if used < 80 {
-                return ("Healthy Endurance", .emerald)
-            } else if used < 100 {
-                return ("High Wear", .amber)
-            } else {
-                return ("Endurance Exceeded", .red)
-            }
-        }
-        return ("Standard Wear", .neutral)
+        guard let used = percentageUsed else { return ("Not Reported", .neutral) }
+        return used >= 100 ? ("Endurance Used", .amber) : ("Reported", .blue)
     }
 
     var body: some View {
@@ -427,7 +397,7 @@ private struct WearLevelCard: View {
                         Circle()
                             .trim(from: 0, to: fraction)
                             .stroke(
-                                used < 80 ? Color.blue : (used < 100 ? Color.orange : Color.red),
+                                used < 100 ? Color.blue : Color.orange,
                                 style: StrokeStyle(lineWidth: 9, lineCap: .round)
                             )
                             .rotationEffect(.degrees(-90))
@@ -454,14 +424,9 @@ private struct WearLevelCard: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if let spare = availableSparePercent {
-                            HStack(spacing: 6) {
-                                Text("\(spare)%")
-                                    .font(.headline)
-                                    .fontWeight(.semibold)
-                                Text(spare >= 90 ? "Optimal" : (spare >= 50 ? "Degraded" : "Critical"))
-                                    .font(.caption)
-                                    .foregroundStyle(spare >= 90 ? .green : (spare >= 50 ? .orange : .red))
-                            }
+                            Text("\(spare)%")
+                                .font(.headline)
+                                .fontWeight(.semibold)
                         } else {
                             Text("Not reported")
                                 .font(.callout)
@@ -469,21 +434,10 @@ private struct WearLevelCard: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Estimated Life Remaining")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        if let used = percentageUsed {
-                            let remaining = max(0, 100 - Int(used))
-                            Text("\(remaining)%")
-                                .font(.subheadline)
-                                .fontWeight(.semibold)
-                        } else {
-                            Text("Unknown")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
+                    Text("The drive estimates how much of its rated endurance has been used. Remaining service life is unknown.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
             }
@@ -564,221 +518,131 @@ private struct PowerOnHoursCard: View {
     }
 }
 
-// MARK: - Storage Benchmark Card (Direct I/O F_NOCACHE)
+// MARK: - Storage Benchmark
 
-struct StorageBenchmarkCard: View {
+@MainActor
+private struct StorageBenchmarkCard: View {
     let model: DriveHealthModel
     let report: DriveHealthReport
-    var mountURL: URL? = nil
 
     private var badgeInfo: (title: String, style: StatusBadgeStyle) {
-        if model.isBenchmarking {
-            return ("Sampling Direct I/O…", .blue)
-        } else if model.benchmarkResult != nil {
-            return ("Direct I/O Active", .emerald)
-        } else {
-            return ("Ready", .neutral)
-        }
+        if model.isCancellingBenchmark { return ("Stopping", .amber) }
+        if model.isReviewingBenchmark { return ("Checking", .blue) }
+        if model.isBenchmarking { return ("Sampling", .blue) }
+        if model.benchmarkResult != nil { return ("Measured", .emerald) }
+        if !model.canReviewBenchmark { return ("Unavailable", .neutral) }
+        if !model.approvals.isEmpty { return ("Review", .amber) }
+        return ("Optional", .neutral)
     }
 
     private var phaseDescription: String {
+        if model.isCancellingBenchmark { return "Waiting for file access to finish…" }
+        if model.isReviewingBenchmark { return "Checking mounted volumes…" }
         switch model.benchmarkProgress?.phase {
-        case .preparing:
-            return "Preparing page-aligned chunk buffers…"
-        case .writing:
-            return "Sequential Write (1MB Direct I/O + fsync)…"
-        case .reading:
-            return "Sequential Read (1MB Direct I/O pread)…"
-        case .completed:
-            return "Benchmark completed."
-        case nil:
-            return "Direct I/O Cache Bypass (fcntl F_NOCACHE)"
+        case .preparing: return "Rechecking this volume…"
+        case .writing: return "Writing the scratch file…"
+        case .reading: return "Reading the same file…"
+        case .completed, nil: return "Confirming the result…"
         }
     }
 
     var body: some View {
         BentoCard(
             title: "Storage Benchmark",
-            subtitle: "Direct I/O throughput (F_NOCACHE)",
+            subtitle: "Sequential file throughput",
             systemImage: "speedometer",
             badge: badgeInfo.title,
             badgeStyle: badgeInfo.style
         ) {
             VStack(alignment: .leading, spacing: 12) {
-                // Control and Status Header
-                HStack {
-                    StatusBadgePill(
-                        title: "Direct I/O · F_NOCACHE",
-                        style: .emerald,
-                        icon: "bolt.horizontal.fill"
-                    )
-
-                    Spacer()
-
-                    if model.isBenchmarking {
-                        Button(role: .cancel) {
-                            model.cancelBenchmark()
-                        } label: {
-                            Label("Cancel", systemImage: "xmark.circle")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .accessibilityIdentifier("drive-health.benchmark.stop")
-                    } else {
-                        Button {
-                            model.runBenchmark(mountURL: mountURL)
-                        } label: {
-                            Label(model.benchmarkResult == nil ? "Run Benchmark" : "Re-run", systemImage: "play.fill")
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
-                        .disabled(model.isInspecting)
-                        .accessibilityIdentifier("drive-health.benchmark.run")
-                    }
-                }
-
-                if model.isBenchmarking {
-                    // Active Benchmark Progress View
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text(phaseDescription)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            if let speed = model.benchmarkProgress?.currentSpeedMBs, speed > 0 {
-                                Text(String(format: "%.1f MB/s", speed))
-                                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Color(red: 0.22, green: 0.58, blue: 0.98))
-                            }
-                        }
-
-                        // Animated live progress bar
-                        GeometryReader { geo in
-                            let fraction = min(1.0, max(0.0, model.benchmarkProgress?.fraction ?? 0.0))
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Color.primary.opacity(0.08))
-                                Capsule()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [Color.blue, Color.cyan],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        )
-                                    )
-                                    .frame(width: max(8, geo.size.width * fraction))
-                                    .animation(.easeInOut(duration: 0.2), value: fraction)
-                            }
-                        }
-                        .frame(height: 8)
-
-                        HStack {
-                            if let progress = model.benchmarkProgress {
-                                Text("\(ByteCountFormatter.string(fromByteCount: Int64(progress.bytesProcessed), countStyle: .file)) of \(ByteCountFormatter.string(fromByteCount: Int64(progress.totalBytes), countStyle: .file))")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text("\(Int((model.benchmarkProgress?.fraction ?? 0.0) * 100))%")
-                                .font(.caption2)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                } else if let result = model.benchmarkResult {
-                    // Measured Result View
-                    VStack(alignment: .leading, spacing: 10) {
-                        // Sequential Read Metric
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Sequential Read (1MB Direct I/O)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(String(format: "%.1f MB/s", result.sequentialReadMBs))
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(Color(red: 0.13, green: 0.77, blue: 0.36))
-                            }
-                            GeometryReader { geo in
-                                let fraction = min(1.0, max(0.05, result.sequentialReadMBs / 2500.0))
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.primary.opacity(0.08))
-                                    Capsule()
-                                        .fill(LinearGradient(colors: [.blue, .cyan], startPoint: .leading, endPoint: .trailing))
-                                        .frame(width: geo.size.width * fraction)
-                                }
-                            }
-                            .frame(height: 8)
-                        }
-
-                        // Sequential Write Metric (if measured)
-                        if let writeMBs = result.sequentialWriteMBs {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text("Sequential Write (1MB Direct I/O + fsync)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                    Text(String(format: "%.1f MB/s", writeMBs))
-                                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                                        .monospacedDigit()
-                                        .foregroundStyle(Color(red: 0.22, green: 0.58, blue: 0.98))
-                                }
-                                GeometryReader { geo in
-                                    let fraction = min(1.0, max(0.05, writeMBs / 2500.0))
-                                    ZStack(alignment: .leading) {
-                                        Capsule().fill(Color.primary.opacity(0.08))
-                                        Capsule()
-                                            .fill(LinearGradient(colors: [.cyan, .teal], startPoint: .leading, endPoint: .trailing))
-                                            .frame(width: geo.size.width * fraction)
-                                    }
-                                }
-                                .frame(height: 8)
-                            }
-                        }
-
-                        HStack {
-                            Image(systemName: "clock")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Text("Sampled \(ByteCountFormatter.string(fromByteCount: Int64(result.bytesSampled), countStyle: .file)) in \(String(format: "%.2fs", result.elapsedSeconds))")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text("F_NOCACHE Active")
-                                .font(.caption2)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                } else {
-                    // Ready / Idle View
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Bypasses macOS Unified Buffer Cache (UBC) using POSIX fcntl(F_NOCACHE, 1) and 1 MiB page-aligned memory buffers. Measures true direct controller throughput.")
+                if model.blocksDiskOperations {
+                    Text(phaseDescription)
+                        .font(.callout)
+                    if let progress = model.benchmarkProgress {
+                        ProgressView(value: progress.fraction)
+                            .accessibilityLabel("Storage sample progress")
+                        let done = ByteCountFormatter.string(fromByteCount: Int64(clamping: progress.bytesProcessed), countStyle: .file)
+                        let total = ByteCountFormatter.string(fromByteCount: Int64(clamping: progress.totalBytes), countStyle: .file)
+                        Text("\(done) of \(total)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        HStack(spacing: 6) {
-                            Image(systemName: "checkmark.shield")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Text("Zero host physical disk mutation. Safe for all volumes.")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                        if progress.currentSpeedMBs > 0 {
+                            Text(String(format: "%.1f MiB/s", progress.currentSpeedMBs))
+                                .font(.headline.monospacedDigit())
                         }
-                        .padding(.top, 2)
+                    } else {
+                        ProgressView().controlSize(.small)
                     }
+                    Button(role: .cancel) {
+                        model.cancelBenchmark()
+                    } label: {
+                        Label("Stop", systemImage: "xmark.circle")
+                    }
+                    .disabled(model.isCancellingBenchmark)
+                    .accessibilityIdentifier("drive-health.benchmark.stop")
+                } else if !model.approvals.isEmpty {
+                    Text("Choose a volume on this drive. The test creates a temporary file, writes 64 MiB, then reads it back. Stop other file operations first.")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(model.approvals) { approval in
+                        Divider()
+                        Text(approval.target.mount.mountPath)
+                            .font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                        Text(approval.target.mount.disk.bsdName)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                        Button("Write and Read 64 MiB", systemImage: "play.fill") {
+                            model.startBenchmark(approval)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!model.canReviewBenchmark)
+                        .accessibilityLabel("Write and read 64 MiB on \(approval.target.mount.mountPath)")
+                        .accessibilityIdentifier("drive-health.benchmark.confirm.\(approval.target.mount.disk.bsdName)")
+                    }
+                    Button("Cancel", role: .cancel) { model.cancelBenchmark() }
+                        .accessibilityIdentifier("drive-health.benchmark.cancel-review")
+                } else {
+                    if let result = model.benchmarkResult, let target = model.measuredTarget,
+                       target.physical == report.target, let write = result.sequentialWriteMBs {
+                        Text(target.mount.mountPath)
+                            .font(.headline)
+                            .fixedSize(horizontal: false, vertical: true)
+                        LabeledContent("Write", value: String(format: "%.1f MiB/s", write))
+                        LabeledContent("Read", value: String(format: "%.1f MiB/s", result.sequentialReadMBs))
+                        Text("64 MiB each way · \(result.timestamp, format: .dateTime.hour().minute().second())")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text("The file used F_NOCACHE. Drive and bridge caches can still affect measurements.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else if let message = model.benchmarkMessage {
+                        Text(message)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("drive-health.benchmark.message")
+                    } else if !model.canReviewBenchmark {
+                        Text("A scratch test requires a passing health check without active warnings and an idle drive.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Review writable volumes on the selected drive before starting a 64 MiB file test.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("Review Volumes…", systemImage: "externaldrive") {
+                        model.reviewBenchmark(for: report.target)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!model.canReviewBenchmark)
+                    .accessibilityIdentifier("drive-health.benchmark.run")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
-
-// Compatibility alias for legacy callers
-typealias ReadBenchmarkThroughputCard = StorageBenchmarkCard
 
 // MARK: - Attributes Table
 
@@ -822,7 +686,7 @@ private extension DriveHealthWarning {
         switch self {
         case .providerUnavailable: "The reviewed health provider is not installed or ready."
         case .bridgeUnsupported: "This drive or connection does not expose a supported SMART interface."
-        case .deviceChanged: "The device changed during inspection; these readings cannot be used."
+        case .deviceChanged: "The device changed during inspection. Refresh the drive and inspect it again."
         case .partialData: "Some health commands failed. Available readings may be incomplete."
         case .smartDisabled: "The drive reports SMART as disabled. TernDrive has not enabled it."
         case .noHealthData: "The drive did not provide health measurements."
