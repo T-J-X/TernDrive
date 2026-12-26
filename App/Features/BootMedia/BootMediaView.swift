@@ -108,9 +108,9 @@ private struct BootMediaHeader: View {
 
                 HStack(spacing: 16) {
                     HStack(spacing: 6) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Color.green)
-                        Text(model.toolsAvailable ? "Image tools available" : "Native Swift inspection ready")
+                        Image(systemName: model.toolsAvailable ? "checkmark.circle.fill" : "info.circle.fill")
+                            .foregroundStyle(model.toolsAvailable ? Color.green : Color.orange)
+                        Text(model.toolsAvailable ? "Image tools available" : "Qualified image preparation tools unavailable")
                             .font(.caption)
                             .fontWeight(.medium)
                     }
@@ -119,7 +119,7 @@ private struct BootMediaHeader: View {
                     HStack(spacing: 6) {
                         Image(systemName: (model.isConnected && model.availability.available) ? "checkmark.circle.fill" : "info.circle.fill")
                             .foregroundStyle((model.isConnected && model.availability.available) ? Color.green : Color.orange)
-                        Text((model.isConnected && model.availability.available) ? "USB writer service ready" : "USB writer service unavailable")
+                        Text((model.isConnected && model.availability.available) ? "USB writer ready" : "USB writer unavailable")
                             .font(.caption)
                             .fontWeight(.medium)
                     }
@@ -232,7 +232,7 @@ private struct BootMediaStep1Card: View {
             title: "Step 1: Installation Image & Inspection",
             subtitle: "Select and inspect ISO or hybrid disk image",
             systemImage: "opticaldisc",
-            badge: model.inspection != nil ? "Inspected" : "Select ISO",
+            badge: model.inspection != nil ? "Inspected" : model.assessment?.preview != nil ? "Preview only" : "Select ISO",
             badgeStyle: model.inspection != nil ? .emerald : .neutral
         ) {
             VStack(alignment: .leading, spacing: 14) {
@@ -270,6 +270,29 @@ private struct BootMediaStep1Card: View {
                     .accessibilityIdentifier("boot-media.inspect")
                 }
 
+                if let preview = model.assessment?.preview {
+                    Divider().padding(.vertical, 2)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("ISO metadata only", systemImage: "info.circle").font(.headline)
+                        Text(preview.metadata.jolietVolumeIdentifier ?? preview.metadata.volumeIdentifier)
+                            .font(.subheadline)
+                            .lineLimit(2)
+                        Text("\(Int64(clamping: preview.metadata.totalBytes), format: .byteCount(style: .file)) · \(preview.metadata.sectorSize) bytes per sector")
+                            .font(.caption.monospacedDigit())
+                        if preview.metadata.hasEFIBootImage || preview.metadata.hasBIOSBootImage {
+                            Text(preview.metadata.hasEFIBootImage && preview.metadata.hasBIOSBootImage
+                                ? "The catalog lists EFI and BIOS images."
+                                : preview.metadata.hasEFIBootImage ? "The catalog lists an EFI image." : "The catalog lists a BIOS image.")
+                        }
+                        Text(preview.reason.localizedDescription)
+                            .foregroundStyle(.secondary)
+                        Text("A complete source inspection is required before you can prepare an erase review.")
+                            .foregroundStyle(.orange)
+                    }
+                    .font(.caption)
+                    .accessibilityIdentifier("boot-media.metadata-preview")
+                }
+
                 // Inspection Results
                 if let inspection = model.inspection {
                     Divider().padding(.vertical, 2)
@@ -286,8 +309,8 @@ private struct BootMediaStep1Card: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        // Badges Row: Architecture, Boot firmware, WIM Split, Sector size
-                        HStack(spacing: 8) {
+                        // Raw hybrid layout does not establish a particular OS or CPU.
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), alignment: .leading)], alignment: .leading, spacing: 8) {
                             if inspection.isWindowsInstaller {
                                 StatusBadgePill(title: "Windows Installer", style: .blue, icon: "desktopcomputer")
 
@@ -300,39 +323,15 @@ private struct BootMediaStep1Card: View {
                                 }
 
                                 if inspection.requiresWIMSplit {
-                                    StatusBadgePill(title: "WIM Split (>4 GiB)", style: .amber, icon: "scissors")
+                                    StatusBadgePill(title: "Split for FAT32", style: .amber, icon: "scissors")
                                 } else {
-                                    StatusBadgePill(title: "Direct Copy (<4 GiB)", style: .emerald, icon: "checkmark")
+                                    StatusBadgePill(title: "No WIM split needed", style: .emerald, icon: "checkmark")
                                 }
                             } else if inspection.isLinuxHybrid {
-                                StatusBadgePill(title: "Linux Hybrid ISO", style: .emerald, icon: "externaldrive")
-                                StatusBadgePill(title: "Hybrid", style: .emerald, icon: "gearshape.2")
-                                if inspection.supportsUEFIBoot {
-                                    StatusBadgePill(title: "UEFI", style: .blue, icon: "cpu")
-                                }
-                                if inspection.supportsBIOSBoot {
-                                    StatusBadgePill(title: "BIOS", style: .amber, icon: "gearshape")
-                                }
+                                StatusBadgePill(title: "Raw hybrid image", style: .blue, icon: "externaldrive")
                             } else if inspection.isUEFIBootableISO {
-                                StatusBadgePill(title: "UEFI Bootable ISO", style: .blue, icon: "externaldrive")
-                                StatusBadgePill(title: "UEFI", style: .blue, icon: "cpu")
-                                if inspection.supportsBIOSBoot {
-                                    StatusBadgePill(title: "BIOS", style: .amber, icon: "gearshape")
-                                }
-                            } else {
-                                StatusBadgePill(title: "ISO 9660", style: .neutral, icon: "opticaldisc")
-                                if inspection.supportsUEFIBoot && inspection.supportsBIOSBoot {
-                                    StatusBadgePill(title: "Hybrid", style: .emerald, icon: "gearshape.2")
-                                    StatusBadgePill(title: "UEFI", style: .blue, icon: "cpu")
-                                    StatusBadgePill(title: "BIOS", style: .amber, icon: "gearshape")
-                                } else if inspection.supportsUEFIBoot {
-                                    StatusBadgePill(title: "UEFI", style: .blue, icon: "cpu")
-                                } else if inspection.supportsBIOSBoot {
-                                    StatusBadgePill(title: "BIOS", style: .amber, icon: "gearshape")
-                                }
+                                StatusBadgePill(title: "UEFI loader found", style: .blue, icon: "cpu")
                             }
-
-                            StatusBadgePill(title: "2,048 B Sectors", style: .neutral, icon: "square.split.2x2")
                         }
 
                         if inspection.isWindowsInstaller {
@@ -354,7 +353,7 @@ private struct BootMediaStep1Card: View {
                             }
 
                             if inspection.requiresWIMSplit {
-                                Text("This installation image contains an install.wim >4 GiB. TernDrive will automatically split it into 3,800 MiB .swm parts for standard UEFI FAT32 compatibility.")
+                                Text("The installation file exceeds the FAT32 file limit. Preparation will split it into smaller .swm files.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -406,7 +405,7 @@ private struct BootMediaStep2Card: View {
                                 .tag(Optional(disk.identity))
                         }
                     }
-                    .disabled(!model.canEditInputs || model.isRefreshing)
+                    .disabled(model.inspection == nil || !model.canEditInputs || model.isRefreshing)
                     .accessibilityIdentifier("boot-media.target")
                 }
 
@@ -418,14 +417,16 @@ private struct BootMediaStep2Card: View {
                             .foregroundStyle(.secondary)
 
                         Picker("USB Partition Scheme", selection: $model.usbPartitionScheme) {
-                            Text("GPT · Modern UEFI (Recommended)").tag(BootPartitionScheme.gpt)
-                            if model.inspection?.isWindowsInstaller == true {
-                                Text("MBR · Legacy BIOS or UEFI-CSM").tag(BootPartitionScheme.mbr)
+                            if model.inspection?.supportsUEFIBoot != false {
+                                Text("GPT · UEFI").tag(BootPartitionScheme.gpt)
+                            }
+                            if model.inspection?.isWindowsInstaller == true && model.inspection?.supportsBIOSBoot == true {
+                                Text("MBR · Legacy BIOS").tag(BootPartitionScheme.mbr)
                             } else {
                                 Text("MBR · UEFI Loader Only").tag(BootPartitionScheme.mbr)
                             }
                         }
-                        .disabled(!model.canEditInputs || model.isRefreshing)
+                        .disabled(model.inspection == nil || !model.canEditInputs || model.isRefreshing)
                         .accessibilityIdentifier("boot-media.partition-scheme")
                     }
                 }
@@ -446,7 +447,7 @@ private struct BootMediaStep2Card: View {
                         .accessibilityIdentifier("boot-media.prepare")
                 }
 
-                Text("Preparing the review builds and verifies the image layout locally; it does not write to the physical USB drive.")
+                Text("Preparation verifies the image locally. The USB drive stays unchanged until you confirm the erase.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }

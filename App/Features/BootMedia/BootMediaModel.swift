@@ -1,5 +1,4 @@
 import BootMediaKit
-import CryptoKit
 import DiskDomain
 import Foundation
 import HelperClient
@@ -10,7 +9,8 @@ import WindowsSetupKit
 @MainActor @Observable
 final class BootMediaModel: Equatable {
     private(set) var source: URL?
-    private(set) var inspection: BootMediaInspection?
+    private(set) var assessment: BootSourceAssessment?
+    var inspection: BootMediaInspection? { assessment?.inspection }
     private(set) var progress: BootMediaProgress?
     private(set) var targets: [DiskSnapshot] = []
     private(set) var review: BootFlashPlan?
@@ -68,16 +68,7 @@ final class BootMediaModel: Equatable {
     var toolsAvailable: Bool { preparation != nil }
     var receiptLimitReached: Bool { receipts.count >= 256 }
     var selectedDevice: DiskSnapshot? { targets.first { $0.identity == selectedTarget } }
-    var imageKind: BootImageKind? {
-        if inspection?.isWindowsInstaller == true {
-            return usbPartitionScheme == .mbr ? .windowsMBR : .windowsUEFIGPT
-        }
-        if inspection?.isLinuxHybrid == true { return .linuxHybrid }
-        if inspection?.isUEFIBootableISO == true {
-            return usbPartitionScheme == .mbr ? .isoFAT32MBR : .isoFAT32GPT
-        }
-        return nil
-    }
+    var imageKind: BootImageKind? { assessment?.kind(for: usbPartitionScheme) }
     var hasUnreleasedRequest: Bool {
         recoveryUncertain || receipts.contains { $0.refused == nil && ($0.status?.resourcesReleased != true || $0.status?.phase.isTerminal != true) }
     }
@@ -85,19 +76,28 @@ final class BootMediaModel: Equatable {
     var canEditInputs: Bool { !isBusy && review == nil && !hasUnreleasedRequest && !stopping }
     var canInspect: Bool { !isFixture && canEditInputs && !isRefreshing && source != nil && !otherOperationPending() }
     var canPrepareReview: Bool {
-        guard canInspect, !receiptLimitReached, inspection != nil, isConnected, !isRefreshing, availability.available,
+        guard canInspect, preparation != nil, !receiptLimitReached, let inspection,
+              assessment?.source == source, isConnected, !isRefreshing, availability.available,
               let kind = imageKind, availability.supportedKinds.contains(kind),
               let geometry = selectedDevice?.geometry, geometry.logicalSectorSize == 512 else { return false }
-        return geometry.sizeBytes >= max(inspection?.sourceByteCount ?? UInt64.max,
-                                        inspection?.extractedByteCount ?? UInt64.max)
+        return geometry.sizeBytes.isMultiple(of: 512) &&
+            geometry.sizeBytes >= max(inspection.sourceByteCount, inspection.extractedByteCount)
+    }
+
+    private func matchesCurrentReview(_ plan: BootFlashPlan) -> Bool {
+        guard !isFixture, !stopping, !Task.isCancelled, !otherOperationPending(),
+              isConnected, availability.available, availability.supportedKinds.contains(plan.image.kind),
+              review?.id == plan.id, !reviewExpired, Date() < plan.expiresAt,
+              client.sessionID == plan.clientSessionID, handshake?.helperEpoch == plan.helperEpoch,
+              selectedDevice?.identity == plan.target, selectedDevice?.geometry == plan.geometry,
+              preparedImage?.descriptor == plan.image, let source, let assessment,
+              confirmation == expectedConfirmation else { return false }
+        return assessment.admits(plan.image, source: source, scheme: usbPartitionScheme, targetBytes: plan.geometry.sizeBytes)
     }
     var expectedConfirmation: String { review.map { "ERASE \($0.target.bsdName)" } ?? "" }
     var canCommit: Bool {
-        guard !isFixture, !stopping, isConnected, availability.available, !isBusy, !isRefreshing, !receiptLimitReached, !hasUnreleasedRequest, !otherOperationPending(),
-              let review, !reviewExpired, Date() < review.expiresAt,
-              client.sessionID == review.clientSessionID, handshake?.helperEpoch == review.helperEpoch,
-              selectedDevice?.identity == review.target else { return false }
-        return confirmation == expectedConfirmation
+        guard !isBusy, !isRefreshing, !receiptLimitReached, !hasUnreleasedRequest, let review else { return false }
+        return matchesCurrentReview(review)
     }
 
     func start() {
@@ -171,10 +171,11 @@ final class BootMediaModel: Equatable {
 
     func selectSource(_ result: Result<[URL], any Error>) {
         guard canEditInputs else { return }
-        windowsSetup.clearCredentials()
+        windowsSetup.clearSource()
+        confirmation = ""
         if let scopedSource { scopedSource.stopAccessingSecurityScopedResource(); self.scopedSource = nil }
         source = nil
-        inspection = nil
+        assessment = nil
         progress = nil
         if case .success(let values) = result, values.count == 1, values[0].isFileURL {
             source = values[0]; message = nil
@@ -184,96 +185,43 @@ final class BootMediaModel: Equatable {
 
     func inspect() {
         guard canInspect, let source else { return }
+        // A cancelled or failed reinspection must never leave the prior result eligible.
+        assessment = nil
+        windowsSetup.clearSource()
+        confirmation = ""
         run(localPreparation: true) {
             let scoped = source.startAccessingSecurityScopedResource()
             defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-
             self.progress = BootMediaProgress(phase: .inspecting)
-
-            // Pure Swift ISO9660 & El Torito inspection
-            let iso = try ISO9660Parser.inspect(fileURL: source)
-            guard !Task.isCancelled, self.source == source else { throw BootMediaError.cancelled }
-
-            let volumeLabel = (iso.jolietVolumeIdentifier?.isEmpty == false ? iso.jolietVolumeIdentifier! : nil)
-                ?? (!iso.volumeIdentifier.isEmpty ? iso.volumeIdentifier : source.deletingPathExtension().lastPathComponent)
-            let totalBytes = iso.totalBytes
-            let supportsUEFI = iso.hasEFIBootImage
-            let supportsBIOS = iso.hasBIOSBootImage
-            let isUEFIBootableISO = iso.isElToritoBootable && iso.hasEFIBootImage
-            let isIsohybrid = iso.isIsohybrid
-
-            // If external tools are available, attempt deeper Windows/WIM extraction
+            let inspect: BootSourceAssessment.Inspector?
             if let preparation = self.preparation {
-                do {
-                    let inspected = try await preparation.inspect(source: source, progress: self.progressHandler())
-                    guard !Task.isCancelled, self.source == source else { throw BootMediaError.cancelled }
-                    self.inspection = inspected
-                    if !inspected.supportsUEFIBoot && inspected.supportsBIOSBoot {
-                        self.usbPartitionScheme = .mbr
-                    } else if !inspected.supportsBIOSBoot {
-                        self.usbPartitionScheme = .gpt
-                    }
-                    let images = inspected.windowsImages.compactMap { image -> WindowsSetupImage? in
-                        guard let architecture = WindowsSetupArchitecture(rawValue: image.architecture.rawValue) else { return nil }
-                        return WindowsSetupImage(index: image.index, name: image.name, architecture: architecture)
-                    }
-                    self.windowsSetup.updateImages(images, mediaIdentity: inspected.sourceSHA256, supportsBIOSBoot: inspected.supportsBIOSBoot)
-                    return
-                } catch {
-                    // Fall back to pure Swift ISO inspection result
-                }
+                let progress = self.progressHandler()
+                inspect = { try await preparation.inspect(source: $0, progress: progress) }
+            } else {
+                inspect = nil
             }
-
-            // Fallback / Pure Swift ISO inspection:
-            let digest = Self.computeSHA256(for: source)
-            let parsedInspection = BootMediaInspection(
-                sourceByteCount: totalBytes,
-                sourceSHA256: digest,
-                volumeLabel: volumeLabel,
-                isLinuxHybrid: isIsohybrid,
-                isWindowsInstaller: false,
-                windowsImages: [],
-                bootArchitectures: supportsUEFI ? [.amd64] : [],
-                extractedByteCount: totalBytes,
-                largestFileByteCount: 0,
-                requiresWIMSplit: false,
-                fileCount: 1,
-                supportsBIOSBoot: supportsBIOS,
-                supportsUEFIBoot: supportsUEFI,
-                isUEFIBootableISO: isUEFIBootableISO
-            )
-            self.inspection = parsedInspection
-            if !parsedInspection.supportsUEFIBoot && parsedInspection.supportsBIOSBoot {
+            let assessment = try await BootSourceAssessment.inspect(source, using: inspect)
+            guard !Task.isCancelled, !self.stopping, self.source == source else { throw BootMediaError.cancelled }
+            self.assessment = assessment
+            guard let inspected = assessment.inspection else { return }
+            if !inspected.supportsUEFIBoot && inspected.supportsBIOSBoot {
                 self.usbPartitionScheme = .mbr
-            } else if !parsedInspection.supportsBIOSBoot {
+            } else if !inspected.supportsBIOSBoot {
                 self.usbPartitionScheme = .gpt
             }
-            self.windowsSetup.updateImages([], mediaIdentity: parsedInspection.sourceSHA256, supportsBIOSBoot: parsedInspection.supportsBIOSBoot)
+            let images = inspected.windowsImages.compactMap { image -> WindowsSetupImage? in
+                guard let architecture = WindowsSetupArchitecture(rawValue: image.architecture.rawValue) else { return nil }
+                return WindowsSetupImage(index: image.index, name: image.name, architecture: architecture)
+            }
+            self.windowsSetup.updateImages(images, mediaIdentity: inspected.sourceSHA256,
+                                           supportsBIOSBoot: inspected.supportsBIOSBoot)
         }
-    }
-
-    private static func computeSHA256(for fileURL: URL) -> String {
-        let fd = open(fileURL.path, O_RDONLY | O_CLOEXEC)
-        guard fd >= 0 else { return "0000000000000000000000000000000000000000000000000000000000000000" }
-        defer { close(fd) }
-        var hasher = SHA256()
-        let bufferSize = 1_048_576
-        var buffer = [UInt8](repeating: 0, count: bufferSize)
-        var totalRead: UInt64 = 0
-        let maxToHash: UInt64 = 64 * 1024 * 1024 // 64 MiB fast sample hash
-        while totalRead < maxToHash {
-            let bytesToRead = Int(min(UInt64(bufferSize), maxToHash - totalRead))
-            let n = read(fd, &buffer, bytesToRead)
-            if n <= 0 { break }
-            hasher.update(data: Data(buffer[0..<n]))
-            totalRead += UInt64(n)
-        }
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     func prepareReview() {
-        guard canPrepareReview, let preparation, let source, let inspection, let target = selectedDevice,
+        guard canPrepareReview, let preparation, let source, let assessment, let inspection, let target = selectedDevice,
               let geometry = target.geometry else { return }
+        let scheme = usbPartitionScheme
         run(localPreparation: true) {
             let scoped = source.startAccessingSecurityScopedResource()
             defer { if scoped { source.stopAccessingSecurityScopedResource() }; self.windowsSetup.clearCredentials() }
@@ -283,29 +231,39 @@ final class BootMediaModel: Equatable {
                     let answer = try self.windowsSetup.makeAnswerFile()
                     self.windowsSetup.clearCredentials()
                     prepared = try await preparation.prepareWindows(source: source, inspection: inspection,
-                        targetByteCount: geometry.sizeBytes, scheme: self.usbPartitionScheme,
+                        targetByteCount: geometry.sizeBytes, scheme: scheme,
                         answerFile: answer?.data, progress: self.progressHandler())
                 } else if inspection.isLinuxHybrid {
                     prepared = try await preparation.prepareLinux(source: source, inspection: inspection,
                                                                   progress: self.progressHandler())
                 } else {
                     prepared = try await preparation.prepareUEFIISO(source: source, inspection: inspection,
-                        targetByteCount: geometry.sizeBytes, scheme: self.usbPartitionScheme,
+                        targetByteCount: geometry.sizeBytes, scheme: scheme,
                         progress: self.progressHandler())
                 }
                 self.preparedImage = prepared
                 try Task.checkCancellation()
-                guard !self.otherOperationPending(), !self.stopping, self.selectedDevice?.identity == target.identity else {
-                    throw HelperFailure.targetChanged
-                }
+                guard !self.otherOperationPending(), !self.stopping, self.source == source,
+                      self.selectedDevice?.identity == target.identity, self.selectedDevice?.geometry == geometry,
+                      self.usbPartitionScheme == scheme, self.availability.supportedKinds.contains(prepared.descriptor.kind),
+                      assessment.admits(prepared.descriptor, source: source, scheme: scheme, targetBytes: geometry.sizeBytes)
+                else { throw HelperFailure.targetChanged }
                 let descriptor = try await prepared.openReadOnly()
                 defer { try? descriptor.close() }
+                try Task.checkCancellation()
+                guard !self.stopping, !self.otherOperationPending(), self.selectedDevice?.identity == target.identity,
+                      self.selectedDevice?.geometry == geometry, self.usbPartitionScheme == scheme else {
+                    throw HelperFailure.targetChanged
+                }
                 let requestID = UUID()
                 self.isPreparingHelper = true
                 defer { self.isPreparingHelper = false }
                 guard case .bootFlashPrepared(let plan) = try await self.client.prepareBootFlash(
                     target: target.identity, image: prepared.descriptor, source: descriptor, requestID: requestID),
+                      !self.stopping, !self.otherOperationPending(), self.selectedDevice?.identity == target.identity,
+                      self.selectedDevice?.geometry == geometry, self.usbPartitionScheme == scheme,
                       plan.requestID == requestID, plan.target == target.identity, plan.geometry == geometry,
+                      plan.trailingClearByteCount == plan.image.expectedTrailingClearByteCount(targetBytes: geometry.sizeBytes),
                       plan.image == prepared.descriptor, plan.clientSessionID == self.client.sessionID,
                       plan.helperEpoch == self.handshake?.helperEpoch, plan.expiresAt > Date(),
                       plan.digest == (try plan.canonicalDigest()) else { throw HelperFailure.planMismatch }
@@ -350,9 +308,7 @@ final class BootMediaModel: Equatable {
             let lease = try await self.authorization.requestFormatRight()
             var requestID: UUID?
             do {
-                guard !self.stopping, !self.receiptLimitReached, !self.otherOperationPending(), self.review?.id == plan.id,
-                      !self.reviewExpired, plan.expiresAt > Date(), self.client.sessionID == plan.clientSessionID,
-                      self.selectedDevice?.identity == plan.target, self.confirmation == self.expectedConfirmation else {
+                guard !self.receiptLimitReached, !self.hasUnreleasedRequest, self.matchesCurrentReview(plan) else {
                     throw HelperFailure.targetChanged
                 }
                 let receipt = SavedBootFlash(requestID: UUID(), planID: plan.id, digest: plan.digest,
@@ -362,9 +318,7 @@ final class BootMediaModel: Equatable {
                 self.receipts.insert(receipt, at: 0)
                 self.leases[receipt.id] = lease.id; requestID = receipt.id
                 self.preparedRequestID = receipt.id
-                guard !self.stopping, !self.otherOperationPending(), !self.reviewExpired,
-                      plan.expiresAt > Date(), self.client.sessionID == plan.clientSessionID,
-                      self.selectedDevice?.identity == plan.target else {
+                guard self.matchesCurrentReview(plan) else {
                     var rejected = receipt; rejected.refused = .targetChanged
                     try await BootFlashReceiptStore.save(rejected)
                     if let index = self.receipts.firstIndex(where: { $0.id == receipt.id }) { self.receipts[index] = rejected }

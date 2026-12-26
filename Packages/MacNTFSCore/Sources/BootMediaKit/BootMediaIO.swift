@@ -93,10 +93,16 @@ enum BootIO {
         return names
     }
     static func openSource(_ url: URL) throws -> Int32 {
-        guard url.isFileURL else { throw BootMediaError.fileIO }
+        var before = stat()
+        guard url.isFileURL, (url.host ?? "").isEmpty, !url.path.utf8.contains(0),
+              url.query == nil, url.fragment == nil, lstat(url.path, &before) == 0,
+              before.st_mode & S_IFMT == S_IFREG else { throw BootMediaError.fileIO }
         let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw BootMediaError.fileIO }
-        do { _ = try seal(fd); return fd } catch { close(fd); throw error }
+        do {
+            guard try seal(fd) == BootFileSeal(before) else { throw BootMediaError.sourceChanged }
+            return fd
+        } catch { close(fd); throw error }
     }
     static func seal(_ fd: Int32) throws -> BootFileSeal {
         var s=stat()

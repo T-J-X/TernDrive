@@ -16,10 +16,12 @@ let package = Package(
     name: "AppModelFixtures",
     targets: [
         .target(name: "DiskDomain"),
+        .target(name: "BootMediaKit"),
+        .target(name: "WindowsSetupKit"),
         .target(name: "DiskDiscovery", dependencies: ["DiskDomain"]),
         .target(name: "RecoveryKit", dependencies: ["DiskDomain"]),
-        .target(name: "TernDrive", dependencies: ["DiskDomain", "DiskDiscovery", "RecoveryKit"]),
-        .testTarget(name: "AppModelChecks", dependencies: ["TernDrive", "DiskDomain", "DiskDiscovery", "RecoveryKit"])
+        .target(name: "TernDrive", dependencies: ["DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit"]),
+        .testTarget(name: "AppModelChecks", dependencies: ["TernDrive", "DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit"])
     ],
     swiftLanguageModes: [.v6]
 )
@@ -29,12 +31,14 @@ let package = Package(
 def stage(folder):
     """Copy production and test files verbatim. No installed service or dependency fetch is needed."""
     (folder / "Package.swift").write_text(MANIFEST)
-    for module in ["DiskDomain", "DiskDiscovery", "RecoveryKit", "TernDrive"]:
+    for module in ["DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "TernDrive"]:
         (folder / "Sources" / module).mkdir(parents=True)
-    for module in ["DiskDomain", "DiskDiscovery"]:
+    for module in ["DiskDomain", "DiskDiscovery", "WindowsSetupKit"]:
         for source in (CORE / "Sources" / module).glob("*.swift"):
             if source.name not in {"DiskArbitrationEjectBackend.swift", "HelperDiskArbitrationOperations.swift"}:
                 shutil.copyfile(source, folder / "Sources" / module / source.name)
+    for name in ["BootMediaValues.swift", "ISO9660Parser.swift"]:
+        shutil.copyfile(CORE / "Sources/BootMediaKit" / name, folder / "Sources/BootMediaKit" / name)
     for name in [
         "PartitionDoctor.swift", "ParallelFileCarver.swift", "RecoveryTypes.swift",
         "RecoveryImageSource.swift", "RecoveryCandidateWriter.swift", "RecoveryGallery.swift",
@@ -42,6 +46,8 @@ def stage(folder):
         shutil.copyfile(CORE / "Sources/RecoveryKit" / name, folder / "Sources/RecoveryKit" / name)
     for name in [
         "Composition/UpdateManager.swift",
+        "Features/BootMedia/BootSourceAssessment.swift",
+        "Features/BootMedia/WindowsSetupOptionsModel.swift",
         "Features/Devices/DeviceDetailModel.swift",
         "Features/Recovery/PartitionReviewModel.swift",
         "Features/Recovery/RecoveryGalleryModel.swift",
@@ -50,7 +56,7 @@ def stage(folder):
     tests = folder / "Tests/AppModelChecks"
     tests.mkdir(parents=True)
     for name in ["UpdateStreamChecks.swift", "DeviceInspectionChecks.swift", "PartitionReviewChecks.swift",
-                 "RecoveryGalleryChecks.swift"]:
+                 "RecoveryGalleryChecks.swift", "BootSourceChecks.swift"]:
         shutil.copyfile(ROOT / "Tests/AppPresentationTests" / name, tests / name)
     shutil.copyfile(CORE / "Tests/RecoveryKitTests/SyntheticGPTFixture.swift", tests / "SyntheticGPTFixture.swift")
 

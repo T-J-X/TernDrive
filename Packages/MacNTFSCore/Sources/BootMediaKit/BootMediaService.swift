@@ -108,7 +108,8 @@ public actor BootMediaService {
                     volumeLabel:String(source.deletingPathExtension().lastPathComponent.prefix(128)),
                     isLinuxHybrid:true,isWindowsInstaller:false,windowsImages:[],bootArchitectures:[],
                     extractedByteCount:0,largestFileByteCount:0,requiresWIMSplit:false,fileCount:0,
-                    supportsBIOSBoot:true,supportsUEFIBoot:true)
+                    // A raw hybrid partition map cannot attest firmware support.
+                    supportsBIOSBoot:false,supportsUEFIBoot:false)
             }
             try tools.validate(control:control)
             let archive=try Self.archive(fd:fd,tools:tools,control:control)
@@ -423,11 +424,15 @@ public actor BootMediaService {
             used=true
         }
         guard used,bytes>=17*2048 else{return false}
-        for sector in 16..<min(80,Int(bytes/2048)) {
-            let d=try BootIO.read(fd,offset:UInt64(sector*2048),count:2048)
-            if d[0]==1,d[1..<6]==Data("CD001".utf8),d[6]==1 {return true}
-            if d[0]==255 {break}
+        do {
+            let observed = try ISO9660Parser.inspect(fd: fd)
+            return observed.isIsohybrid && observed.totalBytes == bytes
+        } catch ISO9660Parser.ISOParserError.readFailed {
+            throw BootMediaError.fileIO
+        } catch is ISO9660Parser.ISOParserError {
+            // This is not a supported verbatim hybrid. UDF archive inspection
+            // can still qualify an independently validated Windows image.
+            return false
         }
-        return false
     }
 }

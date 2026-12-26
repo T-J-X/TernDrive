@@ -48,6 +48,17 @@ final class WindowsSetupOptionsModel: Equatable, CustomStringConvertible, Custom
     nonisolated var description: String { "WindowsSetupOptionsModel(contents redacted)" }
     nonisolated var debugDescription: String { description }
 
+    func clearSource() {
+        mediaIdentity = nil
+        images = []
+        selectedImageIndex = nil
+        allowsBIOSInstallation = false
+        eraseWindowsTarget = false
+        targetDiskIndex = ""
+        targetLayout = .uefiGPT
+        clearCredentials()
+    }
+
     /// Only the inspected ISO's actual edition list may populate this picker.
     func updateImages(_ values: [WindowsSetupImage], mediaIdentity: String, supportsBIOSBoot: Bool = false) {
         guard values != images || self.mediaIdentity != mediaIdentity || allowsBIOSInstallation != supportsBIOSBoot else { return }
@@ -107,11 +118,13 @@ final class WindowsSetupOptionsModel: Equatable, CustomStringConvertible, Custom
                                                                              confirmation: eraseConfirmation))
         } else { selected.destination = .chooseDuringSetup }
         let credentials = accountMode == .local ? WindowsSetupCredentials(password: localPassword) : nil
-        let fallbackArch = selectedImage?.architecture ?? images.first?.architecture ?? .amd64
+        guard let architecture = selectedImage?.architecture ?? images.first?.architecture,
+              selectedImage != nil || images.allSatisfy({ $0.architecture == architecture })
+        else { throw WindowsSetupFailure.invalidImage }
         return try WindowsAnswerFileGenerator.generate(
             options: selected,
             image: selectedImage,
-            architecture: fallbackArch,
+            architecture: architecture,
             credentials: credentials
         )
     }
@@ -126,8 +139,14 @@ final class WindowsSetupOptionsModel: Equatable, CustomStringConvertible, Custom
         passwordInputRejected = false
     }
 
-    func clearCredentials() { localPassword = ""; passwordInputRejected = false; acceptsRecoverablePassword = false }
+    func clearCredentials() {
+        localPassword = ""
+        passwordInputRejected = false
+        acceptsRecoverablePassword = false
+        explicitProductKey = ""
+    }
 
+    #if os(macOS)
     static func message(for error: any Error) -> LocalizedStringResource {
         switch error {
         case WindowsSetupFailure.invalidImage: "Choose an edition from the inspected Windows ISO when automating disk partitioning, or verify that the ISO contains a recognized architecture."
@@ -146,6 +165,7 @@ final class WindowsSetupOptionsModel: Equatable, CustomStringConvertible, Custom
         default: "These Windows setup options could not be encoded safely. Check the fields before creating the USB."
         }
     }
+    #endif
 }
 
 enum WindowsSetupEditorFailure: Error { case passwordStorageNotAccepted, biosBootUnavailable }
