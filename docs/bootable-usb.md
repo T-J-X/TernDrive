@@ -1,5 +1,7 @@
 # Bootable USB implementation
 
+**Current source review** requires a UEFI loader layout for extracted FAT32 images on both GPT and MBR. BIOS-only extracted media remain ineligible. Structural checks cannot establish firmware boot success. See [fixture validation](cloud-fixture-validation.md) for the current verification limits.
+
 Status on 2026-09-27: local source is implemented and compiled. Owned-file image construction, read-only structure checks and isolated UEFI USB boot pass for the recorded Windows and Alpine subsets. Physical USB flashing remains a separate qualification gate. The GUI and helper integration are owned by the main integration workstream; this document does not claim a deployed feature.
 
 ## Supported creation paths

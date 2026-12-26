@@ -1,5 +1,7 @@
 # TernDrive
 
+**Cloud review of the October 20 source** uses 1.0.0 build 11. See [fixture validation and remaining Mac checks](docs/cloud-fixture-validation.md) for reproduction, release blockers and the two layout tests. Installation reports below are historical.
+
 A native SwiftUI macOS utility for the owner's personal Mac, developed in the Mac NTFS repository. It contains live disk discovery, protected-device policy, a native device browser, user-context copying with optional byte verification, format-review screens, and an authenticated privileged helper.
 
 **Version 0.1.0, build 6 with provider local7 is installed at the protected location.** Exact installed signatures and bytes are verified; the authenticated root helper/catalog check and installed owned-image NTFS workflow passed. Build 6 improves discovery responsiveness and fixes a demonstrated AppleDouble filename overwrite in the previous provider preset. The full product remains under implementation; general existing-NTFS writable mounting remains gated. Read [the current handover](handover.md) and [execution record](docs/execution-tracker.md) for current qualification and remaining work.
