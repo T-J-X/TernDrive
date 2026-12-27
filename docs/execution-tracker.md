@@ -1,8 +1,34 @@
 # Implementation execution record
 
-Implementation started 26 September 2026. App: **TernDrive**; repository/schemes retain Mac NTFS names. This record separates current installed facts from dated implementation snapshots. Later evidence supersedes the readiness and authorization statements in older sections.
+## Current work board
 
-## Current implementation checkpoint — 16 October 2026, Build 7 (Candidate Completed)
+Use private `T-J-X/TernDrive` on `main`. The signed parent reviewed on 27 December 2026 was `00c1544380ccd9ced1e8e7fac9d2994c5696394b`. Check the current branch and open reviews before applying any patch. The [project settings](../Configuration/Base.xcconfig) identify 1.0.0 build 11. The Mac NTFS project name survives in the Xcode scheme. Earlier installations and handovers do not qualify this tree.
+
+| Owner and state | Next bounded check | Evidence for completion |
+| --- | --- | --- |
+| Discovery and policy · portable | Keep APFS volume, store and snapshot claims consistent. Retain positive backup and encryption evidence across duplicates. | `APFSTopologyChecks` refuses implicated families while the unrelated exFAT control stays eligible. |
+| Native app and transfers · portable | Recheck selected NTFS and FAT headers, mount collisions, provider qualifications and stale replies. | `NTFSInspectionChecks`, `DeviceInspectionChecks`, `CopyDestinationPolicyTests` and `VolumeActionRoutingChecks` pass on synthetic observations. |
+| Recovery and integrity · portable | Keep flat-image admission identical in recovery and GPT review. Recheck external registrations, startup folders and interrupted publication. | `FlatImageAdmissionChecks`, `RecoveryMountBindingChecks`, `RecoveryOutputRoutingChecks` and `RecoveryPublicationChecks` use synthetic bytes and callbacks. |
+| Transfers and backups · portable | Keep one mount registration through capture and completion. Recheck the helper session, journal sequence and physical parent. | `MountRegistrationChecks`, `BackupMountChecks`, `HelperStatusChecks` and `VolumeActionRoutingChecks` preserve partial results, reject conflicting claims and tolerate label changes. Mac-only jobs remain unrun. |
+| Saved backups · portable | Validate job lists, reloads, version paths, reconnects and interrupted journal records. | `BackupJobChecks`, `BackupJobStateChecks` and `BackupManifestChecks` use in-memory data and suspended callbacks. [Darwin worker and persistence checks](cloud-fixture-validation.md#saved-jobs-and-verified-versions) remain pending. |
+| Drive health and file headers · portable | Keep contradictory SMART reports out of benchmark review. Reject nonexistent FAT32 tables, oversized replies and impossible NTFS allocations. | [Health and header checks](cloud-fixture-validation.md#drive-health-and-file-headers) use synthetic reports, callbacks and bytes. |
+| Inspection continuity · portable | Recheck sector evidence, changed drive identity and withdrawn approvals. | `DescriptorSignatureChecks`, `StorageBenchmarkPolicyTests` and `DriveHealthModelChecks` use fixed bytes, synthetic catalogs and callbacks. |
+| Storage Analysis · portable | Preserve confirmed matches during cancellation and enforce current-run Finder requests. | [Scan and reader checks](cloud-fixture-validation.md#storage-analysis-and-finder) use synthetic callbacks and short reads. Native Finder and traversal still need a Mac. |
+| Partition review · portable | Verify GPT table agreement and bind review to the selected image throughout a recheck. | [Partition fixtures](cloud-fixture-validation.md#detached-images-and-recovery-output) cover header and entry bounds, same-path replacements, raw images and simulated closure. |
+| Recovery interruption · portable | Distinguish cancellation from a changed image or lost destination. Preserve counts without granting access to unverified output. | [Recovery checks](cloud-fixture-validation.md#detached-images-and-recovery-output) exercise worker interruption, receipt callbacks and history. Check live folder permissions, Finder and Quick Look on a Mac. |
+| Recovery read limits · next | Bound repeated reads of overlapping candidate ranges in a detached image. | Count synthetic read requests, check split end markers and keep adjacent files separate. Retain source comparison and cancellation across windows. |
+| Mac owner · pending | Build the app and helper, then run the [selected UI checks](cloud-fixture-validation.md#repeat-on-an-authorized-mac). | Record OS build, SDK, exact tree, result bundles and both window sizes. Device and installed-helper tests require separate authorization. |
+| Release owner · blocked | Resolve the update key, signature, minimum OS and intended distribution channel before packaging. | `python3 -IB scripts/release_preflight.py` currently exits 1. Verify signed artifacts and installation separately. |
+
+The [portable runner](cloud-fixture-validation.md#run-isolated-linux-checks) checks Finder launcher plans and writes a summary, logs and Swift Testing XML. The cloud check used Git 2.56.1, Python 3.12.14 and Swift 6.4.4 on x86_64 Linux. No Apple SDK, Xcode, codesign or device bridge was available. See [skills and tools](../skills.md) and [qualification gates](validation-plan.md).
+
+The integration owner records `git rev-parse HEAD HEAD^{tree}`, `git diff --cached --check` and `git write-tree`. Export the reviewed index with `git diff --cached --binary --full-index --no-ext-diff --no-textconv HEAD` to a private path outside the checkout. Verify forward and reverse replay against the recorded trees and hash the package. Hand off the exact parent, tree, evidence and patch for local owner GPG signing on `review/terndrive-native-filesystems`. A changed base requires reconciliation and another check. Keep independent work moving between signatures.
+
+## Historical work
+
+Implementation started on 26 September 2026. Dated evidence below describes its own build and test conditions. Historical approvals do not authorize current device operations.
+
+## Prior implementation checkpoint — 16 October 2026, Build 7 (Candidate Completed)
 
 Build 7 (`0.7.0`) source completion, Rufus/PXEase unattended parity, production pin population, and candidate packaging are complete:
 - **Phase 1 (`B0-ISO-SCHEMES`):** Full GPT (UEFI) and MBR (BIOS / UEFI-CSM) USB table layout, BIOS boot detection (`bootmgr` + `boot/bcd`), and split WIM/ESD support implemented across `BootMediaKit`, `HelperRuntime`, and `App/Features/BootMedia`. `BootMediaKitTests` passed 13 tests, `HelperRuntimeTests` passed 119 tests across 12 suites.

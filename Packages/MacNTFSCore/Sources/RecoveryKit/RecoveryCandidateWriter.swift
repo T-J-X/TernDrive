@@ -35,22 +35,53 @@ extension RecoveryFS {
         }
     }
 
+    /// A short write advances by the accepted count. An interrupted write must
+    /// pass the same destination and cancellation checks before retrying.
+    static func writeChunks(byteCount: Int, validateOutput: () throws -> Void,
+                            writeChunk: (_ offset: Int, _ length: Int) throws -> Int,
+                            sync: () throws -> Void) throws {
+        guard byteCount > 0 else { throw RecoveryFailure.outputLimit }
+        var offset = 0
+        while offset < byteCount {
+            let length = min(1_048_576, byteCount - offset)
+            try validateOutput()
+            let count: Int
+            do { count = try writeChunk(offset, length) }
+            catch RecoveryFailure.io(let code) where code == EINTR { continue }
+            guard count > 0, count <= length else { throw RecoveryFailure.io(EIO) }
+            offset += count
+        }
+        try validateOutput()
+        try sync()
+        try validateOutput()
+    }
+
     /// Only called with a generated basename. Never truncate or follow existing output.
-    fileprivate static func writePrivateFile(_ data: Data, named name: String, at parent: Int32) throws -> RecoveryFileStamp {
+    fileprivate static func writePrivateFile(_ data: Data, named name: String, at parent: Int32,
+                                             validateOutput: () throws -> Void) throws -> RecoveryFileStamp {
+        try validateOutput()
         let fd = openat(parent, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw RecoveryFailure.io(errno) }
         defer { close(fd) }
+        func validateFile() throws {
+            let opened = try info(fd)
+            var named = stat()
+            guard opened.st_mode & S_IFMT == S_IFREG, opened.st_uid == getuid(), opened.st_mode & 0o077 == 0,
+                  opened.st_nlink == 1, fstatat(parent, name, &named, AT_SYMLINK_NOFOLLOW) == 0,
+                  named.st_mode & S_IFMT == S_IFREG, named.st_dev == opened.st_dev, named.st_ino == opened.st_ino
+            else { throw RecoveryFailure.destinationChanged }
+            try validateOutput()
+        }
         try data.withUnsafeBytes { raw in
             guard let base = raw.baseAddress else { throw RecoveryFailure.outputLimit }
-            var written = 0
-            while written < raw.count {
-                let count = write(fd, base.advanced(by: written), raw.count - written)
-                if count < 0, errno == EINTR { continue }
-                guard count > 0 else { throw RecoveryFailure.io(count < 0 ? errno : EIO) }
-                written += count
-            }
+            try writeChunks(byteCount: raw.count, validateOutput: validateFile, writeChunk: { offset, length in
+                let count = write(fd, base.advanced(by: offset), length)
+                guard count >= 0 else { throw RecoveryFailure.io(errno) }
+                return count
+            }, sync: {
+                guard fsync(fd) == 0 else { throw RecoveryFailure.io(errno) }
+            })
         }
-        guard fsync(fd) == 0 else { throw RecoveryFailure.io(errno) }
         let metadata = try info(fd)
         var named = stat()
         guard metadata.st_mode & S_IFMT == S_IFREG, metadata.st_size == data.count,
@@ -58,6 +89,7 @@ extension RecoveryFS {
               fstatat(parent, name, &named, AT_SYMLINK_NOFOLLOW) == 0,
               named.st_mode & S_IFMT == S_IFREG, RecoveryFileStamp(named) == RecoveryFileStamp(metadata)
         else { throw RecoveryFailure.destinationChanged }
+        try validateOutput()
         return RecoveryFileStamp(metadata)
     }
 
@@ -76,6 +108,7 @@ extension RecoveryFS {
 final class CandidateWriter: Sendable {
     private let outputFD: Int32
     private let byteBudget: UInt64
+    private let validateOutput: @Sendable () throws -> Void
     static let filesPerDirectory = 1000
 
     private struct State: Sendable {
@@ -88,9 +121,11 @@ final class CandidateWriter: Sendable {
     }
     private let state = Mutex(State())
 
-    init(outputFD: Int32, byteBudget: UInt64) throws {
+    init(outputFD: Int32, byteBudget: UInt64, validateOutput: @escaping @Sendable () throws -> Void = {}) throws {
         self.byteBudget = byteBudget
         self.outputFD = outputFD
+        self.validateOutput = validateOutput
+        try validateOutput()
         let root = try RecoveryFS.info(outputFD)
         guard root.st_mode & S_IFMT == S_IFDIR, root.st_uid == getuid(), root.st_mode & 0o077 == 0
         else { throw RecoveryFailure.destinationChanged }
@@ -104,9 +139,11 @@ final class CandidateWriter: Sendable {
     private func openNextDirectory(_ s: inout State) throws {
         let index = s.directoryIndex + 1
         let name = "recovered.\(index)"
+        try validateOutput()
         guard mkdirat(outputFD, name, 0o700) == 0 else {
             throw errno == EEXIST ? RecoveryFailure.destinationChanged : RecoveryFailure.io(errno)
         }
+        try validateOutput()
         let fd = openat(outputFD, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw RecoveryFailure.io(errno) }
         guard RecoveryFS.privateDirectoryMatches(fd, named: name, at: outputFD),
@@ -127,17 +164,19 @@ final class CandidateWriter: Sendable {
         let hexOffset = String(format: "%08llx", candidate.offsetInSource)
         let fileName = "rec_\(hexOffset).\(candidate.kind.rawValue)"
         try state.withLock { s in
+            try validateOutput()
             // Independently carved extents can overlap. Keep the total checked
             // under the same lock as publication and before creating a file.
             guard s.files.count < RecoveryLimits.maximumCandidateFiles, s.bytes <= byteBudget,
                   candidate.byteCount <= byteBudget - s.bytes else { throw RecoveryFailure.outputLimit }
             if s.filesInCurrentDir == Self.filesPerDirectory { try openNextDirectory(&s) }
             let name = "recovered.\(s.directoryIndex)"
-            guard RecoveryFS.privateDirectoryMatches(s.currentDirFD, named: name, at: outputFD)
-            else { throw RecoveryFailure.destinationChanged }
-            let stamp = try RecoveryFS.writePrivateFile(candidate.data, named: fileName, at: s.currentDirFD)
-            guard RecoveryFS.privateDirectoryMatches(s.currentDirFD, named: name, at: outputFD)
-            else { throw RecoveryFailure.destinationChanged }
+            let group = s.currentDirFD
+            let stamp = try RecoveryFS.writePrivateFile(candidate.data, named: fileName, at: group) {
+                guard RecoveryFS.privateDirectoryMatches(group, named: name, at: outputFD)
+                else { throw RecoveryFailure.destinationChanged }
+                try validateOutput()
+            }
             s.files["\(name)/\(fileName)"] = stamp
             s.filesInCurrentDir += 1
             // The file and per-candidate limits above bound this sum below UInt64.max.
@@ -151,10 +190,12 @@ final class CandidateWriter: Sendable {
     /// The totals of unrelated, replaced or partially written files never become a successful receipt.
     func verifiedCounts() throws -> (files: Int, bytes: UInt64, stamps: [String: RecoveryFileStamp]) {
         try state.withLock { s in
+            try validateOutput()
             var files = 0, directories = 0
             var bytes: UInt64 = 0
             try RecoveryFS.eachName(outputFD, maximum: s.directoryIndex + 1) { name in
                 if name == ".DS_Store" { return }
+                try validateOutput()
                 guard let inode = s.directories[name] else { throw RecoveryFailure.destinationChanged }
                 directories += 1
                 let fd = openat(outputFD, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -164,6 +205,7 @@ final class CandidateWriter: Sendable {
                       try RecoveryFS.info(fd).st_ino == inode else { throw RecoveryFailure.destinationChanged }
                 try RecoveryFS.eachName(fd, maximum: Self.filesPerDirectory + 1) { file in
                     if file == ".DS_Store" { return }
+                    try validateOutput()
                     var metadata = stat()
                     guard RecoveryFS.candidateKind(named: file) != nil,
                           let expected = s.files["\(name)/\(file)"],
@@ -179,6 +221,7 @@ final class CandidateWriter: Sendable {
             }
             guard directories == s.directoryIndex, files == s.files.count, bytes == s.bytes
             else { throw RecoveryFailure.destinationChanged }
+            try validateOutput()
             return (files, bytes, s.files)
         }
     }
@@ -187,12 +230,58 @@ final class CandidateWriter: Sendable {
 extension NativeRecoveryScan {
     static let receiptName = "TernDrive-recovery-receipt.json"
 
+    /// The public name is reserved for a fully written and synced receipt.
+    /// Any failure stops here, without retrying publication on a different mount.
+    static func publishReceipt<Stamp>(validateOutput: () throws -> Void, prepare: () throws -> Stamp,
+                                      install: (Stamp) throws -> Void, confirm: (Stamp) throws -> Void) throws {
+        try validateOutput()
+        let stamp = try prepare()
+        try validateOutput()
+        try install(stamp)
+        try validateOutput()
+        try confirm(stamp)
+        try validateOutput()
+    }
+
     /// The caller revalidates the destination mount and selected parent before this write.
-    func writeReceipt(_ receipt: RecoveryReceipt, at directory: Int32) throws {
+    func writeReceipt(_ receipt: RecoveryReceipt, at directory: Int32, validateOutput: () throws -> Void = {}) throws {
+        try validateOutput()
         let root = try RecoveryFS.info(directory)
         guard root.st_mode & S_IFMT == S_IFDIR, root.st_uid == getuid(), root.st_mode & 0o077 == 0,
               RecoveryFS.deviceID(root.st_dev) == receipt.directoryDevice,
               UInt64(root.st_ino) == receipt.directoryInode else { throw RecoveryFailure.destinationChanged }
-        _ = try RecoveryFS.writePrivateFile(receiptData(receipt), named: Self.receiptName, at: directory)
+        let pending = ".TernDrive-receipt-\(UUID().uuidString).pending"
+        func verify(_ name: String, _ expected: RecoveryFileStamp, links: Int = 1) throws {
+            var info = stat()
+            guard fstatat(directory, name, &info, AT_SYMLINK_NOFOLLOW) == 0,
+                  info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(), info.st_mode & 0o077 == 0,
+                  info.st_nlink == links else { throw RecoveryFailure.destinationChanged }
+            let stamp = RecoveryFileStamp(info)
+            // An exclusive rename or link can update ctime.
+            guard stamp.inode == expected.inode, stamp.device == expected.device, stamp.size == expected.size,
+                  stamp.modifiedSeconds == expected.modifiedSeconds, stamp.modifiedNanoseconds == expected.modifiedNanoseconds
+            else { throw RecoveryFailure.destinationChanged }
+        }
+        try Self.publishReceipt(validateOutput: validateOutput, prepare: {
+            try RecoveryFS.writePrivateFile(receiptData(receipt), named: pending, at: directory,
+                                            validateOutput: validateOutput)
+        }, install: { stamp in
+            try verify(pending, stamp)
+            try validateOutput()
+            #if os(Linux)
+            // The portable harness has no Darwin renameatx_np. A hard link
+            // also fails on a pre-existing final name, including symlinks.
+            guard linkat(directory, pending, directory, Self.receiptName, 0) == 0 else { throw RecoveryFailure.io(errno) }
+            try validateOutput()
+            try verify(Self.receiptName, stamp, links: 2)
+            try verify(pending, stamp, links: 2)
+            guard unlinkat(directory, pending, 0) == 0 else { throw RecoveryFailure.io(errno) }
+            #else
+            guard renameatx_np(directory, pending, directory, Self.receiptName, UInt32(RENAME_EXCL)) == 0
+            else { throw RecoveryFailure.io(errno) }
+            #endif
+        }, confirm: { stamp in
+            try verify(Self.receiptName, stamp)
+        })
     }
 }

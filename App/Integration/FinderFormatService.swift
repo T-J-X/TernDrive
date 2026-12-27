@@ -28,7 +28,9 @@ final class FinderFormatService: NSObject {
             guard userData == nil || userData == "", let items = pasteboard.pasteboardItems, items.count == 1,
                   let item = items.first else { throw FinderVolumeSelectionFailure.selectOneVolume }
             guard let value = item.string(forType: .fileURL), value.utf8.count <= 8192,
-                  let url = URL(string: value) else { throw FinderVolumeSelectionFailure.invalidURL }
+                  let url = URL(string: value, encodingInvalidCharacters: false) else {
+                throw FinderVolumeSelectionFailure.invalidURL
+            }
             path = try FinderVolumeSelectionPolicy.candidatePath(from: [url])
         } catch let failure as FinderVolumeSelectionFailure {
             serviceError.pointee = failure.localizedDescription as NSString
@@ -99,7 +101,8 @@ private enum FinderVolumeInspection {
               fstatfs(descriptor, &mounted) == 0 else { throw FinderVolumeSelectionFailure.unavailable }
         var resolvedPath = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(descriptor, F_GETPATH, &resolvedPath) == 0,
-              String(decoding: resolvedPath.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self) == path else {
+              let end = resolvedPath.firstIndex(of: 0),
+              resolvedPath[..<end].map({ UInt8(bitPattern: $0) }).elementsEqual(path.utf8) else {
             throw FinderVolumeSelectionFailure.redirectedPath
         }
         let after = try mountedVolume(at: path)
@@ -109,9 +112,11 @@ private enum FinderVolumeInspection {
     }
 
     private struct MountObservation: Equatable {
-        let path: String
+        // Equality across the two observations and the descriptor must be
+        // byte-exact, even when Swift considers two strings equivalent.
+        let path: [UInt8]
         let filesystemID: String
-        let source: String
+        let source: [UInt8]
         let owner: UInt32
         let flags: UInt32
     }
@@ -119,9 +124,9 @@ private enum FinderVolumeInspection {
     private static func observation(_ value: statfs) -> MountObservation {
         var value = value
         return MountObservation(
-            path: withUnsafeBytes(of: &value.f_mntonname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) },
+            path: withUnsafeBytes(of: &value.f_mntonname) { Array($0.prefix { $0 != 0 }) },
             filesystemID: "\(value.f_fsid.val.0):\(value.f_fsid.val.1)",
-            source: withUnsafeBytes(of: &value.f_mntfromname) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) },
+            source: withUnsafeBytes(of: &value.f_mntfromname) { Array($0.prefix { $0 != 0 }) },
             owner: value.f_owner, flags: value.f_flags)
     }
 
@@ -131,8 +136,11 @@ private enum FinderVolumeInspection {
         guard let pointer else { throw FinderVolumeSelectionFailure.unavailable }
         defer { free(pointer) }
         guard count > 0, count <= 4096 else { throw FinderVolumeSelectionFailure.unavailable }
-        let matches = UnsafeBufferPointer(start: pointer, count: Int(count)).map(observation).filter { $0.path == path }
-        guard matches.count == 1, let match = matches.first, match.flags & UInt32(MNT_LOCAL) != 0 else {
+        let matches = UnsafeBufferPointer(start: pointer, count: Int(count)).map(observation).filter {
+            String(validating: $0.path, as: UTF8.self) == path
+        }
+        guard matches.count == 1, let match = matches.first, match.path.elementsEqual(path.utf8),
+              match.flags & UInt32(MNT_LOCAL) != 0 else {
             throw FinderVolumeSelectionFailure.notMountedVolume
         }
         return match

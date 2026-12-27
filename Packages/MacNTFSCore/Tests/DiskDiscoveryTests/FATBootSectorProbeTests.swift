@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import DiskDiscovery
 
-private func fat16BootSector() -> Data {
+func fat16BootSector() -> Data {
     var bytes = Data(repeating: 0, count: 512)
     func u16(_ value: UInt16, _ offset: Int) { bytes[offset] = UInt8(value & 255); bytes[offset + 1] = UInt8(value >> 8) }
     bytes[0] = 0xEB; bytes[2] = 0x90
@@ -188,6 +188,50 @@ func exfatBootSector(
     #expect(largeGeo.sectorsPerCluster == 1)
     #expect(largeGeo.clusterSizeBytes == 4096)
     #expect(largeGeo.volumeLabel == "FLASH_4K")
+}
+
+@Test func fat32ActiveTableSelectorRequiresAnExistingFAT() {
+    let size: UInt64 = 1_024_000_000
+    for tables in [UInt8(1), 2] {
+        var header = fat32BootSector(numberOfFATs: tables)
+        for selector in UInt8(0)...15 {
+            header[40] = 0x80 | selector
+            let geometry = FATBootSectorProbe.inspectFAT32(header, partitionSizeBytes: size)
+            let kind = FATBootSectorProbe.recognize(header, partitionSizeBytes: size)
+            if selector < tables {
+                #expect(geometry?.numberOfFATs == tables)
+                #expect(kind == .fat32)
+            } else {
+                #expect(geometry == nil)
+                #expect(kind == nil)
+            }
+        }
+    }
+}
+
+@Test func fat32MirroringIgnoresSelectorAndPreservesFAT16() throws {
+    let size: UInt64 = 1_024_000_000
+    for tables in [UInt8(1), 2] {
+        var header = fat32BootSector(numberOfFATs: tables)
+        let expected = try #require(FATBootSectorProbe.inspectFAT32(header, partitionSizeBytes: size))
+        for selector in UInt8(0)...15 {
+            header[40] = selector
+            #expect(FATBootSectorProbe.inspectFAT32(header, partitionSizeBytes: size) == expected)
+            #expect(FATBootSectorProbe.recognize(header, partitionSizeBytes: size) == .fat32)
+        }
+        // Reserved bits do not select a table or disable mirroring.
+        header[40] = 0x7f
+        header[41] = 0x80
+        #expect(FATBootSectorProbe.inspectFAT32(header, partitionSizeBytes: size) == expected)
+        #expect(FATBootSectorProbe.recognize(header, partitionSizeBytes: size) == .fat32)
+    }
+
+    // In a FAT16 extended BPB these bytes belong to the volume serial number.
+    var fat16 = fat16BootSector()
+    fat16[40] = 0x8f
+    fat16[41] = 0xff
+    #expect(FATBootSectorProbe.inspectFAT32(fat16) == nil)
+    #expect(FATBootSectorProbe.recognize(fat16, partitionSizeBytes: 33_554_432) == .fat16)
 }
 
 @Test func testExFATVBRInspectionCleanAndDirty() {

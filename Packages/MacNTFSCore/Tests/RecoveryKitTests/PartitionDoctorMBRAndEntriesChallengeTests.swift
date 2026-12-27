@@ -357,13 +357,21 @@ struct PartitionDoctorMBRAndEntriesChallengeTests {
             return UInt8((seed >> 32) & 0xFF)
         }
 
-        for _ in 0..<2000 {
+        for attempt in 0..<2000 {
             var sector = Data(count: 512)
             for i in 0..<512 {
                 sector[i] = nextByte()
             }
-            // Execute inspectMBR: must never crash or trap
-            _ = PartitionDoctor.inspectMBR(sector)
+            // An unconstrained random sector almost always stops at the signature.
+            if attempt.isMultiple(of: 2) {
+                sector[510] = 0x55
+                sector[511] = 0xAA
+                if attempt.isMultiple(of: 4) {
+                    for slot in [446, 462, 478, 494] { sector[slot] &= 0x80 }
+                }
+            }
+            let status = PartitionDoctor.inspectMBR((Data([1]) + sector).dropFirst())
+            #expect((status == .missingSignature) == (sector[510] != 0x55 || sector[511] != 0xAA))
         }
     }
 
@@ -376,17 +384,28 @@ struct PartitionDoctorMBRAndEntriesChallengeTests {
         }
 
         let sizes = [0, 16, 64, 128, 256, 512, 1024, 2048]
-        for s in sizes {
+        let widths = [Int.min, -1, 0, 127, 128, 129, 256, 512, Int.max]
+        let counts = [Int.min, -1, 0, 1, 2, 3, 4, 16, 128, Int.max]
+        for attempt in 0..<2000 {
+            let s = attempt < sizes.count ? sizes[attempt] : (Int(nextByte()) * 256 + Int(nextByte())) % 2049
             var data = Data(count: s)
             for i in 0..<s {
                 data[i] = nextByte()
             }
-            // Test with various counts and standard entrySize
-            for count in [0, 1, 2, 4, 16, 128] {
-                for entrySize in [128, 256, 512] {
-                    _ = PartitionDoctor.parseEntries(data, count: count, entrySize: entrySize)
+            if attempt < sizes.count {
+                for count in [0, 1, 2, 4, 16, 128] {
+                    for width in [128, 256, 512] {
+                        let parsed = PartitionDoctor.parseEntries(data, count: count, entrySize: width)
+                        #expect((parsed != nil) == (count * width <= s))
+                    }
                 }
             }
+            let width = widths[attempt % widths.count], count = counts[attempt % counts.count]
+            let input = (Data([1, 2]) + data).dropFirst(2)
+            let parsed = PartitionDoctor.parseEntries(input, count: count, entrySize: width)
+            let extent = count.multipliedReportingOverflow(by: width)
+            let fits = count >= 0 && width >= 128 && !extent.overflow && extent.partialValue <= s
+            #expect((parsed != nil) == fits)
         }
     }
 }

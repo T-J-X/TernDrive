@@ -15,7 +15,8 @@ struct BackupsView: View {
                 BackupRunControls(model: model)
                 if model.isRunning { BackupProgressPanel(progress: model.progress, cancelling: model.isCancelling, cancel: model.cancel) }
                 if let receipt = model.receipt {
-                    BackupResultPanel(receipt: receipt, showInFinder: { Task { await model.showInFinder() } })
+                    BackupResultPanel(receipt: receipt, canShowInFinder: model.canShowInFinder,
+                                      showInFinder: { Task { await model.showInFinder() } })
                 }
                 if let error = model.errorMessage { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }
@@ -56,13 +57,47 @@ private struct BackupJobEditor: View {
                     Button("Choose Source Folders…") { model.setSourcePickerPresented(true) }
                         .disabled(!model.canChooseSources)
                         .accessibilityIdentifier("backups.choose-sources")
-                    Button("Save Job") { Task { await model.saveJob() } }.disabled(model.draftSources.isEmpty)
+                    Button("Save Job") { Task { await model.saveJob() } }
+                        .disabled(!model.canSaveJob)
+                        .accessibilityIdentifier("backups.save-job")
+                }
+                if model.jobState.isLoading {
+                    ProgressView("Checking saved jobs…").controlSize(.small)
+                } else if model.isSaving {
+                    ProgressView("Saving job…").controlSize(.small)
+                } else if let notice = model.jobState.notice {
+                    Group {
+                        switch notice {
+                        case .loadFailed:
+                            Text("Saved jobs could not be read. Reload them before saving a new job.")
+                        case .listChanged:
+                            Text("The saved jobs changed. Reload them before saving your draft.")
+                        case .sourceConflict:
+                            Text("A saved job now points to different folders. Restore its original source list before reloading.")
+                        case .saveFailed:
+                            Text("The job could not be saved. Your draft is still available.")
+                        case .invalidJob:
+                            Text("Check the source folders. The saved list allows up to 100 jobs, 32 folders per job and 1 MiB in total.")
+                        case .needsVerification:
+                            Text("This job may already be saved. Reload saved jobs to check before trying again.")
+                        case .visibleAfterUncertainSave:
+                            Text("The job appears in the saved list. TernDrive could not confirm it will survive a restart.")
+                        case .absentAfterUncertainSave:
+                            Text("The job was missing when TernDrive checked the saved list. Review your draft before saving again.")
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("backups.saved-jobs-notice")
+                    if model.jobState.canRetryLoad {
+                        Button("Reload Saved Jobs") { Task { await model.load() } }
+                            .accessibilityIdentifier("backups.reload-jobs")
+                    }
                 }
                 Text("Saved jobs run manually, or through a per-drive rule you explicitly enable.").font(.caption).foregroundStyle(.secondary)
             }
             .padding(8)
         }
-        .disabled(model.isRunning)
+        .disabled(model.isRunning || model.isSaving)
     }
 }
 
@@ -91,7 +126,7 @@ private struct BackupRunControls: View {
             }
             .padding(8)
         }
-        .disabled(model.isRunning)
+        .disabled(model.isRunning || !model.jobState.ready)
     }
 }
 
@@ -115,6 +150,7 @@ private struct BackupProgressPanel: View {
 
 private struct BackupResultPanel: View {
     let receipt: BackupReceipt
+    let canShowInFinder: Bool
     let showInFinder: () -> Void
     var body: some View {
         GroupBox(receipt.complete ? "Backup verified" : "Partial backup") {
@@ -135,6 +171,7 @@ private struct BackupResultPanel: View {
                     }
                 }
                 Button("Show Backup Versions in Finder", action: showInFinder)
+                    .disabled(!canShowInFinder)
                 Text("Copy completion is separate from safe removal. Eject the volume before disconnecting it.").font(.caption).foregroundStyle(.secondary)
             }
             .padding(8)

@@ -138,13 +138,27 @@ enum ActivityAdapters {
     }
 
     static func recovery(_ receipt: RecoveryReceipt, observed: ActivityObservation = observation) -> ActivityRecord {
+        let current = receipt.destinationObservationUnchanged && receipt.sourceObservationUnchanged
+        let outcome: ActivityOutcome = !current ? .partial : receipt.cancelled ? .cancelled :
+            receipt.scanCompleted && receipt.issue == nil ? .candidatesRecovered : .partial
         var record = observed.record(family: .recovery, runID: receipt.jobID,
-            outcome: receipt.cancelled ? .cancelled : receipt.scanCompleted && receipt.sourceObservationUnchanged && receipt.issue == nil ? .candidatesRecovered : .partial,
-            resources: .unknown)
+            outcome: outcome, resources: .unknown)
         record.resultTime = ActivityTimestamp(date: observed.date, provenance: .resultObserved)
         record.metrics = [metric(.candidateFiles, receipt.candidateFiles), metric(.candidateBytes, receipt.candidateBytes)]
-        record.failures = counts((receipt.sourceObservationUnchanged ? [] : [.sourceChanged]) + (receipt.issue == nil ? [] : [.unknownDetailsOmitted]))
+        var failures: [ActivityCode] = []
+        if !receipt.sourceObservationUnchanged { failures.append(.sourceChanged) }
+        if !receipt.destinationObservationUnchanged { failures.append(.identityChanged) }
+        if receipt.issue != nil { failures.append(.unknownDetailsOmitted) }
+        record.failures = counts(failures)
         return record
+    }
+
+    static func analysis(_ event: StorageAnalysisEvent) -> ActivityRecord {
+        switch event {
+        case .requested(let token): requested(.analysis, runID: token)
+        case .finished(let token, let report): analysis(report, runID: token, ownerFinished: true)
+        case .failed(let token, let error): failed(.analysis, runID: token, error: error)
+        }
     }
 
     static func analysis(_ report: StorageAnalysisReport, runID: UUID, ownerFinished: Bool,
@@ -155,9 +169,15 @@ enum ActivityAdapters {
         record.resultTime = ActivityTimestamp(date: observed.date, provenance: .resultObserved)
         record.metrics = [metric(.logicalBytes, report.totalBytes), metric(.allocatedBytes, report.allocatedBytes),
             metric(.examinedFiles, report.fileCount), metric(.examinedEntries, report.examinedEntries),
-            metric(.issueCount, report.issueCount), metric(.duplicateGroups, report.duplicateGroups.count), metric(.omittedGroups, report.omittedDuplicateGroups)]
+            metric(.issueCount, report.issueCount)]
+        if report.duplicateReview.confirmedGroups != nil {
+            // History stores retained and omitted groups separately.
+            record.metrics.append(metric(.duplicateGroups, report.duplicateGroups.count))
+            record.metrics.append(metric(.omittedGroups, report.omittedDuplicateGroups))
+        }
         record.failures = report.issueCount > 0 ? [ActivityCodeCount(code: .unknownDetailsOmitted, count: UInt64(report.issueCount))] : []
-        record.warnings = counts((report.reachedEntryLimit ? [.entryLimit] : []) + (report.skippedSymbolicLinks > 0 ? [.linksSkipped] : []))
+        let bounded = report.reachedEntryLimit || report.duplicatePathLimitReached
+        record.warnings = counts((bounded ? [.entryLimit] : []) + (report.skippedSymbolicLinks > 0 ? [.linksSkipped] : []))
         return record
     }
 

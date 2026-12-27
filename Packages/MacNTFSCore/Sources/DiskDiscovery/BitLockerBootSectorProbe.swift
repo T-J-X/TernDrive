@@ -5,9 +5,13 @@ import Foundation
 /// This does not validate metadata, protector support, unlockability or mount eligibility.
 enum BitLockerBootSectorProbe {
     static func recognize(_ prefix: Data, partitionSize: UInt64) -> FilesystemKind? {
+        sectorSizeIfRecognized(prefix, partitionSize: partitionSize) == nil ? nil : .bitlocker
+    }
+
+    static func sectorSizeIfRecognized(_ prefix: Data, partitionSize: UInt64) -> UInt32? {
         guard (512...4096).contains(prefix.count), partitionSize >= 16 * 1024 * 1024,
               partitionSize <= 1 << 50 else { return nil }
-        return prefix.withUnsafeBytes { raw -> FilesystemKind? in
+        return prefix.withUnsafeBytes { raw -> UInt32? in
             func u16(_ offset: Int) -> UInt64 { UInt64(raw[offset]) | UInt64(raw[offset + 1]) << 8 }
             func u32(_ offset: Int) -> UInt64 { u16(offset) | u16(offset + 2) << 16 }
             func u64(_ offset: Int) -> UInt64 { u32(offset) | u32(offset + 4) << 32 }
@@ -30,7 +34,7 @@ enum BitLockerBootSectorProbe {
                   o2 >= 4096 && o2 % sector == 0 && o2 <= partitionSize - 4096 else { return nil }
             let sectors = u16(19) == 0 ? u32(32) : u16(19)
             if sectors != 0, sectors > partitionSize / sector { return nil }
-            return .bitlocker
+            return UInt32(sector)
         }
     }
 }

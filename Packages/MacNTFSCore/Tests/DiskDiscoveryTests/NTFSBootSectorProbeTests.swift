@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import DiskDiscovery
 
-private func validNTFSBootSector(partitionSectors: UInt64 = 204_800) -> Data {
+func validNTFSBootSector(partitionSectors: UInt64 = 204_800, bytesPerSector: UInt16 = 512) -> Data {
     var bytes = Data(repeating: 0, count: 512)
     func u16(_ value: UInt16, _ offset: Int) {
         bytes[offset] = UInt8(value & 0xFF)
@@ -19,10 +19,9 @@ private func validNTFSBootSector(partitionSectors: UInt64 = 204_800) -> Data {
     bytes[0] = 0xEB; bytes[1] = 0x52; bytes[2] = 0x90
     // OEM
     bytes.replaceSubrange(3..<11, with: Array("NTFS    ".utf8))
-    // Bytes per sector: 512
-    u16(512, 11)
-    // Sectors per cluster: 8 (4096-byte clusters)
-    bytes[13] = 8
+    // Keep 4 KiB clusters for either supported logical sector size.
+    u16(bytesPerSector, 11)
+    bytes[13] = bytesPerSector == 4096 ? 1 : 8
     // Reserved sectors: 0
     u16(0, 14)
     // Media descriptor: 0xF8
@@ -59,6 +58,7 @@ private func validNTFSBootSector(partitionSectors: UInt64 = 204_800) -> Data {
     #expect(info?.mftCluster == 4)
     #expect(info?.mftMirrCluster == 2)
     #expect(info?.fileRecordSizeBytes == 1024)
+    #expect(info?.indexBufferSizeBytes == 4096)
     #expect(info?.serialNumber == 0x0123_4567_89AB_CDEF)
 }
 
@@ -99,6 +99,25 @@ private func validNTFSBootSector(partitionSectors: UInt64 = 204_800) -> Data {
     #expect(NTFSBootSectorProbe.recognize(valid, partitionSizeBytes: 1024 * 1024) == nil)
 }
 
+@Test func ntfsProbeRejectsConflictingLegacyGeometryThroughDiscovery() {
+    let partitionSize: UInt64 = 204_800 * 512
+    var sector = validNTFSBootSector()
+    // Adjacent geometry and drive fields may be nonzero.
+    sector[24] = 63
+    sector[26] = 255
+    sector[29] = 8
+    sector[36] = 0x80
+    let prefix = sector + Data(repeating: 0, count: 4096 - sector.count)
+    let valid = BoundedFilesystemProbe.recognize(prefix: prefix, btrfsSuperblock: nil, partitionSize: partitionSize)
+    #expect(valid.filesystem == .ntfs)
+    for offset in [14, 15, 16, 17, 18, 19, 20, 22, 23, 32, 33, 34, 35] {
+        var broken = prefix
+        broken[offset] = 1
+        let result = BoundedFilesystemProbe.recognize(prefix: broken, btrfsSuperblock: nil, partitionSize: partitionSize)
+        #expect(result.filesystem != .ntfs)
+    }
+}
+
 @Test func boundedFilesystemProbeRecognizesNTFSFromPrefix() {
     let vbr = validNTFSBootSector()
     let prefix = vbr + Data(repeating: 0, count: 4096 - 512)
@@ -109,19 +128,34 @@ private func validNTFSBootSector(partitionSectors: UInt64 = 204_800) -> Data {
     #expect(!result.conflicting)
 }
 
+// Fixture uses 4096-byte clusters and a 100 MiB partition.
+private let supportedRecordSizes: [UInt8: UInt32] = [
+    1: 4096, 2: 8192, 4: 16384, 8: 32768, 16: 65536,
+    0xf0: 65536, 0xf1: 32768, 0xf2: 16384, 0xf3: 8192,
+    0xf4: 4096, 0xf5: 2048, 0xf6: 1024, 0xf7: 512
+]
+
 @Test func ntfsFileRecordEncodingCoversEveryByte() {
-    // Fixture uses 4096-byte clusters and a 100 MiB partition.
-    let sizes: [UInt8: UInt32] = [
-        1: 4096, 2: 8192, 4: 16384, 8: 32768, 16: 65536,
-        0xf4: 4096, 0xf5: 2048, 0xf6: 1024, 0xf7: 512
-    ]
     for byte in UInt8.min...UInt8.max {
         var sector = validNTFSBootSector()
         sector[48] = 32 // Keep both first records disjoint for every supported size.
         sector[64] = byte
         let result = NTFSBootSectorProbe.inspect(sector, partitionSizeBytes: 204_800 * 512)
-        #expect(result?.fileRecordSizeBytes == sizes[byte])
+        #expect(result?.fileRecordSizeBytes == supportedRecordSizes[byte])
     }
+}
+
+@Test func ntfsProbeChecksIndexBufferGeometry() {
+    for byte in UInt8.min...UInt8.max {
+        var sector = validNTFSBootSector()
+        sector[68] = byte
+        let result = NTFSBootSectorProbe.inspect(sector, partitionSizeBytes: 204_800 * 512)
+        #expect(result?.indexBufferSizeBytes == supportedRecordSizes[byte])
+    }
+    var largeCluster = validNTFSBootSector()
+    largeCluster[13] = 32 // 16 KiB clusters with smaller 8 KiB index records.
+    largeCluster[68] = 0xf3
+    #expect(NTFSBootSectorProbe.inspect(largeCluster, partitionSizeBytes: 204_800 * 512)?.indexBufferSizeBytes == 8192)
 }
 
 @Test func ntfsProbeRequiresDistinctInBoundsRecordLocations() {

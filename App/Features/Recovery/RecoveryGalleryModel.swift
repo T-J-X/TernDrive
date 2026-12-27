@@ -143,7 +143,8 @@ final class RecoveryGalleryModel {
         clear()
         receipt = nil
         guard accepting, let newReceipt, newReceipt.scanCompleted, !newReceipt.cancelled,
-              newReceipt.sourceObservationUnchanged, newReceipt.issue == nil else { return }
+              newReceipt.sourceObservationUnchanged, newReceipt.destinationObservationUnchanged,
+              newReceipt.issue == nil else { return }
         receipt = newReceipt
     }
 
@@ -223,7 +224,8 @@ final class RecoveryGalleryModel {
             await previous?.value
             do {
                 try Task.checkCancellation()
-                guard try await validate(receipt) == receipt.directory else { throw RecoveryFailure.destinationChanged }
+                guard try await validate(receipt).absoluteString.utf8.elementsEqual(receipt.directory.absoluteString.utf8)
+                else { throw RecoveryFailure.destinationChanged }
                 try Task.checkCancellation()
                 let background = Task.detached(priority: .utility, operation: read)
                 let result = try await withTaskCancellationHandler {
@@ -232,7 +234,8 @@ final class RecoveryGalleryModel {
                 var accepted = false
                 defer { if !accepted { discard(result) } }
                 try Task.checkCancellation()
-                guard try await validate(receipt) == receipt.directory else { throw RecoveryFailure.destinationChanged }
+                guard try await validate(receipt).absoluteString.utf8.elementsEqual(receipt.directory.absoluteString.utf8)
+                else { throw RecoveryFailure.destinationChanged }
                 try Task.checkCancellation()
                 guard let self, self.accepting, self.operation == id, self.receipt?.jobID == receipt.jobID,
                       self.permitted() else { throw RecoveryFailure.destinationChanged }

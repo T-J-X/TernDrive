@@ -268,6 +268,57 @@ struct BackupTests {
         #expect(resumed.complete && resumed.copiedFiles == 1)
     }
 
+    @Test func cancellationAfterPublicationKeepsAndDisclosesTheUncommittedCopy() async throws {
+        let fixture = try BackupFixture()
+        _ = try fixture.file()
+        let plan = try await fixture.plan()
+        let interrupted = fixture.service { event in
+            if event.kind == .afterPublication { throw TransferFailure.cancelled }
+        }
+        let first = try await interrupted.run(plan)
+        #expect(first.cancelled && first.copiedFiles == 0 && first.issueCount == 1)
+        #expect(first.issues.first?.path == plan.runID.uuidString + "/source-1/document")
+        #expect(try fixture.dataFiles(in: first.backupDirectory).count == 1)
+        let resumed = try await fixture.service().run(try await fixture.plan(job: plan.job))
+        #expect(resumed.complete && resumed.copiedFiles == 1 && resumed.verifiedUnchangedFiles == 0)
+        #expect(try fixture.dataFiles(in: resumed.backupDirectory).count == 2)
+    }
+
+    @Test func aReplacementFolderCannotBeCopiedAsThePreviouslyCheckedFile() async throws {
+        let fixture = try BackupFixture()
+        let file = try fixture.file()
+        let plan = try await fixture.plan()
+        let first = try await fixture.service().run(plan)
+        let preserved = fixture.root.appendingPathComponent("original")
+        let replacement = file.appendingPathComponent("unexpected")
+        let result = try await fixture.service().run(try await fixture.plan(job: plan.job)) { event in
+            guard event.phase == "Verifying previous backup" else { return }
+            do {
+                try FileManager.default.moveItem(at: file, to: preserved)
+                try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+                try Data("other".utf8).write(to: replacement)
+            } catch { Issue.record("Failed to prepare the replacement folder") }
+        }
+        #expect(try Data(contentsOf: replacement) == Data("other".utf8))
+        #expect(!result.complete && result.verifiedUnchangedFiles == 0 && result.copiedFiles == 0)
+        #expect(try fixture.dataFiles(in: first.backupDirectory).count == 1)
+    }
+
+    @Test func aMovedManifestAtDeliveryPreservesCountsAndWithholdsFinder() async throws {
+        let fixture = try BackupFixture()
+        _ = try fixture.file()
+        let plan = try await fixture.plan()
+        let manifest = fixture.receipts.appendingPathComponent("backup-\(plan.job.id.uuidString).jsonl")
+        let preserved = fixture.root.appendingPathComponent("previous-manifest")
+        let result = try await fixture.service().run(plan) { event in
+            guard event.phase == "Finished" else { return }
+            do { try FileManager.default.moveItem(at: manifest, to: preserved) }
+            catch { Issue.record("Failed to move the fixture manifest") }
+        }
+        #expect(!result.complete && result.copiedFiles == 1 && result.registration == nil)
+        #expect(try Data(contentsOf: preserved).isEmpty == false)
+    }
+
     @Test func `Changed source during copying is never recorded as verified`() async throws {
         let fixture = try BackupFixture()
         let source = try fixture.file()
@@ -340,6 +391,39 @@ struct BackupTests {
         try await service.saveJobs([job])
         #expect(try await service.loadJobs() == [job])
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.destination.path).isEmpty)
+    }
+
+    @Test func aStaleJobListCannotReplaceAConcurrentFirstOrLaterSave() async throws {
+        let fixture = try BackupFixture()
+        let first = fixture.service(), second = fixture.service()
+        #expect(try await first.loadJobs().isEmpty)
+        #expect(try await second.loadJobs().isEmpty)
+        let existing = BackupJob(name: "Original", sources: [fixture.source])
+        let late = BackupJob(name: "Another", sources: [fixture.source])
+        try await first.saveJobs([existing])
+        await #expect(throws: TransferFailure.identityChanged) { try await second.saveJobs([late]) }
+        #expect(try await second.loadJobs() == [existing])
+        try await first.saveJobs([existing, late])
+        await #expect(throws: TransferFailure.identityChanged) { try await second.saveJobs([existing]) }
+        #expect(try await second.loadJobs() == [existing, late])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.destination.path).isEmpty)
+    }
+
+    @Test func aRefusedReconnectDoesNotTruncateTheTornJournal() async throws {
+        let fixture = try BackupFixture()
+        _ = try fixture.file()
+        let plan = try await fixture.plan()
+        let first = try await fixture.service().run(plan)
+        let handle = try FileHandle(forWritingTo: first.manifestURL)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("{".utf8))
+        try handle.close()
+        let original = try Data(contentsOf: first.manifestURL)
+        let next = fixture.reattach()
+        let reconnect = try await fixture.plan(job: plan.job, mount: next, allowReconnection: false)
+        let service = fixture.service()
+        await #expect(throws: BackupFailure.reconnectionRequired) { try await service.run(reconnect) }
+        #expect(try Data(contentsOf: first.manifestURL) == original)
     }
 
     @Test func `Backup excludes its own changing receipt directory within a source tree`() async throws {

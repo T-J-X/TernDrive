@@ -92,6 +92,38 @@ private func makeMFTRecord(
     }
 }
 
+@Test func ntfsFixupStrideIsIndependentOfLogicalSectorSize() throws {
+    // A 4 KiB FILE record has eight protected 512-byte strides, even on 4Kn.
+    var record = Data(repeating: 0, count: 4096)
+    record.replaceSubrange(0..<4, with: "FILE".utf8)
+    record[4] = 48
+    record[6] = 9
+    record[20] = 72
+    record[24] = 80
+    record[29] = 16
+    record.replaceSubrange(72..<76, with: repeatElement(UInt8.max, count: 4))
+    record[48] = 0x42
+    for i in 0..<8 {
+        record[50 + i * 2] = UInt8(i + 1)
+        record[(i + 1) * 512 - 2] = 0x42
+    }
+    for logicalSize in [512, 1024, 2048, 4096] {
+        let restored = try SwiftNTFSEngine.unpackFixups(recordData: record, sectorSize: logicalSize)
+        for i in 0..<8 {
+            #expect(restored[(i + 1) * 512 - 2] == UInt8(i + 1))
+        }
+    }
+    record[510] = 0
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.tornSectorWrite) {
+        try SwiftNTFSEngine.unpackFixups(recordData: record, sectorSize: 4096)
+    }
+    // A forged count that protects only the last word must not hide the torn first stride.
+    record[6] = 2
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.tornSectorWrite) {
+        try SwiftNTFSEngine.unpackFixups(recordData: record, sectorSize: 4096)
+    }
+}
+
 @Test func testRunlistDecoderContiguousAndSparse() throws {
     // Runlist bytes:
     // Run 1: length 4 clusters, offset +100
@@ -218,6 +250,32 @@ private func makeMFTRecord(
     #expect(parsed.volumeInformation?.volumeHealth == .unknown)
 }
 
+@Test func ntfsStandardInformationDistinguishesLegacyAndExtendedFields() throws {
+    var attr = Data(repeating: 0, count: 96)
+    attr[0] = 0x10
+    attr[4] = 96
+    attr[16] = 72
+    attr[20] = 24
+    // Different little-endian $Quota owner and $Secure descriptor keys.
+    attr.replaceSubrange(72..<80, with: [0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88])
+    let parsed = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    let info = try #require(parsed.standardInformation)
+    #expect(info.ownerID == 0x4433_2211)
+    #expect(info.securityID == 0x8877_6655)
+    #expect(info.creationTime.timeIntervalSince1970 == -11_644_473_600)
+
+    for valueLength: UInt8 in [49, 52, 55, 56, 71] {
+        attr[16] = valueLength
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+            try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+        }
+    }
+    attr[16] = 48
+    let legacy = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    #expect(legacy.standardInformation?.ownerID == nil)
+    #expect(legacy.standardInformation?.securityID == nil)
+}
+
 @Test func ntfsRecordDoesNotSupplyWritableQualification() throws {
     for flag: UInt8 in [0, 1, 2, 4, 8, 0xff] {
         var info = Data(repeating: 0, count: 40)
@@ -239,6 +297,11 @@ private func makeMFTRecord(
 
 @Test func ntfsBufferReadsAndFixupsAreRecordRelative() throws {
     let record = makeMFTRecord()
+    var invalidHeader = record
+    invalidHeader.replaceSubrange(0..<4, with: "BAAD".utf8)
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.invalidMagic) {
+        try SwiftNTFSEngine.parseHeader(invalidHeader)
+    }
     for offset in [Int.min, -1, 1024, Int.max] {
         #expect(SwiftNTFSEngine.readU16(record, at: offset) == 0)
         #expect(SwiftNTFSEngine.readU32(record, at: offset) == 0)
@@ -268,6 +331,8 @@ private func makeMFTRecord(
 @Test func ntfsRunlistsRequireCompleteRepresentableExtents() throws {
     let cases: [[UInt8]] = [
         [], [0x01, 4], [0x01, 0, 0], [0x11, 1, 0xff, 0],
+        [0x01, 0x80, 0], [0x12, 0xff, 0xff, 1, 0],
+        [0x08, 255, 255, 255, 255, 255, 255, 255, 127, 0x01, 1, 0],
         [0x81, 1, 255, 255, 255, 255, 255, 255, 255, 127, 0x11, 1, 1, 0],
         [0x81, 2, 255, 255, 255, 255, 255, 255, 255, 127, 0],
         [0x08, 255, 255, 255, 255, 255, 255, 255, 255, 0x01, 1, 0]
@@ -279,6 +344,8 @@ private func makeMFTRecord(
     }
     let last = try SwiftNTFSEngine.decodeRunlist(Data([0x81, 1, 255, 255, 255, 255, 255, 255, 255, 127, 0]))
     #expect(last.first?.startLCN == UInt64(Int64.max))
+    let positive = try SwiftNTFSEngine.decodeRunlist(Data([0x02, 0x80, 0, 0]))
+    #expect(positive.first?.clusterCount == 128)
 }
 
 @Test func ntfsAttributesStayWithinTheirOwnHeaderAndUsedBytes() throws {
@@ -312,6 +379,7 @@ private func makeMFTRecord(
     attr[4] = 72
     attr[8] = 1
     attr[32] = 64
+    attr[41] = 16 // 4096 bytes preallocated, file size still zero.
     attr[64] = 0x11
     attr[65] = 1
     attr[66] = 7
@@ -323,6 +391,154 @@ private func makeMFTRecord(
         #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
             try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [broken]))
         }
+    }
+}
+
+@Test func ntfsZeroAllocationDistinguishesEmptyMappedAndContinuationExtents() throws {
+    var attr = Data(repeating: 0, count: 72)
+    attr[0] = 0x80
+    attr[4] = 72
+    attr[8] = 1
+    attr[32] = 64
+    attr.replaceSubrange(24..<32, with: repeatElement(UInt8.max, count: 8)) // HighestVCN = -1
+    let empty = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    let stream = try #require(empty.dataAttributes.first)
+    #expect(stream.runs?.isEmpty == true)
+    #expect(stream.allocatedSize == 0 && stream.realSize == 0 && stream.initializedSize == 0)
+
+    attr.replaceSubrange(24..<32, with: repeatElement(UInt8(0), count: 8))
+    attr.replaceSubrange(64..<68, with: [0x11, 1, 7, 0])
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+        try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    }
+    // The same zero size fields are undefined on a continuation extent.
+    attr[16] = 5
+    attr[24] = 5
+    let next = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    let extent = try #require(next.dataAttributes.first)
+    #expect(extent.lowestVCN == 5 && extent.runs?.first?.startLCN == 7)
+    #expect(extent.allocatedSize == nil && extent.realSize == nil && extent.initializedSize == nil)
+}
+
+@Test(arguments: [false, true])
+func ntfsSparseAndCompressedFirstExtentsCheckPhysicalAllocation(compressed: Bool) throws {
+    var attr = Data(repeating: 0, count: 80)
+    attr[0] = 0x80
+    attr[4] = 80
+    attr[8] = 1
+    if compressed {
+        attr[12] = 1
+        attr[34] = 4 // 16 clusters per compression unit
+    } else {
+        attr[13] = 0x80
+    }
+    attr[24] = 31
+    attr[32] = 72
+    for index in [42, 50, 58] { attr[index] = 2 } // 32 logical clusters of 4096 bytes
+    attr.replaceSubrange(72..<75, with: [0x01, 32, 0])
+    let holes = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    #expect(holes.dataAttributes.first?.runs?.first?.isSparse == true)
+    var noLogicalSpace = attr
+    for index in [42, 50, 58] { noLogicalSpace[index] = 0 }
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+        try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [noLogicalSpace]))
+    }
+
+    // A leading hole must not hide a later physical run in the same extent.
+    attr.replaceSubrange(72..<80, with: [0x01, 16, 0x11, 1, 7, 0x01, 15, 0])
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+        try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    }
+    attr[65] = 16 // One allocated cluster.
+    let mapped = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    let runs = try #require(mapped.dataAttributes.first?.runs)
+    #expect(runs.map(\.startLCN) == [nil, 7, nil])
+}
+
+@Test func ntfsContinuationExtentsDoNotPublishStreamSizes() throws {
+    var attr = Data(repeating: 0, count: 72)
+    attr[0] = 0x80
+    attr[4] = 72
+    attr[8] = 1
+    attr[32] = 64
+    attr[41] = 16 // allocation 4096
+    attr[49] = 8  // data 2048
+    attr[57] = 4  // initialized 1024
+    attr.replaceSubrange(64..<68, with: [0x11, 1, 7, 0])
+    let first = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    let base = try #require(first.dataAttributes.first)
+    #expect(base.lowestVCN == 0)
+    #expect(base.allocatedSize == 4096)
+    #expect(base.realSize == 2048)
+    #expect(base.initializedSize == 1024)
+    for index in [47, 55, 63, 49] {
+        var invalid = attr
+        invalid[index] = 0x80 // Negative size, or data size greater than allocation.
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+            try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [invalid]))
+        }
+    }
+    attr[16] = 5
+    attr[24] = 5
+    attr.replaceSubrange(40..<64, with: repeatElement(UInt8.max, count: 24))
+    let next = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    let extent = try #require(next.dataAttributes.first)
+    #expect(extent.lowestVCN == 5)
+    #expect(extent.allocatedSize == nil)
+    #expect(extent.realSize == nil)
+    #expect(extent.initializedSize == nil)
+    #expect(extent.runs?.first?.startLCN == 7)
+}
+
+@Test func ntfsRejectsInvalidAttributeResidencyAndOverlappingMappings() throws {
+    var attr = Data(repeating: 0, count: 80)
+    attr[4] = 80
+    attr[8] = 1
+    attr[32] = 64
+    attr.replaceSubrange(64..<68, with: [0x11, 1, 7, 0])
+    for type: UInt8 in [0x10, 0x30, 0x60, 0x70] {
+        attr[0] = type
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+            try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+        }
+    }
+    // The extra allocated-size word of a compressed first extent is not a runlist.
+    attr[0] = 0x80
+    attr[12] = 1
+    attr[34] = 4
+    attr[41] = 16
+    attr[49] = 8
+    attr[57] = 8
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+        try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    }
+    attr[32] = 72
+    attr.replaceSubrange(64..<72, with: [0, 16, 0, 0, 0, 0, 0, 0])
+    attr.replaceSubrange(72..<76, with: [0x11, 1, 7, 0])
+    let parsed = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    #expect(parsed.dataAttributes.first?.runs?.first?.startLCN == 7)
+    for (index, value) in [(65, UInt8(32)), (71, 128), (49, 32)] {
+        var invalid = attr
+        invalid[index] = value
+        #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+            try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [invalid]))
+        }
+    }
+    attr[12] = 0
+    attr[13] = 0x80 // sparse
+    attr[34] = 0
+    attr[65] = 0 // No physical allocation for a hole.
+    attr.replaceSubrange(72..<76, with: [0x01, 1, 0, 0])
+    let sparse = try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    #expect(sparse.dataAttributes.first?.runs?.first?.isSparse == true)
+    attr[65] = 32
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+        try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
+    }
+    attr[32] = 64
+    attr.replaceSubrange(64..<68, with: [0x11, 1, 7, 0])
+    #expect(throws: SwiftNTFSEngine.NTFSParseError.corruptedAttribute) {
+        try SwiftNTFSEngine.parseAttributes(from: makeMFTRecord(attributes: [attr]))
     }
 }
 

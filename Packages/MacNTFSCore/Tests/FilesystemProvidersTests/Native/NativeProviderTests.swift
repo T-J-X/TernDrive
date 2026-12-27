@@ -114,6 +114,11 @@ func unsafeFATLabelsAreRejected(_ label: String) {
 
 @Test func nativeMountHasNoNTFSWriteOrForcePath() throws {
     let identity = nativeRequest().wholeDisk
+    let malformed = DiskIdentity(helperEpoch: identity.helperEpoch, attachmentID: identity.attachmentID,
+                                 generation: 1, bsdName: "disk42\r\n", registryEntryID: identity.registryEntryID)
+    #expect(throws: NativePlanError.invalidLocator) {
+        try NativeMountPlanner.mount(target: malformed, filesystem: .ntfs, access: .readOnly)
+    }
     #expect(throws: NativePlanError.unsupportedFilesystem) {
         try NativeMountPlanner.mount(target: identity, filesystem: .ntfs, access: .readWrite)
     }
@@ -159,6 +164,9 @@ func unsafeFATLabelsAreRejected(_ label: String) {
 }
 
 @Test func plistParserRequiresObservedWritableFlagAndExactFATPersonality() throws {
+    let malformed = try PropertyListSerialization.data(fromPropertyList: ["DeviceIdentifier": "disk42s1\n"],
+                                                       format: .binary, options: 0)
+    #expect(throws: NativeProbeError.malformed) { try NativeVolumeProbe.decode(malformed) }
     let data = try PropertyListSerialization.data(fromPropertyList: ["DeviceIdentifier": "disk42s1", "FilesystemName": "MS-DOS FAT32",
                                                                    "VolumeName": "TEST", "MountPoint": "/Volumes/TEST", "WritableVolume": false,
                                                                    "TotalSize": 1234] as [String: Any], format: .xml, options: 0)

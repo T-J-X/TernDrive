@@ -10,9 +10,9 @@ struct HelperOperationsView: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Disk Operations").font(.largeTitle).fontWeight(.semibold)
-                    Text("Format an eligible external device as NTFS, then mount it for Finder copying and eject it through TernDrive.")
+                    Text("Formatting erases the entire drive. To keep your files, use Existing Volumes.")
                         .foregroundStyle(.secondary)
-                    Text("Whole-device GPT/NTFS is the available format path. To preserve existing contents, use Existing Volumes instead. Existing-partition formatting remains unavailable.")
+                    Text("Eligible drives can be formatted as GPT/NTFS. Writable access requires a separate check after formatting. You cannot format a single partition here.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 HelperObservationControls(model: model)
@@ -213,7 +213,7 @@ private struct PreparedFormatReviewView: View {
                             Text(review.plan.digest).font(.caption).textSelection(.enabled)
                         }
                     }
-                    Text("After this format is verified, TernDrive can mount its new NTFS volume automatically. This applies only to this operation; reconnecting a drive never repeats the format or enables writing to existing NTFS contents.")
+                    Text("Automatic mounting after format applies only to this operation. Reconnecting never repeats the format. Automatic mounting of existing volumes has separate settings and safety checks.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }

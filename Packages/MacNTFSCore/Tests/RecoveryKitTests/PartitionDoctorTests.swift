@@ -102,15 +102,30 @@ private func makeSamplePrimaryGPT(diskSectors: UInt64 = 204_800, entriesCRC: UIn
     let (primaryData, _) = makeSamplePrimaryGPT(entriesCRC: PartitionDoctor.calculateCRC32(entries))
     let corruptBackup = Data(repeating: 0x00, count: 512)
 
+    let missingMBR = PartitionDoctor.analyze(
+        primarySector: primaryData, backupSector: corruptBackup,
+        entriesData: entries, diskSectorCount: 204_800
+    )
+    #expect(missingMBR.primaryValid && !missingMBR.backupValid)
+    #expect(missingMBR.mbrStatus == .notExamined && !missingMBR.isRepairable)
+
+    var mbr = Data(repeating: 0, count: 512)
+    mbr[510] = 0x55
+    mbr[511] = 0xAA
+    mbr[450] = 0xEE
+    mbr[454] = 1
+    withUnsafeBytes(of: UInt32(204_799).littleEndian) { mbr.replaceSubrange(458..<462, with: $0) }
     let analysis = PartitionDoctor.analyze(
         primarySector: primaryData,
         backupSector: corruptBackup,
         entriesData: entries,
-        diskSectorCount: 204_800
+        diskSectorCount: 204_800,
+        mbrSector: mbr
     )
 
     #expect(analysis.primaryValid)
     #expect(!analysis.backupValid)
+    #expect(analysis.mbrStatus == .validProtective)
     #expect(analysis.isRepairable)
     #expect(analysis.primaryHeader?.currentLBA == 1)
     #expect(analysis.backupHeader == nil)

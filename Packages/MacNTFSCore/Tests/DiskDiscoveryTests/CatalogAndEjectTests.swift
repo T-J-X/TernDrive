@@ -635,6 +635,29 @@ private func externalFixture(mounted: Bool = true, protected: Bool = false, regi
     await catalog.stop()
 }
 
+@Test func catalogReplacesMountIdentityWhenPathBytesChange() async throws {
+    var fixture = externalFixture()
+    fixture.records[1].mount?.path = "/Volumes/Caf\u{e9}"
+    let probe = FixtureProbe(fixture)
+    let catalog = DiskCatalog(probe: probe, events: FixtureEvents())
+    let initial = await catalog.refresh()
+    let before = try #require(initial.disks.last?.volume?.mount)
+    let path = "/Volumes/Cafe\u{301}"
+    #expect(before.mountPath == path)
+    #expect(!before.mountPath.utf8.elementsEqual(path.utf8))
+    fixture.records[1].mount?.path = path
+    await probe.replace(fixture)
+    let changed = await catalog.refresh()
+    let after = try #require(changed.disks.last?.volume?.mount)
+    #expect(after.disk == before.disk && after.filesystemID == before.filesystemID)
+    #expect(after.mountID != before.mountID)
+    #expect(after.generation > before.generation)
+    #expect(after.mountPath.utf8.elementsEqual(path.utf8))
+    let unchanged = await catalog.refresh()
+    #expect(unchanged.disks.last?.volume?.mount == after)
+    await catalog.stop()
+}
+
 // MARK: - Selected FAT partition telemetry
 
 private func fatFixture() -> ProbeResult {
@@ -647,18 +670,26 @@ private func fatFixture() -> ProbeResult {
 
 private actor FATFixtureProbe: CatalogProbe {
     let gate: UnmountGate?
+    let provisional: Bool
     var observations = fatFixture()
-    var requests = [FATInspectionRequest]()
+    var requests = [BootInspectionRequest]()
 
-    init(gate: UnmountGate? = nil) { self.gate = gate }
+    init(gate: UnmountGate? = nil, provisional: Bool = false) {
+        self.gate = gate
+        self.provisional = provisional
+    }
     func read() -> ProbeResult { observations }
     func replace(_ result: ProbeResult) { observations = result }
 
-    func readFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? {
+    func readHeader(_ request: BootInspectionRequest) async -> InspectedBootHeader? {
         requests.append(request)
         await gate?.wait()
-        return request.inspect(prefix: exfatBootSector() + Data(repeating: 0, count: 3584),
-                               btrfsSuperblock: Data(repeating: 0, count: 4096))
+        if provisional {
+            return FATBootSectorProbe.inspect(exfatBootSector(), partitionSizeBytes: request.geometry.sizeBytes).map(InspectedBootHeader.fat)
+        }
+        return request.inspect { offset, count in
+            offset == 0 ? exfatBootRegions() : Data(repeating: 0, count: count)
+        }
     }
 }
 
@@ -673,9 +704,10 @@ private func fatCatalog(_ probe: FATFixtureProbe) -> DiskCatalog {
     let catalog = fatCatalog(probe)
     let snapshot = await catalog.refresh()
     let target = try #require(snapshot.disks.first { $0.kind == .partition }?.identity)
-    let request = try #require(FATInspectionRequest(target: target, in: snapshot))
+    let fat = try #require(FATInspectionRequest(target: target, in: snapshot))
+    let request = fat.boot
     #expect(FATInspectionRequest(target: request.parent, in: snapshot) == nil)
-    #expect(await catalog.inspectFAT(request)?.filesystemKind == .exfat)
+    #expect(await catalog.inspectFAT(fat)?.filesystemKind == .exfat)
     #expect(await probe.requests == [request])
     var media = MediaObservation(registryID: 21, wholeBSDName: "disk20", isWhole: false,
                                  sizeBytes: request.geometry.sizeBytes, baseBytes: request.extent.startBytes)
@@ -694,7 +726,7 @@ private func fatCatalog(_ probe: FATFixtureProbe) -> DiskCatalog {
     media.registryID = 22
     #expect(!request.matches(partition: media, whole: whole))
     await catalog.stop()
-    #expect(await catalog.inspectFAT(request) == nil)
+    #expect(await catalog.inspectFAT(fat) == nil)
     #expect(await probe.requests == [request])
 }
 
@@ -716,6 +748,10 @@ private func fatCatalog(_ probe: FATFixtureProbe) -> DiskCatalog {
         { $0.records[1].extent = nil },
         { $0.records[1].extent = PartitionExtent(startBytes: UInt64.max, lengthBytes: 1_073_741_824, typeIdentifier: "data") },
         { $0.records[1].extent = PartitionExtent(startBytes: 4096, lengthBytes: 4096, typeIdentifier: "data") },
+        {
+            $0.records[1].geometry = DiskGeometry(sizeBytes: 524_288, logicalSectorSize: 512, physicalSectorSize: 4096)
+            $0.records[1].extent = PartitionExtent(startBytes: 1_048_576, lengthBytes: 524_288, typeIdentifier: "data")
+        },
         { $0.records[1].filesystem = .ntfs },
         { $0.records[1].encryption = .encrypted },
         { $0.records[1].name = "disk201s1" }
@@ -738,19 +774,34 @@ private func fatCatalog(_ probe: FATFixtureProbe) -> DiskCatalog {
     let catalog = fatCatalog(FATFixtureProbe())
     let snapshot = await catalog.refresh()
     let target = try #require(snapshot.disks.first { $0.kind == .partition }?.identity)
-    let request = try #require(FATInspectionRequest(target: target, in: snapshot))
-    let prefix = exfatBootSector() + Data(repeating: 0, count: 3584)
+    let request = try #require(BootInspectionRequest(target: target, in: snapshot))
+    let prefix = exfatBootRegions()
     let none = Data(repeating: 0, count: 4096)
-    #expect(request.inspect(prefix: prefix, btrfsSuperblock: nil) == nil)
-    #expect(request.inspect(prefix: prefix, btrfsSuperblock: none.dropLast()) == nil)
-    #expect(request.inspect(prefix: prefix.dropLast(), btrfsSuperblock: none) == nil)
+    func inspect(_ sample: Data?, _ btrfs: Data?) -> InspectedBootHeader? {
+        request.inspect { offset, _ in offset == 0 ? sample : btrfs }
+    }
+    #expect(inspect(nil, none) == nil)
+    #expect(inspect(prefix, nil) == nil)
+    #expect(inspect(prefix, none.dropLast()) == nil)
+    #expect(inspect(prefix.dropLast(), none) == nil)
+    #expect(inspect(prefix.prefix(4096), none) == nil)
     let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/LinuxSuperblocks")
     let btrfs = try Data(contentsOf: fixtures.appending(path: "btrfs.bin"))
-    #expect(request.inspect(prefix: prefix, btrfsSuperblock: btrfs) == nil)
+    #expect(inspect(prefix, btrfs) == nil)
     var conflicting = prefix
     conflicting.replaceSubrange(1024..<2048, with: try Data(contentsOf: fixtures.appending(path: "ext4.bin")))
-    #expect(request.inspect(prefix: conflicting, btrfsSuperblock: none) == nil)
-    let good = request.inspect(prefix: prefix, btrfsSuperblock: none)
+    // Use ext4 without its optional metadata checksum. Its checksum word
+    // would occupy exactly the same bytes as an extended boot signature.
+    conflicting[1024 + 101] &= ~0x04
+    for end in [1536, 2048] {
+        conflicting.replaceSubrange((end - 4)..<end, with: [0, 0, 0x55, 0xaa])
+    }
+    #expect(LinuxSuperblockProbe.ext(conflicting[1024..<2048], partitionSize: request.geometry.sizeBytes) == .ext4)
+    sealExFATFixture(&conflicting, sector: 512)
+    #expect(FATBootSectorProbe.inspectExFATBootRegions(conflicting, sectorSize: 512,
+            partitionSizeBytes: request.geometry.sizeBytes, partitionStartBytes: request.extent.startBytes) != nil)
+    #expect(inspect(conflicting, none) == nil)
+    let good = inspect(prefix, none)
     #expect(good?.filesystemKind == .exfat)
     await catalog.stop()
 }
@@ -772,6 +823,247 @@ private func fatCatalog(_ probe: FATFixtureProbe) -> DiskCatalog {
     #expect(await flight.value == nil)
     #expect(FATInspectionRequest(target: target, in: latest) == nil)
     #expect(await catalog.inspectFAT(request) == nil)
-    #expect(await probe.requests == [request])
+    #expect(await probe.requests == [request.boot])
     await catalog.stop()
+}
+
+@Test func inspectionRequiresVerifiedExFATHeaderFromCatalogProbe() async throws {
+    let catalog = fatCatalog(FATFixtureProbe(provisional: true))
+    let snapshot = await catalog.refresh()
+    let target = try #require(snapshot.disks.first { $0.kind == .partition }?.identity)
+    let request = try #require(FATInspectionRequest(target: target, in: snapshot))
+    #expect(await catalog.inspectFAT(request) == nil)
+    await catalog.stop()
+}
+
+@Test func inspectionReadRangesFollowOnlyTheSelectedGeometry() async throws {
+    for (filesystem, logical) in [(FilesystemKind.fat16, 512), (.exfat, 512), (.exfat, 4096)] {
+        var fixture = fatFixture()
+        for index in [0, 1] {
+            let size = try #require(fixture.records[index].geometry?.sizeBytes)
+            fixture.records[index].geometry = DiskGeometry(sizeBytes: size, logicalSectorSize: UInt32(logical),
+                                                          physicalSectorSize: 4096)
+        }
+        fixture.records[1].filesystem = filesystem
+        let probe = FATFixtureProbe()
+        await probe.replace(fixture)
+        let catalog = fatCatalog(probe)
+        let snapshot = await catalog.refresh()
+        let target = try #require(snapshot.disks.first { $0.kind == .partition }?.identity)
+        let request = try #require(BootInspectionRequest(target: target, in: snapshot))
+        let sample = filesystem == .exfat ? exfatBootRegions(sector: logical) :
+            fat16BootSector() + Data(repeating: 0, count: 3584)
+        var reads = [Range<Int>]()
+        let result = request.inspect { offset, count in
+            reads.append(offset..<(offset + count))
+            return offset == 0 ? (Data([0]) + sample).dropFirst() : Data(repeating: 0, count: count)
+        }
+        #expect(result?.filesystemKind == filesystem)
+        let expected = logical == 4096 ? [0..<98304] : [0..<sample.count, 65536..<69632]
+        #expect(reads == expected)
+        if logical == 4096 {
+            let path = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+                .appending(path: "Fixtures/LinuxSuperblocks/btrfs.bin")
+            var btrfs = try Data(contentsOf: path)
+            // Preserve the exFAT extended signature and the independently
+            // calculated Btrfs CRC32C for the modified 4 KiB fixture.
+            btrfs.replaceSubrange(4092..<4096, with: [0, 0, 0x55, 0xaa])
+            btrfs.replaceSubrange(0..<4, with: [0xbb, 0xa3, 0x05, 0xfb])
+            #expect(LinuxSuperblockProbe.btrfs(btrfs, partitionSize: request.geometry.sizeBytes) == .btrfs)
+            var overlap = sample
+            overlap.replaceSubrange(65536..<69632, with: btrfs)
+            sealExFATFixture(&overlap, sector: logical)
+            #expect(FATBootSectorProbe.inspectExFATBootRegions(overlap, sectorSize: 4096,
+                partitionSizeBytes: request.geometry.sizeBytes, partitionStartBytes: request.extent.startBytes) != nil)
+            let ambiguous = request.inspect { offset, _ in offset == 0 ? overlap : Data(repeating: 0, count: 4096) }
+            #expect(ambiguous == nil)
+        }
+        await catalog.stop()
+    }
+}
+
+// MARK: - Selected NTFS boot geometry
+
+struct NTFSInspectionChecks {
+    private let partitionBytes: UInt64 = 1_073_741_824
+    private let blank = Data(repeating: 0, count: 4096)
+
+    private func observation(logical: UInt16 = 512, mounted: Bool = true) -> ProbeResult {
+        var result = externalFixture(mounted: mounted)
+        result.records[0].geometry = .init(sizeBytes: partitionBytes * 2, logicalSectorSize: UInt32(logical),
+                                           physicalSectorSize: 4096)
+        result.records[1].geometry = .init(sizeBytes: partitionBytes, logicalSectorSize: UInt32(logical),
+                                           physicalSectorSize: 4096)
+        result.records[1].extent = .init(startBytes: 1_048_576, lengthBytes: partitionBytes, typeIdentifier: "data")
+        result.records[1].filesystem = .ntfs
+        return result
+    }
+
+    private func prefix(logical: UInt16 = 512) -> Data {
+        // Leave a sector outside the BPB-reported size. No metadata-derived
+        // location (including a possible backup boot sector) should be read.
+        validNTFSBootSector(partitionSectors: partitionBytes / UInt64(logical) - 1, bytesPerSector: logical)
+            + Data(repeating: 0, count: 3584)
+    }
+
+    private actor Probe: CatalogProbe {
+        private var result: ProbeResult
+        private let reply: InspectedBootHeader?
+        private var replaceDuringRead: DiskCatalog?
+        private(set) var reads = 0
+
+        init(_ result: ProbeResult, reply: InspectedBootHeader? = nil) {
+            self.result = result
+            self.reply = reply
+        }
+
+        func read() -> ProbeResult { result }
+        func replace(_ value: ProbeResult) { result = value }
+        func replaceOnNextRead(in catalog: DiskCatalog) { replaceDuringRead = catalog }
+
+        func readHeader(_ request: BootInspectionRequest) async -> InspectedBootHeader? {
+            reads += 1
+            if let catalog = replaceDuringRead {
+                replaceDuringRead = nil
+                result.records[1].registryID = 99
+                _ = await catalog.refresh()
+            }
+            return reply
+        }
+    }
+
+    private func catalog(_ probe: Probe) -> DiskCatalog {
+        let clock = InspectionClock()
+        return DiskCatalog(probe: probe, events: FixtureEvents(), now: { clock.now() },
+                           waitForInspection: { clock.advance(to: $0) })
+    }
+
+    private func selection(in snapshot: CatalogSnapshot) throws -> BootInspectionRequest {
+        let disk = try #require(snapshot.disks.first { $0.kind == .partition })
+        #expect(FATInspectionRequest(target: disk.identity, in: snapshot) == nil)
+        return try #require(BootInspectionRequest(target: disk.identity, in: snapshot))
+    }
+
+    @Test func readsOnlyTwoFixedRangesForEitherLogicalSectorSize() async throws {
+        for logical: UInt16 in [512, 4096] {
+            let sample = prefix(logical: logical)
+            let expected = try #require(NTFSBootSectorProbe.inspect(sample, partitionSizeBytes: partitionBytes))
+            let probe = Probe(observation(logical: logical, mounted: logical == 512), reply: .ntfs(expected))
+            let catalog = catalog(probe)
+            let request = try selection(in: await catalog.refresh())
+            var reads: [Range<Int>] = []
+            let header = request.inspect { offset, count in
+                reads.append(offset..<(offset + count))
+                // Retain a nonzero Data.startIndex on both samples.
+                return (Data([0]) + (offset == 0 ? sample : blank)).dropFirst()
+            }
+            #expect(reads == [0..<4096, 65536..<69632])
+            guard case .ntfs(let geometry)? = header else {
+                Issue.record("Expected selected NTFS geometry")
+                await catalog.stop()
+                return
+            }
+            #expect(geometry == expected)
+            #expect(geometry.bytesPerSector == logical)
+            #expect(geometry.clusterSizeBytes == 4096)
+            #expect(geometry.volumeSizeBytes == partitionBytes - UInt64(logical))
+            #expect(geometry.fileRecordSizeBytes == 1024 && geometry.indexBufferSizeBytes == 4096)
+            #expect(await probe.reads == 0)
+            let result = await catalog.inspectBoot(request)
+            if case .ntfs(let delivered)? = result { #expect(delivered == geometry) }
+            else { Issue.record("Catalog did not deliver the selected NTFS geometry") }
+            await catalog.stop()
+            #expect(await catalog.inspectBoot(request) == nil)
+            #expect(await probe.reads == 1)
+        }
+    }
+
+    @Test func rejectsIncompleteConflictingOrEncryptedSamples() async throws {
+        let catalog = catalog(Probe(observation()))
+        let request = try selection(in: await catalog.refresh())
+        let sample = prefix()
+        func inspect(_ first: Data?, _ second: Data?) -> InspectedBootHeader? {
+            request.inspect { offset, _ in offset == 0 ? first : second }
+        }
+        #expect(inspect(nil, blank) == nil)
+        #expect(inspect(sample.dropLast(), blank) == nil)
+        #expect(inspect(sample, nil) == nil)
+        #expect(inspect(sample, blank.dropLast()) == nil)
+        #expect(inspect(prefix(logical: 4096), blank) == nil)
+        let oversized = validNTFSBootSector(partitionSectors: partitionBytes / 512 + 1) + sample.dropFirst(512)
+        #expect(inspect(oversized, blank) == nil)
+
+        let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/LinuxSuperblocks")
+        let btrfs = try Data(contentsOf: fixtures.appending(path: "btrfs.bin"))
+        #expect(LinuxSuperblockProbe.btrfs(btrfs, partitionSize: partitionBytes) == .btrfs)
+        #expect(inspect(sample, btrfs) == nil)
+        var dual = sample
+        dual.replaceSubrange(1024..<2048, with: try Data(contentsOf: fixtures.appending(path: "ext4.bin")))
+        #expect(BoundedFilesystemProbe.recognize(prefix: dual, btrfsSuperblock: blank,
+                                                 partitionSize: partitionBytes).conflicting)
+        #expect(inspect(dual, blank) == nil)
+
+        var fve = sample
+        fve.replaceSubrange(3..<11, with: "-FVE-FS-".utf8)
+        fve.replaceSubrange(160..<176, with: [0x3b, 0x4d, 0xa8, 0x92, 0x80, 0xdd, 0x0e, 0x4d,
+                                             0x9e, 0x4e, 0xb1, 0xe3, 0x28, 0x4e, 0xae, 0xd8])
+        for index in 0..<3 { fve[177 + 8 * index] = UInt8(16 * (index + 1)) }
+        #expect(BitLockerBootSectorProbe.recognize(fve, partitionSize: partitionBytes) == .bitlocker)
+        #expect(inspect(fve, blank) == nil)
+        await catalog.stop()
+    }
+
+    @Test func refusesMismatchedTypedRepliesAndUnsafeSelections() async throws {
+        let other = try #require(NTFSBootSectorProbe.inspect(prefix(logical: 4096), partitionSizeBytes: partitionBytes))
+        let probe = Probe(observation(), reply: .ntfs(other))
+        let catalog = catalog(probe)
+        let request = try selection(in: await catalog.refresh())
+        #expect(!request.accepts(.ntfs(other)))
+        #expect(!request.accepts(.fat(.fat16(bytesPerSector: 512, clusterSizeBytes: 4096, clusterCount: 5000))))
+        #expect(await catalog.inspectBoot(request) == nil)
+        let invalid: [(inout ProbeResult) -> Void] = [
+            { $0.observationsCurrent = false }, { $0.protectionComplete = false },
+            { $0.records[0].protection = [.startup] }, { $0.records[1].encryption = .encrypted },
+            { $0.records[1].filesystem = .bitlocker }, { $0.records[1].registryID = nil },
+            { $0.records[1].geometry = .init(sizeBytes: 524_288, logicalSectorSize: 512, physicalSectorSize: 4096)
+              $0.records[1].extent = .init(startBytes: 1_048_576, lengthBytes: 524_288, typeIdentifier: "data") }
+        ]
+        for mutate in invalid {
+            var value = observation()
+            mutate(&value)
+            await probe.replace(value)
+            let snapshot = await catalog.refresh()
+            for node in snapshot.disks { #expect(BootInspectionRequest(target: node.identity, in: snapshot) == nil) }
+        }
+        #expect(await probe.reads == 1)
+        await catalog.stop()
+    }
+
+    @Test func revisionUUIDsAndReplacementInvalidateTheRightScope() async throws {
+        let valid = try #require(NTFSBootSectorProbe.inspect(prefix(), partitionSizeBytes: partitionBytes))
+        let probe = Probe(observation(), reply: .ntfs(valid))
+        let catalog = catalog(probe)
+        let initial = try selection(in: await catalog.refresh())
+        let refreshed = try selection(in: await catalog.refresh())
+        #expect(initial != refreshed)
+        #expect(initial.hasSameTarget(as: refreshed))
+        #expect(await catalog.inspectBoot(initial) == nil)
+        var changed = observation()
+        changed.records[1].volumeUUID = "different-volume"
+        await probe.replace(changed)
+        let volume = try selection(in: await catalog.refresh())
+        #expect(!volume.hasSameTarget(as: refreshed))
+        changed.records[1].partitionUUID = "different-partition"
+        await probe.replace(changed)
+        let partition = try selection(in: await catalog.refresh())
+        #expect(!partition.hasSameTarget(as: volume))
+        #expect(await probe.reads == 0)
+        await probe.replaceOnNextRead(in: catalog)
+        #expect(await catalog.inspectBoot(partition) == nil)
+        #expect(await catalog.inspectBoot(partition) == nil)
+        let replacement = try selection(in: await catalog.refresh())
+        #expect(!replacement.hasSameTarget(as: partition))
+        #expect(await probe.reads == 1)
+        await catalog.stop()
+    }
 }

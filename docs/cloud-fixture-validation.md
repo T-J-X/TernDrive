@@ -6,6 +6,20 @@ The recovered October 20 working files target **1.0.0 build 11**, Apple Silicon,
 
 Use Swift 6.2 or newer and Python 3. The cloud run used Swift 6.4.4 on Linux x86_64. From the repository root, choose a new path for the reports.
 
+For **read-only filesystem review**, run the narrower command below. SwiftPM writes disposable build files and the runner saves reports. The selected tests use synthetic buffers, checked-in fixture bytes, simulated catalog observations and injected callbacks. They do not open devices, perform mounts, create or modify disk images, run installers or contact network shares.
+
+```sh
+results="$(mktemp -d)"
+python3 -IB scripts/test_fixtures.py --native-read-only --jobs 3 --report-dir "$results/inspection"
+cat "$results/inspection/summary.json"
+```
+
+This mode checks launcher help and both dry-run plans. It also checks the named Swift tests and suites for NTFS, FAT, exFAT, competing signatures, provider and selection policy, local paths and device presentation. Missing or unexpected selections fail the run. Keep the allowlist in `scripts/test_fixtures.py` limited to read-only checks when adding coverage.
+
+The NTFS installation fixtures inject sets of path names. An engine path in a protected location remains an unverified hint. A legacy OSXFUSE path cannot stand in for macFUSE. The app-model fixtures use two simulated catalogs to check the selected mount, its physical parent and helper binding. Finder opens are recorded by a callback. The tests also simulate a delayed reply during shutdown. They never launch Finder, query IOKit or contact the helper.
+
+The **full offline suite** also exercises synthetic image writes, packaging and installer fixtures.
+
 ```sh
 results="$(mktemp -d)"
 python3 -IB scripts/test_fixtures.py --jobs 3 --report-dir "$results/fixtures"
@@ -19,7 +33,96 @@ Keep `summary.json`, the logs and Swift Testing XML together. Temporary files, s
 
 The separate release preflight currently **exits 1**. The checked-in public update key is invalid, the historical appcast requires macOS 26.0 while the project requires 27.0, and its signature field is not a 64-byte Ed25519 signature. Regenerate the feed from a verified signed release on a Mac. Do not substitute a checksum or a fixture key. A successful metadata check alone cannot prove a signature or remote ownership.
 
-## What the checks cover
+The app configuration, historical appcast and Cask refer to `terry/TernDrive`. The private source repository is `T-J-X/TernDrive`. Confirm the intended distribution owner and access model separately before using any update channel. Consistency among the three historical files cannot establish that relationship.
+
+## Interpreting selected-volume details
+
+On an eligible external NTFS partition, Device Details offers an opt-in check of the boot sector. Each refresh reads 4 KiB at offset zero and 4 KiB at offset 65,536 for conflicting signatures. A valid header must agree with the device’s logical sector size and fit inside the selected partition. The sector count can exclude the trailing backup sector. TernDrive displays the sector, cluster, file-record and index-buffer sizes without following any file-table pointers. It does not compare the backup sector, inspect file contents or infer health, cleanliness or permission to write.
+
+The check uses the app’s existing access. A missing permission, incomplete read, changed selection, conflicting signature or unavailable protection check leaves only catalog information. The app requests no elevated access. Fixture previews cannot open the partition. The Mac Finder fixture checks that the opt-in control and geometry values stay absent in preview mode.
+
+Automatic discovery uses fixed signature samples. An ordinary exFAT boot-sector match remains provisional. After the user opts in, the catalog requests 24 logical sectors on the same read-only descriptor, with a 96 KiB upper bound. It uses overlapping bytes for the Btrfs check. The two regions must independently pass their extended signatures and repeated checksum words, agree on the protected boot parameters, and fit the observed partition. A nonzero partition offset must match the observed start. Any missing or conflicting sample leaves only the catalog information on screen.
+
+The main sector supplies flags and usage. Both fields are outside the checksums, and their backup values can be stale. Successful checks establish neither volume health nor write eligibility. A change of attachment, parent, geometry, partition scheme, extent, filesystem or observed volume or partition UUID requires a new opt-in. See the [exFAT specification, sections 3.1 through 3.4](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification).
+
+The Swift NTFS record parser operates on supplied bytes. Its tests do not establish an installed NTFS driver, a live MFT scan, or permission to write. Finder and transfer selection require an unambiguous local path and exact observed bytes. Rejecting a remote URL does not implement a remote filesystem client.
+
+### Drive health and file headers
+
+`SmartEvidenceChecks` feeds JSON and exit codes to the Swift decoder. A conflict between summary and controller readings leaves the disputed value blank. Either source can still report a warning. Historical ATA failures and consumed endurance remain visible even if a transported report omits the label. `DriveHealthModelChecks` uses a simulated sampler to check permission, confirmation, cancellation and changed mounts. No provider or benchmark runs.
+
+The separate C policy fixture enumerates ATA and NVMe command fields and checks registry-ID parsing. It uses no controller interface. With Clang available, run it from the repository root.
+
+```sh
+scratch="$(mktemp -d)"
+clang -std=c11 -O2 -Wall -Wextra -Werror -pedantic \
+  LocalSetup/DriveHealth/contract-probe.c -o "$scratch/policy"
+"$scratch/policy"
+```
+
+FAT32 fixtures vary every active-table selector with one or two tables and both mirroring modes. Device Details checks the reported sector count against the byte size and selected partition. NTFS fixtures distinguish logical allocation from physical space in a first extent. They cover empty streams, preallocation, sparse holes, compression and continuation extents. The parser cannot derive a cluster size from a file record alone.
+
+`DescriptorSignatureChecks` compares the pinned logical sector size with each Windows header and with any reported catalog block size. Linux filesystem blocks must fit whole logical sectors. A missing required sample or a geometry mismatch withholds raw identification. Competing signatures stay ambiguous, and an unconfirmed encryption signature still protects the volume. An unrelated external drive remains a separate decision.
+
+`StorageBenchmarkPolicyTests` uses synthetic mounts, memory buffers and injected counts. The app accepts a review only for the same selected drive and authenticated session. A recorded change to transport, serial bytes or geometry invalidates the selection even when the registry ID is stable. Approval requires confirmed unencrypted storage. A retained callback loses authority when the operation ends or cancellation begins.
+
+On an authorized Mac, check warning text and the unavailable benchmark state with fixture reports. Check disconnects between the read, the catalog reply and confirmation. Verify that a missing encryption observation leaves the volume unavailable. Verify the provider, controller and adapter separately. A passing self-assessment cannot establish that writing is safe.
+
+Native discovery accepts device sources beginning with `/dev/disk`. The NTFS worker uses `/dev/fd/3`. A simulated cross-catalog match does not establish that a live helper mount appears in the native sidebar. Verify the dedicated Disk Operations and Existing Volumes controls separately on macOS. The default peer signing requirements are empty, and the reviewed NTFS profiles require the matching arm64 system build `26B5101f`. Finding NTFS-3G and macFUSE alone cannot satisfy those requirements.
+
+### APFS and copy eligibility
+
+The synthetic APFS cases join the disk list, physical stores, volume roles, snapshots and optional per-device store arrays. Conflicting parents, repeated identifiers, ambiguous roles and malformed encryption flags block the implicated families. Positive backup and encryption observations survive duplicate records in either order. A separate exFAT control verifies the scope of each refusal. The fixtures do not establish which optional fields a particular macOS build returns.
+
+The copy picker checks a mount's identity, absolute path and numeric filesystem ID against the entire catalog, including read-only mounts. It also refuses a writable mount over explicitly read-only or internal ancestry. In Existing Volumes, a qualified replacement of a read-only NTFS mount explains the normal unmount requirement. Tests use synthetic candidates and dispatch no requests.
+
+On a Mac, verify that a whole drive with mounted children has no per-volume access label. An unmounted partition must read “Not mounted”. Confirm that selecting files from different volumes shows no assumed APFS source badge. Check the read-only NTFS guidance before any mount operation and stop at review.
+
+### Detached images and recovery output
+
+`GPTLayoutChecks` compares independent primary and backup bytes. A usable copy needs a full 512-byte header sector, consistent geometry and a complete checksummed table. Used entries must leave reserved attributes and extension bytes clear. When both copies verify but disagree, the app withholds the list and count. It reserves zero for a verified empty table. The detail view shows up to 100 records. Omitting the protective MBR now leaves it unexamined and withholds repairability.
+
+`RecoveryReviewBindingChecks` and `PartitionReviewModelChecks` compare the selected URL, device, inode, size and both timestamps through nanoseconds. An ineligible or changed selection loses its scan and repair controls. Raw captures from 512 bytes through 1 TiB can still be scanned without GPT geometry. GPT review needs a multiple of 512 bytes and at least 68 sectors. A larger image can receive a partition review without becoming eligible for recovery. These observations cannot prove payload integrity. A buffer result alone can never authorize file repair.
+
+On a Mac, use separate disposable copies for the file-backed `PartitionReviewChecks` and `PartitionDoctorSafetyTests`. Confirm the exact reviewed image before any separately authorized repair, compare both copies after read-back and recheck the selection before scanning. A failed identity check after read-back requires another review. Keep the original unchanged.
+
+The read-only checks feed two 512-byte windows into the same container filter used by recovery and GPT review. An unknown format can still pass that filter. The tests cover local URL syntax, actual path bytes, mount owner, filesystem ID and simulated replacement of a selected folder. They exercise the write loop and receipt publication order with callbacks only. No image is opened or repaired and no recovered file is written in this mode.
+
+`RecoveryScanCancellationChecks` interrupts long parsers. `RecoveryScanGuardChecks` and `RecoveryFinalizationChecks` simulate a changed source, lost output folder and user cancellation, including failures during receipt publication. A changed binding takes precedence over cancellation. Progress must stay within the image and cannot move backwards. `RecoveryHistoryObservationChecks` round-trips the recorded counts in memory and verifies that paths and free-form diagnostics stay out of history. A failed run with no receipt has unknown totals.
+
+The JSON receipt describes the scan immediately before publication (`observationPhase` is `beforeReceiptPublication`). Even a receipt with `scanCompleted` set can survive a later failed confirmation. Check the app’s final status and the files themselves. A receipt never authorizes access. Losing the destination revokes Finder and preview access without rewriting a completed history entry.
+
+On the Mac, run the `RecoveryHistoryChecks` test executable with `--destination-checks-only` to isolate the synthetic owner callbacks. Its default invocation also runs file-backed checks. Verify that losing a previously selected folder releases its security scope once the worker stops, and that reconnecting still requires a new selection.
+
+Selecting a folder on external storage requires a continuous catalog registration. A reconnected drive needs a fresh selection. On the Mac, check the writable startup Data folder separately from external APFS and HFS+ folders. Confirm that an unavailable source, revoked folder or interrupted sync cannot show a completed recovery. A failed publication can leave a private `.pending` file. Keep any partial output for inspection. The Darwin exclusive rename, actual removal during a job and Quick Look still need controlled Mac checks.
+
+### Copy and backup results
+
+The read-only suite exercises mount registrations, backup identity matching and receipt values in memory. Refreshing a label preserves a registration. Removing a mount, seeing conflicting claims or changing the provider session or physical parent retires it. Independently issued helper and catalog IDs can refer to one unique observed mount. The byte-exact path, owner, filesystem ID and disk identity must still agree.
+
+Replies at the same helper journal sequence can differ in their event window. They must agree on operation, plan, phase, mutation flag and mount. In-memory tests suspend one receipt update, let another drive proceed and verify that a failed save releases the waiting request. Losing one binding must leave an unrelated drive eligible for its own checks.
+
+Backup tests model a verified result arriving after revocation. The file counts survive and the result becomes partial, with no Finder access. A previously cancelled or partial result keeps its original evidence. Linux does not execute the Darwin copy or backup worker, XPC, Finder, a job store or a provider probe. On an authorized Mac, separately check interruptions around final publication, case-equivalent names on a case-sensitive destination, delayed helper replies and Finder after removal.
+
+### Saved jobs and verified versions
+
+The same codec checks the existing JSON array on load and save. It allows up to 100 unique job IDs, 32 ordered source folders per job and 1 MiB of encoded definitions. The app waits for the initial load, keeps a failed draft and reads back an uncertain save before offering another write. On reload a removed selection clears. During the same session a known job ID cannot silently change its ordered source folders. Drive Rules still store a job ID only. Verify a rule’s sources independently after restoring settings from another machine.
+
+Schema 2 backup journals index the exact UTF-8 source key. Each committed entry must identify that source under a run UUID and carry the recorded length, file identity and digest. Journal replay and append share the 32 MiB and 100,000-key limits. An incomplete last line can be repaired only after the committed prefix, sources, destination, marker and any required reconnect consent have been checked. The in-memory tests simulate failed persistence, final sync and status delivery.
+
+On an authorized Mac, run the isolated `BackupTests` with temporary folders. Check competing saves, a renamed journal, a file replaced with a folder, cancellation after publication and a refused reconnect with an incomplete tail. A cancelled copy may remain outside the verified index. Inspect any such files before resuming. A failed final sync must preserve partial counts and withhold Finder. Advisory locks cannot prevent all changes by other processes.
+
+### Storage analysis and Finder
+
+Select up to 32 folders. Each scan checks up to 100,000 entries, including hidden names. It visits shallower selections first and descends at most 128 levels. A selected folder behind a hidden ancestor still gets its own pass. A partially read folder keeps its measured contents and a warning. Hard links count once. Allocated space comes from reported 512-byte blocks and cannot predict how much space deleting a copy would free.
+
+The report lists up to 200 files and 100 folders by logical size. Duplicate checks retain a prefix of candidates with a separate 32 MiB budget for their encoded file URLs. After that, size accounting and rankings continue. Equal lengths and SHA-256 hashes lead to a byte comparison, including a check for trailing data. Results show at most 100 files per group. Omitted groups are counted separately in Activity. An interrupted check keeps confirmed matches. Only a completed check can report zero groups.
+
+`StorageTraversalChecks`, `StorageScanResultsChecks`, `StorageByteComparisonChecks`, `StorageDuplicateReviewChecks` and `StorageAnalysisReportChecks` use synthetic observations and memory buffers. `StorageAnalysisModelChecks` supplies simulated progress, cancellation, validation and Finder callbacks to the app model. An older run cannot select a file in a newer result.
+
+On a Mac, run `StorageAnalysisTests` with disposable folders and repeat the app session checks. Check hidden flags, hard links, a changed or replaced file, an interrupted read and a closed window. Recheck the exact file and root before handing its URL to Finder. A later change remains possible after the handoff. The Linux fixtures never open a directory or start Finder to test these cases.
+
+## What the broader offline checks cover
 
 | Area | Evidence and limits |
 | --- | --- |
@@ -32,7 +135,7 @@ The separate release preflight currently **exits 1**. The checked-in public upda
 
 ## Repeat on an authorized Mac
 
-These are **future checks**, requiring an Apple Silicon Mac with the matching macOS 27 SDK, Xcode and a reviewed developer checkout. Inspect the build phases and package tests first. Keep device and owned-image integration opt-ins disabled. No live device, install or helper registration is required for the two layout tests.
+These are **future checks**, requiring an Apple Silicon Mac with the matching macOS 27 SDK, Xcode and a reviewed developer checkout. Inspect the build phases and package tests first. Keep device and owned-image integration opt-ins disabled. The selected layout, Finder and readiness UI tests use fixture mode. They require no live device, installation or helper registration.
 
 ```sh
 unset MACNTFS_RUN_READ_ONLY_DISCOVERY MACNTFS_RUN_OWNED_IMAGE_EJECT
@@ -48,6 +151,11 @@ xcodebuild -project MacNTFS.xcodeproj -scheme 'Mac NTFS' \
 xcodebuild -project MacNTFS.xcodeproj -scheme 'Mac NTFS' \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath "$work/app" \
   -resultBundlePath "$work/layout.xcresult" \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testFinderReadOnlyNTFSCanOpenWithoutEnablingDestinationCopies \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testFinderFreshSuccessAndBusyLateReplacementUseExactRecheckWithoutIO \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testReadinessMissingMismatchAndUnqualifiedProvidersExplainNextAction \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testReadinessRefusalsMatchDeviceCommandMenuBarAndTransfers \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testReadinessReplacedMountRevokesFreshDestinationAndOldTransferSelection \
   -only-testing:MacNTFSUITests/MacNTFSUITests/testMinimumFixtureWindowLayout \
   -only-testing:MacNTFSUITests/MacNTFSUITests/testStandardFixtureWindowLayout test
 ```

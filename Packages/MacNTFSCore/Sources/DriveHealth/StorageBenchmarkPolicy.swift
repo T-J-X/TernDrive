@@ -108,6 +108,7 @@ public struct StorageBenchmarkTarget: Sendable, Equatable, Identifiable {
     public let mount: MountIdentity
     public let filesystem: FilesystemKind
     public var id: UUID { mount.mountID }
+    private let inspectedHardware: InspectedHardware
     private let ancestry: [Node]
 
     private struct Node: Equatable, Sendable {
@@ -133,7 +134,7 @@ public struct StorageBenchmarkTarget: Sendable, Equatable, Identifiable {
             guard let volume = disk.volume, let mount = volume.mount,
                   mount.disk == disk.identity, mount.ownerUserID == userID,
                   [.apfs, .hfsPlusJournaled].contains(volume.filesystem),
-                  volume.health == .clean || volume.health == .unknown, volume.encryption != .encrypted,
+                  volume.health == .clean || volume.health == .unknown, volume.encryption == .none,
                   let free = volume.freeBytes, free >= sampleBytes,
                   validPath(mount.mountPath), validID(mount.filesystemID),
                   mounts.count(where: { $0.mountID == mount.mountID || $0.filesystemID == mount.filesystemID ||
@@ -155,7 +156,8 @@ public struct StorageBenchmarkTarget: Sendable, Equatable, Identifiable {
                 guard current.parentIDs.count == 1, let parent = catalog.disk(id: current.parentIDs[0]) else { return nil }
                 current = parent
             }
-            return StorageBenchmarkTarget(physical: target, mount: mount, filesystem: volume.filesystem, ancestry: lineage)
+            return StorageBenchmarkTarget(physical: target, mount: mount, filesystem: volume.filesystem,
+                                          inspectedHardware: InspectedHardware(drive), ancestry: lineage)
         }
     }
 

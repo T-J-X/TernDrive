@@ -3,6 +3,7 @@ import Glibc
 #else
 import Darwin
 #endif
+import DiskDomain
 import Foundation
 
 /// Evidence for the exact open file, including changes that preserve its length.
@@ -14,6 +15,8 @@ struct RecoveryFileStamp: Sendable, Hashable {
     let modifiedNanoseconds: Int
     let changedSeconds: Int
     let changedNanoseconds: Int
+
+    var hasGPTGeometry: Bool { size >= 68 * 512 && size % 512 == 0 }
 
     init(_ value: stat) {
         device = value.st_dev
@@ -29,6 +32,108 @@ struct RecoveryFileStamp: Sendable, Hashable {
         changedSeconds = changed.tv_sec
         changedNanoseconds = changed.tv_nsec
     }
+}
+
+/// Reject known container markers in the two windows already read by recovery
+/// and GPT inspection. Passing this check alone cannot establish a flat image.
+enum FlatImageAdmission {
+    private static let headers = [
+        "EVF", "LVF", "KDMV", "vhdxfile", "DOSEMU", "encrcdsa", "sprs", "COWD",
+        "conectix", // Dynamic and differencing VHDs can retain a leading copy of the footer.
+    ]
+    private static let vdiPreambles = [
+        "<<< Oracle VM VirtualBox Disk Image >>>",
+        "<<< Sun VirtualBox Disk Image >>>",
+        "<<< innotek VirtualBox Disk Image >>>",
+    ]
+
+    static func permits(first: some Collection<UInt8>, last: some Collection<UInt8>) -> Bool {
+        // A short flat image can have overlapping windows, including a single 512-byte image.
+        guard first.count == 512, last.count == 512,
+              !headers.contains(where: { first.starts(with: $0.utf8) }),
+              !first.starts(with: [0x51, 0x46, 0x49, 0xfb]),
+              !last.starts(with: "koly".utf8), !last.starts(with: "conectix".utf8) else { return false }
+
+        // The little-endian VDI signature follows a 64-byte description field.
+        // Require both fields to avoid rejecting ordinary boot code on four bytes alone.
+        if first.dropFirst(64).starts(with: [0x7f, 0x10, 0xda, 0xbe]) {
+            return !vdiPreambles.contains(where: { first.starts(with: $0.utf8) })
+        }
+        return true
+    }
+}
+
+/// Decode once, before any URL path manipulation. Split on the POSIX slash
+/// scalar even when the next name starts with a combining mark.
+enum RecoveryPath {
+    static func image(_ url: URL) -> (parent: ArraySlice<String>, name: String)? {
+        guard !url.hasDirectoryPath, let parts = components(url, directory: false),
+              let name = parts.last else { return nil }
+        return (parts.dropLast(), name)
+    }
+
+    static func directory(_ url: URL) -> [String]? {
+        components(url, directory: true)
+    }
+
+    private static func components(_ url: URL, directory: Bool) -> [String]? {
+        guard let path = try? LocalFileURLSyntax.absolutePath(of: url) else { return nil }
+        var parts = path.unicodeScalars.split(separator: "/", omittingEmptySubsequences: false).dropFirst().map(String.init)
+        // One trailing slash is valid for folders, including the root directory.
+        if directory && parts.last == "" { parts.removeLast() }
+        guard parts.first?.lowercased() != "dev",
+              parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return nil }
+        return parts
+    }
+}
+
+extension RecoveryImageSelection {
+    /// Syntax only. Capturing the selection still verifies the opened image.
+    public static func acceptsLocation(_ url: URL) -> Bool { RecoveryPath.image(url) != nil }
+
+    public static func sameLocation(_ first: URL, _ second: URL) -> Bool {
+        acceptsLocation(first) && acceptsLocation(second) &&
+            first.absoluteString.utf8.elementsEqual(second.absoluteString.utf8)
+    }
+
+    /// The app captures and inspects the same URL in separate opens. Never combine
+    /// observations across a replacement, even one with the original length.
+    public static func agrees(_ selection: Self?, at image: URL, with review: PartitionDoctor.GPTAnalysis?,
+                              afterRepairOf previous: PartitionDoctor.GPTAnalysis? = nil) -> Bool {
+        if let review, review.reviewedStamp == nil { return false }
+        if let previous {
+            guard previous.isRepairable, previous.reviewedStamp != nil,
+                  review?.isSynchronized == true else { return false }
+        }
+        return agrees(selection, at: image, reviewedStamp: review?.reviewedStamp, original: previous?.reviewedStamp)
+    }
+
+    static func agrees(_ selection: Self?, at image: URL, reviewedStamp: RecoveryFileStamp?,
+                       original: RecoveryFileStamp? = nil) -> Bool {
+        guard acceptsLocation(image) else { return false }
+        if let selection {
+            guard sameLocation(image, selection.image), selection.stamp.size >= RecoveryLimits.minimumImageBytes,
+                  selection.stamp.size <= RecoveryLimits.maximumImageBytes else { return false }
+        }
+        guard let reviewedStamp else {
+            // A small or unaligned raw capture can still be carved without a GPT review.
+            return original == nil && selection?.stamp.hasGPTGeometry == false
+        }
+        guard reviewedStamp.hasGPTGeometry else { return false }
+        if let original {
+            // Repair changes the timestamps. The post-repair capture must match
+            // the read-back stamp in full, on the original file of the same size.
+            guard original.device == reviewedStamp.device, original.inode == reviewedStamp.inode,
+                  original.size == reviewedStamp.size else { return false }
+        }
+        guard let selection else { return reviewedStamp.size > RecoveryLimits.maximumImageBytes }
+        return selection.stamp == reviewedStamp
+    }
+}
+
+extension RecoveryOutputFolder {
+    /// Syntax only. The coordinator still verifies the selected folder and mount.
+    public static func acceptsLocation(_ url: URL) -> Bool { RecoveryPath.directory(url) != nil }
 }
 
 /// Shared by native scans and their regular-file fixtures. Never accepts a device
@@ -60,22 +165,18 @@ enum RecoveryFS {
         return value
     }
 
-    private static func localPath(_ url: URL) -> Bool {
-        guard url.isFileURL, (url.host ?? "").isEmpty, url.user == nil, url.password == nil,
-              url.port == nil, url.query == nil, url.fragment == nil, url.path.hasPrefix("/"),
-              !url.path.utf8.contains(0), !url.absoluteString.lowercased().contains("%00") else { return false }
-        let components = url.path.utf8.split(separator: 47).map { String(decoding: $0, as: UTF8.self) }
-        return components.first?.lowercased() != "dev" && !components.contains(".") && !components.contains("..")
+    static func directory(_ url: URL) throws -> Int32 {
+        guard let parts = RecoveryPath.directory(url) else { throw RecoveryFailure.invalidPath }
+        return try openDirectory(parts)
     }
 
-    static func directory(_ url: URL) throws -> Int32 {
-        guard localPath(url) else { throw RecoveryFailure.invalidPath }
+    private static func openDirectory(_ parts: some Collection<String>) throws -> Int32 {
         let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
         var fd = open("/", flags)
         guard fd >= 0 else { throw RecoveryFailure.io(errno) }
         do {
-            for part in url.path.utf8.split(separator: 47) {
-                let next = openat(fd, String(decoding: part, as: UTF8.self), flags)
+            for part in parts {
+                let next = openat(fd, part, flags)
                 guard next >= 0 else { throw RecoveryFailure.invalidPath }
                 close(fd)
                 fd = next
@@ -98,9 +199,9 @@ enum RecoveryFS {
     }
 
     static func sourceMatches(_ url: URL, descriptor: Int32, stamp: RecoveryFileStamp) -> Bool {
-        guard localPath(url), let parent = try? directory(url.deletingLastPathComponent()) else { return false }
+        guard let image = RecoveryPath.image(url), let parent = try? openDirectory(image.parent) else { return false }
         defer { close(parent) }
-        return (try? namedStamp(parent: parent, name: url.lastPathComponent)) == stamp &&
+        return (try? namedStamp(parent: parent, name: image.name)) == stamp &&
             (try? imageStamp(info(descriptor))) == stamp
     }
 
@@ -109,24 +210,18 @@ enum RecoveryFS {
     }
 
     static func openSource(_ url: URL) throws -> (descriptor: Int32, stamp: RecoveryFileStamp) {
-        guard localPath(url), !url.hasDirectoryPath, !url.lastPathComponent.isEmpty,
-              !url.lastPathComponent.utf8.contains(47) else { throw RecoveryFailure.sourceUnsupported }
-        let parent = try directory(url.deletingLastPathComponent())
+        guard let image = RecoveryPath.image(url) else { throw RecoveryFailure.sourceUnsupported }
+        let parent = try openDirectory(image.parent)
         defer { close(parent) }
-        let stamp = try namedStamp(parent: parent, name: url.lastPathComponent)
-        let fd = openat(parent, url.lastPathComponent, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        let stamp = try namedStamp(parent: parent, name: image.name)
+        let fd = openat(parent, image.name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else { throw RecoveryFailure.sourceUnsupported }
         do {
             guard sourceMatches(url, descriptor: fd, stamp: stamp) else { throw RecoveryFailure.sourceChanged }
             var first = [UInt8](repeating: 0, count: 512), last = first
             guard pread(fd, &first, 512, 0) == 512,
                   pread(fd, &last, 512, stamp.size - 512) == 512 else { throw RecoveryFailure.sourceUnsupported }
-            let prefixes: [[UInt8]] = [
-                Array("EVF".utf8), Array("LVF".utf8), [0x51, 0x46, 0x49, 0xfb],
-                Array("KDMV".utf8), Array("vhdxfile".utf8), Array("DOSEMU".utf8)
-            ]
-            guard !prefixes.contains(where: { first.starts(with: $0) }), !last.starts(with: Array("koly".utf8)),
-                  !last.starts(with: Array("conectix".utf8)) else { throw RecoveryFailure.sourceUnsupported }
+            guard FlatImageAdmission.permits(first: first, last: last) else { throw RecoveryFailure.sourceUnsupported }
             guard sourceMatches(url, descriptor: fd, stamp: stamp) else { throw RecoveryFailure.sourceChanged }
             return (fd, stamp)
         } catch { close(fd); throw error }
@@ -144,16 +239,29 @@ public struct RecoveryImageSelection: Sendable, Equatable {
         defer { close(descriptor) }
         return Self(image: image, stamp: stamp)
     }
+
+    /// An ancestor that disappeared or became a link invalidates this source
+    /// selection. Destination errors are handled at a different boundary.
+    func reopen<Handle>(using open: (URL) throws -> (descriptor: Handle, stamp: RecoveryFileStamp),
+                        discard: (Handle) -> Void) throws -> (descriptor: Handle, stamp: RecoveryFileStamp) {
+        let opened: (descriptor: Handle, stamp: RecoveryFileStamp)
+        do { opened = try open(image) }
+        catch RecoveryFailure.invalidPath { throw RecoveryFailure.sourceChanged }
+        guard opened.stamp == stamp else {
+            discard(opened.descriptor)
+            throw RecoveryFailure.sourceChanged
+        }
+        return opened
+    }
 }
 
 extension RecoveryRequest {
     func openSource() throws -> (descriptor: Int32, stamp: RecoveryFileStamp) {
-        let opened = try RecoveryFS.openSource(sourceImage)
-        if let selectedSource, selectedSource.stamp != opened.stamp {
-            close(opened.descriptor)
+        guard let selectedSource else { return try RecoveryFS.openSource(sourceImage) }
+        guard RecoveryImageSelection.sameLocation(selectedSource.image, sourceImage) else {
             throw RecoveryFailure.sourceChanged
         }
-        return opened
+        return try selectedSource.reopen(using: RecoveryFS.openSource, discard: { _ = close($0) })
     }
 }
 

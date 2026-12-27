@@ -65,7 +65,7 @@ public enum ExistingVolumeMountPhase: String, Codable, Sendable {
 }
 
 /// Durable principal-owned mount status, suitable for reconnect without reissuing a mount.
-public struct ExistingVolumeMountStatus: Codable, Sendable {
+public struct ExistingVolumeMountStatus: Codable, Equatable, Sendable {
     public let operationID: UUID
     public let requestID: UUID
     public let intent: ExistingVolumeMountIntent
@@ -82,5 +82,13 @@ public struct ExistingVolumeMountStatus: Codable, Sendable {
         self.operationID = operationID; self.requestID = requestID; self.intent = intent
         self.phase = phase; self.mutationMayHaveBegun = mutationMayHaveBegun
         self.sequence = sequence; self.mount = mount; self.failure = failure; self.providerBuild = providerBuild
+    }
+
+    /// Initial lookup has no operation ID yet. A follow-up must also identify
+    /// the same journal entry. Neither reply can substitute another request.
+    public func matches(requestID: UUID, intent: ExistingVolumeMountIntent, operationID: UUID?) -> Bool {
+        self.requestID == requestID && self.intent == intent &&
+            (operationID == nil || self.operationID == operationID) &&
+            (mount == nil || (mount?.disk == intent.target && mount?.accessMode == intent.access))
     }
 }

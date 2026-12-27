@@ -2,11 +2,15 @@
 
 TernDrive is the visible product name for this personal-use native macOS disk utility. The repository path, Swift module names, shared Xcode scheme, and `personal.macntfs.*` signing/service identifiers remain stable. No trademark availability claim is made.
 
-The icon uses an ivory arctic tern, a silver external drive, and a dark teal tile. The refined second version is the current asset.
+The packaged app icon shows a folded ivory tern on teal. Teal is the primary Finder and installer icon. See the [app icon history](../LocalSetup/AppIcon/README.md) for the original reference, alternate colors and packaging checks.
 
-- Master: [TernDrive-icon-master.png](../App/Resources/Branding/TernDrive-icon-master.png)
-- Compiled icon inputs: [AppIcon.appiconset](../App/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json)
-- Generated with the built-in Imagegen tool, then copied into the project. macOS `sips` creates only the required resolution variants; the generated alpha channel is preserved.
+- [Primary master](../App/Resources/Branding/TernDrive-icon-master.png)
+- [Compiled icon inputs](../App/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json)
+- [Wide README banner](assets/terndrive-wide.svg) and [narrow README banner](assets/terndrive-narrow.svg)
+
+Both README compositions embed the same [packaged 256-pixel icon](../App/Resources/Assets.xcassets/AppIcon.appiconset/icon_256x256@1x.png). The landscape is decorative. Keep application behavior and qualification in the surrounding text.
+
+The prompts below document the earlier silver-drive design.
 
 ## Initial generation prompt
 

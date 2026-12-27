@@ -1,5 +1,25 @@
 import Foundation
 
+/// Local file URL syntax only. Callers still validate components, mount identity and access.
+public enum LocalFileURLSyntax {
+    public enum Failure: Error, Equatable { case invalidURL, invalidPath }
+
+    public static func absolutePath(of url: URL, allowingLocalhost: Bool = false) throws(Failure) -> String {
+        guard url.baseURL == nil, url.isFileURL, let scheme = url.scheme,
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw .invalidURL }
+        // Decoded host/user/query fields and integer ports can be nil for malformed values.
+        // Accept only a literal local prefix and the encoded path, with no other URL fields.
+        let encoded = components.percentEncodedPath
+        let raw = url.absoluteString
+        guard raw == "\(scheme):\(encoded)" || raw == "\(scheme)://\(encoded)" ||
+              (allowingLocalhost && raw == "\(scheme)://localhost\(encoded)") else { throw .invalidURL }
+        guard !encoded.lowercased().contains("%2f"), let path = encoded.removingPercentEncoding,
+              !path.utf8.contains(0), path.unicodeScalars.first == "/",
+              !path.unicodeScalars.starts(with: ["/", "/"]) else { throw .invalidPath }
+        return path
+    }
+}
+
 /// Short-lived Finder selection evidence. It is never a disk identity or permission to erase.
 public struct FinderVolumeRequest: Sendable, Equatable {
     public let mountPath: String
@@ -48,13 +68,9 @@ public enum FinderVolumeSelectionPolicy {
     /// Checks URL syntax without following aliases, resolving symbolic links, or touching the filesystem.
     public static func candidatePath(from urls: [URL]) throws(FinderVolumeSelectionFailure) -> String {
         guard urls.count == 1, let url = urls.first else { throw .selectOneVolume }
-        guard url.baseURL == nil, url.isFileURL,
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              components.host == nil || components.host == "" || components.host == "localhost",
-              components.user == nil, components.password == nil, components.port == nil,
-              components.query == nil, components.fragment == nil else { throw .invalidURL }
-        guard var path = components.percentEncodedPath.removingPercentEncoding,
-              !components.percentEncodedPath.lowercased().contains("%2f") else { throw .invalidPath }
+        var path: String
+        do { path = try LocalFileURLSyntax.absolutePath(of: url, allowingLocalhost: true) }
+        catch { throw error == .invalidURL ? .invalidURL : .invalidPath }
         if path.hasSuffix("/") { path.removeLast() }
         guard validMountPath(path) else { throw .invalidPath }
         return path
@@ -71,9 +87,11 @@ public enum FinderVolumeSelectionPolicy {
         guard catalog.observationsCurrent, catalog.protectionComplete,
               catalog.observedAt >= request.capturedAt, catalogAge.isFinite, catalogAge >= 0,
               catalogAge <= maximumAge, catalog.disks.count <= 4096 else { throw .staleCatalog }
+        // Count canonically equivalent names as ambiguous, then require the exact observed bytes.
         let pathMatches = catalog.disks.filter { $0.volume?.mount?.mountPath == request.mountPath }
         guard pathMatches.count <= 1 else { throw .ambiguousVolume }
         guard let volume = pathMatches.first, let mount = volume.volume?.mount,
+              mount.mountPath.utf8.elementsEqual(request.mountPath.utf8),
               mount.filesystemID == request.filesystemID else { throw .notMountedVolume }
         guard catalog.disks.count(where: { $0.volume?.mount?.filesystemID == request.filesystemID }) == 1,
               mount.disk == volume.identity, mount.generation > 0 else { throw .ambiguousVolume }
@@ -87,7 +105,16 @@ public enum FinderVolumeSelectionPolicy {
     }
 
     private static func validMountPath(_ path: String) -> Bool {
-        path.hasPrefix("/Volumes/") && MountObservationSyntax.validAbsolutePath(path)
+        // A combining mark at the start of the name can join the final slash into one Character.
+        path.utf8.starts(with: "/Volumes/".utf8) && MountObservationSyntax.validAbsolutePath(path)
+    }
+}
+
+extension MountIdentity {
+    /// A syntactically complete observation grants no authority to access the volume.
+    public func hasValidObservationSyntax(allowingRoot: Bool = false) -> Bool {
+        generation > 0 && MountObservationSyntax.validFilesystemID(filesystemID) &&
+            ((allowingRoot && mountPath == "/") || MountObservationSyntax.validAbsolutePath(mountPath))
     }
 }
 

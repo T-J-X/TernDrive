@@ -30,7 +30,9 @@ struct DiscoveredDisk: Sendable {
 
 enum DiscoveryParser {
     static func isBSDName(_ value: String) -> Bool {
-        value.count <= 64 && value.range(of: #"^disk[0-9]+(?:s[0-9]+)*$"#, options: .regularExpression) != nil
+        // ICU's $ can match before a final line separator. Device names need
+        // an absolute end anchor before becoming a path or command operand.
+        value.utf8.count <= 64 && value.range(of: #"^disk[0-9]+(?:s[0-9]+)*\z"#, options: .regularExpression) != nil
     }
 
     static func plist(_ data: Data) throws -> [String: Any] {
@@ -57,65 +59,19 @@ enum DiscoveryParser {
         let listing = try plist(list)
         var complete = true
         var diagnostics: [String] = []
-        var listed: [String: [String: Any]] = [:]
-        var listedParents: [String: String] = [:]
-        var snapshotParents: [String: String] = [:]
         guard let roots = listing["AllDisksAndPartitions"] as? [[String: Any]] else {
             throw ProbeError.malformedPropertyList
         }
-        for root in roots {
-            guard let rootName = root["DeviceIdentifier"] as? String, nameSet.contains(rootName) else {
-                complete = false; continue
-            }
-            listed[rootName] = root
-            for key in ["Partitions", "APFSVolumes"] {
-                for child in root[key] as? [[String: Any]] ?? [] {
-                    guard let name = child["DeviceIdentifier"] as? String, nameSet.contains(name) else {
-                        complete = false; continue
-                    }
-                    listed[name] = child
-                    listedParents[name] = rootName
-                    for snapshot in child["MountedSnapshots"] as? [[String: Any]] ?? [] {
-                        if let snapshotName = snapshot["SnapshotBSD"] as? String, nameSet.contains(snapshotName) {
-                            snapshotParents[snapshotName] = name
-                        } else { complete = false }
-                    }
-                }
-            }
-        }
-
-        var containers: [String: [String]] = [:]
-        var volumes: [String: (container: String, roles: [String], encryption: Bool?)] = [:]
-        if let apfs, let object = try? plist(apfs), let values = object["Containers"] as? [[String: Any]] {
-            for container in values {
-                guard let name = container["ContainerReference"] as? String, nameSet.contains(name),
-                      let stores = container["PhysicalStores"] as? [[String: Any]], !stores.isEmpty else {
-                    complete = false; continue
-                }
-                let parents = stores.compactMap { $0["DeviceIdentifier"] as? String }
-                guard parents.count == stores.count, parents.allSatisfy(nameSet.contains), containers[name] == nil else {
-                    complete = false; continue
-                }
-                containers[name] = parents
-                guard let children = container["Volumes"] as? [[String: Any]] else { complete = false; continue }
-                for volume in children {
-                    guard let name = volume["DeviceIdentifier"] as? String, nameSet.contains(name),
-                          let roles = volume["Roles"] as? [String], volumes[name] == nil else {
-                        complete = false; continue
-                    }
-                    volumes[name] = (container["ContainerReference"] as? String ?? "", roles,
-                                     encryption([volume["Encryption"] as? Bool, volume["FileVault"] as? Bool]))
-                }
-            }
-        } else {
-            complete = false
+        let containers = apfs.flatMap { try? plist($0) }?["Containers"] as? [[String: Any]]
+        var inventory = DiscoveryTopology(names: nameSet, roots: roots, containers: containers)
+        if containers == nil {
             diagnostics.append("APFS physical-store or role discovery is unavailable.")
         }
 
         var records: [DiscoveredDisk] = []
         for name in names {
             let info = details[name].flatMap { try? plist($0) } ?? [:]
-            let item = listed[name] ?? [:]
+            let item = inventory.listed[name] ?? [:]
             let observation = media[name]
             var topology = info["DeviceIdentifier"] as? String == name && observation?.registryID != nil
             let content = info["Content"] as? String ?? item["Content"] as? String ?? ""
@@ -123,10 +79,9 @@ enum DiscoveryParser {
             let whole = info["WholeDisk"] as? Bool
             var parents: [String] = []
             let kind: DiskKind
-            if let stores = containers[name] { kind = .apfsContainer; parents = stores }
-            else if let volume = volumes[name] { kind = .apfsVolume; parents = [volume.container] }
-            else if let parent = snapshotParents[name] { kind = .apfsVolume; parents = [parent] }
-            else if whole == true {
+            if let relation = inventory.relation(for: name, info: info, media: observation) {
+                (kind, parents) = relation
+            } else if whole == true {
                 if info["VirtualOrPhysical"] as? String == "Virtual" || transport == "Disk Image" { kind = .virtual }
                 else if info["VirtualOrPhysical"] as? String == "Physical"
                     || ["USB", "Thunderbolt", "FireWire", "SATA", "PCI-Express", "Apple Fabric", "Secure Digital"].contains(transport ?? "") {
@@ -136,7 +91,7 @@ enum DiscoveryParser {
             } else if info["PartitionMapPartition"] as? Bool == true,
                       let parent = info["ParentWholeDisk"] as? String, parent != name {
                 kind = .partition; parents = [parent]
-                topology = topology && listedParents[name] == parent && observation?.wholeBSDName == parent
+                topology = topology && inventory.listedParents[name] == parent && observation?.wholeBSDName == parent
             } else { kind = .unknown; topology = false }
             topology = topology && parents.allSatisfy(nameSet.contains)
             var protection = Set<ProtectionReason>()
@@ -148,9 +103,9 @@ enum DiscoveryParser {
                 protection.insert(.unsupportedTopology)
                 topology = false
             }
-            for role in volumes[name]?.roles ?? [] {
-                switch role.lowercased() {
-                case "system", "preboot", "update", "xart", "hardware": protection.insert(.system)
+            for role in inventory.volumes[name]?.roles ?? [] {
+                switch role {
+                case "system", "preboot", "update", "xart", "hardware", "vm": protection.insert(.system)
                 case "recovery": protection.insert(.recovery)
                 case "backup": protection.insert(.apfsBackupRole)
                 default: break
@@ -161,13 +116,20 @@ enum DiscoveryParser {
             if matchingMounts.count > 1 { complete = false; protection.insert(.unknownProtection) }
             if mount?.path == "/" { protection.insert(.startup) }
             if mount?.path == "/System/Volumes/Data" { protection.insert(.system) }
-            if let mountPoint = info["MountPoint"] as? String, !mountPoint.isEmpty, mount?.path != mountPoint {
+            if let mountPoint = info["MountPoint"] as? String, !mountPoint.isEmpty,
+               mount?.path.utf8.elementsEqual(mountPoint.utf8) != true {
                 complete = false
                 protection.insert(.unknownProtection)
             }
             let size = observation?.sizeBytes ?? unsigned(info["Size"] ?? item["Size"])
             let blockSize = unsigned(info["DeviceBlockSize"]).flatMap(UInt32.init(exactly:))
-            let geometry = size.flatMap { size in blockSize.map {
+            // The catalog and the pinned descriptor must describe the same logical sectors.
+            // A disagreement concerns this drive. Keep encryption evidence but withhold geometry.
+            let sectorConflict = info["DeviceBlockSize"] != nil && observation?.descriptorLogicalSectorSize.map {
+                $0 != blockSize
+            } == true
+            if sectorConflict { protection.insert(.unknownProtection) }
+            let geometry = sectorConflict ? nil : size.flatMap { size in blockSize.map {
                 DiskGeometry(sizeBytes: size, logicalSectorSize: $0, physicalSectorSize: observation?.physicalBlockSize)
             } }
             let extent = observation?.baseBytes.flatMap { offset in
@@ -178,19 +140,21 @@ enum DiscoveryParser {
             case "FDisk_partition_scheme": .mbr
             default: nil
             }
-            let encrypted = encryption([info["Encryption"] as? Bool, info["FileVault"] as? Bool, volumes[name]?.encryption])
+            let encrypted = inventory.encryption(info, name: name, previous: inventory.volumes[name]?.encrypted)
             let reportedFilesystem = filesystem(info, encrypted: encrypted)
-            let rawFilesystem = observation?.probedFilesystem
+            let rawFilesystem = sectorConflict ? nil : observation?.probedFilesystem
+            let signature = observation?.observedSignature
             var filesystem = reportedFilesystem ?? rawFilesystem
-            let bitlockerObserved = reportedFilesystem == .bitlocker || rawFilesystem == .bitlocker
-            let conflictingBitlocker = (rawFilesystem == .bitlocker && reportedFilesystem != nil &&
+            let bitlockerObserved = reportedFilesystem == .bitlocker || signature == .bitlocker
+            let conflictingBitlocker = (signature == .bitlocker && reportedFilesystem != nil &&
                 ![.bitlocker, .unknown, .other].contains(reportedFilesystem!)) ||
-                (reportedFilesystem == .bitlocker && rawFilesystem != nil && rawFilesystem != .bitlocker)
+                (reportedFilesystem == .bitlocker && signature != nil && signature != .bitlocker)
             if conflictingBitlocker || observation?.hasConflictingFilesystemSignatures == true {
                 filesystem = .unknown
                 protection.insert(.unknownProtection)
                 complete = false
             } else if rawFilesystem == .bitlocker { filesystem = .bitlocker }
+            else if filesystem == nil && signature != nil { filesystem = .unknown }
             let label = nonempty(info["VolumeName"] as? String ?? item["VolumeName"] as? String)
             let displayName: String
             if kind == .physical {
@@ -210,10 +174,12 @@ enum DiscoveryParser {
                 filesystem: filesystem, label: label, volumeUUID: info["VolumeUUID"] as? String,
                 encryption: bitlockerObserved ? .encrypted : encrypted.map { $0 ? .encrypted : .none } ?? .unknown,
                 mount: mount, protection: protection, topologyComplete: topology,
-                hasValidatedLinuxSuperblock: observation?.probedFilesystem == filesystem
+                hasValidatedLinuxSuperblock: rawFilesystem == filesystem
                     && [.ext2, .ext3, .ext4, .btrfs].contains(filesystem ?? .unknown),
                 hasValidatedBitLockerHeader: rawFilesystem == .bitlocker && filesystem == .bitlocker))
         }
+        inventory.markAmbiguousRecords(&records)
+        complete = complete && inventory.complete
         // Attached images have real host-volume dependencies. A backup inside an attached image
         // protects the physical filesystem containing its backing file, including nested images.
         for index in records.indices where records[index].kind == .virtual {
@@ -351,12 +317,6 @@ enum DiscoveryParser {
     }
 
     private static func nonempty(_ value: String?) -> String? { value.flatMap { $0.isEmpty ? nil : $0 } }
-
-    private static func encryption(_ observations: [Bool?]) -> Bool? {
-        if observations.contains(true) { return true }
-        if observations.contains(false) { return false }
-        return nil
-    }
 
     private static func hardwareName(_ media: MediaObservation?) -> String? {
         let vendor = nonempty(media?.deviceVendor?.trimmingCharacters(in: .whitespacesAndNewlines))

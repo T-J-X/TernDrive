@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 import Observation
 import TransferKit
@@ -8,6 +10,7 @@ struct StorageAnalysisBoundary: Sendable {
     let validatedURL: @Sendable (StorageFile) async throws -> URL
     let openFinder: @MainActor @Sendable (URL) -> Bool
 
+    #if os(macOS)
     static func live() -> StorageAnalysisBoundary {
         let service = StorageAnalysisService()
         return StorageAnalysisBoundary(analyze: { options, progress in
@@ -16,6 +19,14 @@ struct StorageAnalysisBoundary: Sendable {
             try await service.validatedURL(for: file)
         }, openFinder: { url in NSWorkspace.shared.activateFileViewerSelecting([url]); return true })
     }
+    #endif
+}
+
+/// The owner reports a run to Activity without coupling the scan to history storage.
+enum StorageAnalysisEvent {
+    case requested(UUID)
+    case finished(UUID, StorageAnalysisReport)
+    case failed(UUID, any Error)
 }
 
 @MainActor @Observable
@@ -25,7 +36,11 @@ final class StorageAnalysisModel: Equatable {
     private(set) var report: StorageAnalysisReport?
     private(set) var isRunning = false
     private(set) var isCancelling = false
+    #if os(macOS)
     private(set) var errorMessage: LocalizedStringResource?
+    #else
+    private(set) var errorMessage: String?
+    #endif
     private(set) var isClosing = false
     private(set) var isRevealing = false
     private(set) var currentRunID: UUID?
@@ -34,7 +49,7 @@ final class StorageAnalysisModel: Equatable {
     var includeHidden = false
     var findDuplicates = true
     @ObservationIgnored private let boundary: StorageAnalysisBoundary?
-    @ObservationIgnored var activityObserver: @MainActor (ActivityRecord) -> Void
+    @ObservationIgnored var activityObserver: @MainActor (StorageAnalysisEvent) -> Void
     @ObservationIgnored private let isFixture: Bool
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation: UUID?
@@ -44,9 +59,13 @@ final class StorageAnalysisModel: Equatable {
 
     init(isFixture: Bool = false, boundary: StorageAnalysisBoundary? = nil,
          fixtureProgressHandled: (@MainActor @Sendable (Bool) -> Void)? = nil,
-         activityObserver: @escaping @MainActor (ActivityRecord) -> Void = { _ in }) {
+         activityObserver: @escaping @MainActor (StorageAnalysisEvent) -> Void = { _ in }) {
         self.isFixture = isFixture
+        #if os(macOS)
         self.boundary = boundary ?? (isFixture ? nil : .live())
+        #else
+        self.boundary = boundary
+        #endif
         self.fixtureProgressHandled = isFixture ? fixtureProgressHandled : nil
         self.activityObserver = activityObserver
     }
@@ -81,49 +100,51 @@ final class StorageAnalysisModel: Equatable {
         report = nil
         reportRunID = nil
         errorMessage = nil
-        activityObserver(ActivityAdapters.requested(.analysis, runID: token))
         task = Task { [weak self, boundary] in
-            var activityResult: ActivityRecord?
+            let activityResult: StorageAnalysisEvent
             do {
                 try Task.checkCancellation()
-                let result = try await boundary.analyze(options) { [weak self] progress in
+                let observed = try await boundary.analyze(options) { [weak self] progress in
                     Task { @MainActor [weak self] in
                         guard let self else { return }
-                        let accepted = generation == token && isRunning && !isClosing && !isCancelling
+                        let accepted = generation == token && isRunning && !isClosing && !isCancelling &&
+                            progress.follows(self.progress)
                         defer { fixtureProgressHandled?(accepted) }
                         guard accepted else { return }
                         self.progress = progress
                     }
                 }
                 guard let self, generation == token, currentRunID == token else { return }
+                let result = isCancelling || isClosing || Task.isCancelled ? observed.recordingCancellation() : observed
                 self.report = result
                 reportRunID = token
-                activityResult = ActivityAdapters.analysis(result, runID: token, ownerFinished: true)
+                activityResult = .finished(token, result)
             } catch {
                 guard let self, generation == token, currentRunID == token else { return }
-                if error is CancellationError {
+                if error is CancellationError || (error as? TransferFailure) == .cancelled {
                     errorMessage = "Analysis was cancelled before a report was returned. No complete scan is available."
                 } else {
                     errorMessage = "Analysis could not continue. Recheck the selected folders and try again."
                 }
-                activityResult = ActivityAdapters.failed(.analysis, runID: token, error: error)
+                activityResult = .failed(token, error)
             }
             guard let self, generation == token, currentRunID == token else { return }
             generation = nil
             isRunning = false
             isCancelling = false
             task = nil
-            if let activityResult { activityObserver(activityResult) }
+            activityObserver(activityResult)
         }
+        // A synchronous observer may immediately request cancellation.
+        activityObserver(.requested(token))
     }
 
     func cancel() { guard isRunning else { return }; isCancelling = true; task?.cancel() }
 
-    func reveal(_ file: StorageFile) {
+    func reveal(_ file: StorageFile, from originatingRun: UUID?) {
         guard canReveal, let report, let runID = reportRunID, let boundary else { return }
-        let matches: (StorageFile) -> Bool = { $0.id == file.id && $0.url == file.url }
-        guard let observed = report.largestFiles.first(where: matches) ??
-                report.duplicateGroups.lazy.flatMap(\.files).first(where: matches) else {
+        guard originatingRun == runID else { return }
+        guard report.contains(file) else {
             errorMessage = "This file changed, moved or became unavailable after the scan. Analyze its folder again before revealing it."
             return
         }
@@ -141,10 +162,10 @@ final class StorageAnalysisModel: Equatable {
             }
             do {
                 try Task.checkCancellation()
-                let url = try await boundary.validatedURL(observed)
+                let url = try await boundary.validatedURL(file)
                 guard let self, !Task.isCancelled, !isClosing, revealGeneration == token,
                       currentRunID == runID, reportRunID == runID else { return }
-                guard url == observed.url else {
+                guard file.matchesLocation(url) else {
                     errorMessage = "This file changed, moved or became unavailable after the scan. Analyze its folder again before revealing it."
                     return
                 }

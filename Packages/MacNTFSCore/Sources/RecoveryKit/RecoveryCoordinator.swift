@@ -56,7 +56,7 @@ public actor RecoveryCoordinator {
                         let fs = try storage.observe(descriptor), token = UUID()
                         let disk = DiskIdentity(helperEpoch: epoch, attachmentID: token, generation: 1, bsdName: "recovery-output")
                         let mount = MountIdentity(mountID: token, generation: 1, disk: disk, filesystemID: fs.filesystemID,
-                                                  mountPath: fs.mountPath, accessMode: .readWrite, ownerUserID: getuid())
+                                                  mountPath: fs.mountPath, accessMode: .readWrite, ownerUserID: fs.mountOwner ?? getuid())
                         _ = try storage.validateDestination(descriptor, mount: mount)
                         let info = try RecoveryFS.info(descriptor)
                         return (RecoveryOutputFolder(id: token, directory: url, mount: mount,
@@ -102,8 +102,9 @@ public actor RecoveryCoordinator {
         let cancellation = RecoveryCancellation(); jobs[request.id] = cancellation
         defer { jobs[request.id] = nil }
         do {
-            let worker = RecoveryWorker(request: request, registry: registry, storage: storage, cancellation: cancellation,
-                                       progress: progress, retainedOutput: retainedOutput)
+            let binding = try RecoveryMountBinding(request, hasRetainedOutput: retainedOutput != nil, registry: registry)
+            let worker = RecoveryWorker(request: request, binding: binding, registry: registry, storage: storage,
+                                        cancellation: cancellation, progress: progress, retainedOutput: retainedOutput)
             let result: RecoveryReceipt = try await withTaskCancellationHandler {
                 try await worker.run()
             } onCancel: { cancellation.cancel() }
@@ -129,12 +130,12 @@ public actor RecoveryCoordinator {
         return try await withCheckedThrowingContinuation { continuation in
             Self.queue.async {
                 continuation.resume(with: Result {
-                    guard !receipt.requiresDiscoveryRegistry || registry.contains(receipt.destinationMount) else { throw RecoveryFailure.destinationChanged }
+                    guard receipt.isCurrent(in: registry) else { throw RecoveryFailure.destinationChanged }
                     let root = try RecoveryFS.directory(receipt.directory); defer { close(root) }
                     _ = try storage.validateDestination(root, mount: receipt.destinationMount)
                     let metadata = try RecoveryFS.info(root)
                     guard RecoveryFS.deviceID(metadata.st_dev) == receipt.directoryDevice, UInt64(metadata.st_ino) == receipt.directoryInode,
-                          !receipt.requiresDiscoveryRegistry || registry.contains(receipt.destinationMount) else { throw RecoveryFailure.destinationChanged }
+                          receipt.isCurrent(in: registry) else { throw RecoveryFailure.destinationChanged }
                     return receipt.directory
                 })
             }
@@ -142,14 +143,54 @@ public actor RecoveryCoordinator {
     }
 }
 
+extension RecoveryReceipt {
+    func isCurrent(in registry: TransferMountRegistry) -> Bool {
+        guard destinationObservationUnchanged else { return false }
+        guard requiresDiscoveryRegistry else { return registration == nil }
+        guard let registration else { return false }
+        return registry.registration(for: destinationMount) == registration
+    }
+}
+
+/// The same identity governs scan admission, ongoing checks and receipt review.
+/// Only a standalone retained folder can proceed without a registry entry.
+struct RecoveryMountBinding: Sendable {
+    let mount: MountIdentity
+    let registration: TransferMountRegistration?
+    var requiresDiscoveryRegistry: Bool { registration != nil }
+
+    init(_ request: RecoveryRequest, hasRetainedOutput: Bool, registry: TransferMountRegistry) throws {
+        guard hasRetainedOutput == (request.outputCaptureID != nil) else { throw RecoveryFailure.destinationChanged }
+        if let discovery = request.discoveryMount {
+            guard hasRetainedOutput,
+                  RecoveryOutputFolder.sameMountObservation(request.destinationMount, discovery.mount)
+            else { throw RecoveryFailure.destinationChanged }
+        }
+        mount = request.discoveryMount?.mount ?? request.destinationMount
+        if !hasRetainedOutput || request.discoveryMount != nil {
+            guard let current = registry.registration(for: mount) else { throw RecoveryFailure.destinationChanged }
+            if let selected = request.discoveryMount, selected != current { throw RecoveryFailure.destinationChanged }
+            registration = current
+        } else {
+            registration = nil
+        }
+    }
+
+    func isCurrent(in registry: TransferMountRegistry) -> Bool {
+        guard let registration else { return true }
+        return registration.isCurrent(in: registry)
+    }
+}
+
 private struct RecoveryWorker: Sendable {
     let request: RecoveryRequest
+    let binding: RecoveryMountBinding
     let registry: TransferMountRegistry
     let storage: RecoveryStorage
     let cancellation: RecoveryCancellation
     let progress: @Sendable (RecoveryProgress) -> Void
     let retainedOutput: Int32?
-    private var registryCurrent: Bool { retainedOutput != nil || registry.contains(request.destinationMount) }
+    private var registryCurrent: Bool { binding.isCurrent(in: registry) }
 
     func run() async throws -> RecoveryReceipt {
         guard NativeRecoveryScan.permitsUser(real: getuid(), effective: geteuid()) else {
@@ -157,94 +198,96 @@ private struct RecoveryWorker: Sendable {
         }
         guard !cancellation.requested else { throw RecoveryFailure.cancelled }
         let scan = try NativeRecoveryScan(request)
+        guard registryCurrent else { throw RecoveryFailure.destinationChanged }
         let (source, sourceStamp) = try request.openSource()
         defer { close(source) }
         let sourceFS = try storage.observe(source)
         guard registryCurrent else { throw RecoveryFailure.destinationChanged }
         let destination: Int32
         if let retainedOutput {
-            destination = dup(retainedOutput)
+            destination = fcntl(retainedOutput, F_DUPFD_CLOEXEC, 0)
             guard destination >= 0 else { throw RecoveryFailure.destinationChanged }
         } else { destination = try RecoveryFS.directory(request.destinationDirectory) }
         defer { close(destination) }
         guard parentStillNamed(destination) else { throw RecoveryFailure.destinationChanged }
-        let destinationFS = try storage.validateDestination(destination, mount: request.destinationMount)
+        let destinationFS = try storage.validateDestination(destination, mount: binding.mount)
         try destinationFS.admitOutput(source: sourceFS, bytes: UInt64(sourceStamp.size))
         guard !cancellation.requested else { throw RecoveryFailure.cancelled }
         guard registryCurrent, parentStillNamed(destination) else { throw RecoveryFailure.destinationChanged }
         guard RecoveryFS.sourceMatches(request.sourceImage, descriptor: source, stamp: sourceStamp)
         else { throw RecoveryFailure.sourceChanged }
         let name = "TernDrive Recovery " + request.id.uuidString
+        guard !cancellation.requested else { throw RecoveryFailure.cancelled }
+        guard registryCurrent else { throw RecoveryFailure.destinationChanged }
         guard mkdirat(destination, name, 0o700) == 0 else { throw RecoveryFailure.io(errno) }
         let output = openat(destination, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard output >= 0 else { throw RecoveryFailure.io(errno) }; defer { close(output) }
         let outputInfo = try RecoveryFS.info(output)
         let outputIsCurrent: @Sendable () -> Bool = {
             self.registryCurrent && self.parentStillNamed(destination) &&
-            RecoveryFS.privateDirectoryMatches(output, named: name, at: destination)
+            RecoveryFS.privateDirectoryMatches(output, named: name, at: destination) && self.registryCurrent
         }
         guard outputIsCurrent() else { throw RecoveryFailure.destinationChanged }
-        _ = try storage.validateDestination(output, mount: request.destinationMount)
+        _ = try storage.validateDestination(output, mount: binding.mount)
+
+        let gate = RecoveryScanGuard(
+            sourceIsCurrent: {
+                RecoveryFS.sourceMatches(self.request.sourceImage, descriptor: source, stamp: sourceStamp)
+            },
+            outputIsCurrent: {
+                guard outputIsCurrent(),
+                      (try? self.storage.validateDestination(output, mount: self.binding.mount)) != nil
+                else { return false }
+                return self.registryCurrent
+            },
+            cancellationRequested: { [cancellation] in cancellation.requested }
+        )
 
         let imageBytes = UInt64(sourceStamp.size)
         var scanError: (any Error)?
         var candidateWriter: CandidateWriter?
+        var counts: (files: Int, bytes: UInt64, stamps: [String: RecoveryFileStamp])?
         do {
-            let writer = try CandidateWriter(outputFD: output, byteBudget: imageBytes)
+            let writer = try CandidateWriter(outputFD: output, byteBudget: imageBytes) { try gate.check() }
             candidateWriter = writer
             try await scan.run(
                 descriptor: source, imageBytes: imageBytes,
-                cancellation: { [cancellation] in cancellation.requested || !outputIsCurrent() },
-                progress: progress,
-                onCandidate: { [cancellation] candidate in
-                    guard outputIsCurrent() else { throw RecoveryFailure.destinationChanged }
-                    guard !cancellation.requested else { throw RecoveryFailure.cancelled }
-                    try writer.writeCandidate(candidate)
+                cancellation: { gate.shouldStop() },
+                fastCancellation: { [cancellation] in cancellation.requested || gate.snapshot.failure != nil },
+                progress: { value in
+                    guard !gate.shouldStop() else { return }
+                    self.progress(value)
+                    gate.observe()
+                },
+                onCandidate: { candidate in
+                    try gate.checked { try writer.writeCandidate(candidate) }
                 }
             )
+            // Keep callback failures typed even if subsequent path probes succeed.
+            counts = try gate.checked { try writer.verifiedCounts() }
         } catch {
+            gate.record(error)
             scanError = error
         }
 
-        let verify = scanError == nil && !cancellation.requested && outputIsCurrent()
-        let counts = verify ? try? candidateWriter?.verifiedCounts() : nil
-        let sourceUnchanged = RecoveryFS.sourceMatches(request.sourceImage, descriptor: source, stamp: sourceStamp)
-        let current = outputIsCurrent() && (try? storage.validateDestination(output, mount: request.destinationMount)) != nil
-        let wasCancelled = cancellation.requested || (scanError is CancellationError) || (scanError as? RecoveryFailure == .cancelled)
-        let complete = current && sourceUnchanged && scanError == nil && counts != nil && !wasCancelled
-
-        let issue: String?
-        if !current { issue = "The destination disconnected or changed. Existing output was preserved; no cleanup ran on a replacement mount." }
-        else if !sourceUnchanged { issue = "The source image changed while it was being scanned. These candidates are a partial result." }
-        else if wasCancelled { issue = "Recovery was cancelled. Completed candidates and any partial current file were preserved." }
-        else if scanError as? RecoveryFailure == .outputLimit {
-            issue = "Recovery stopped at the output limit. Candidate bytes cannot exceed the image size. Existing files were preserved."
-        }
-        else if let err = scanError { issue = "Recovery encountered an error: \(err.localizedDescription). Existing candidates were preserved." }
-        else if !complete { issue = "The candidate files could not be matched to the scan. Existing output was preserved." }
-        else { issue = nil }
-
-        func result(completed: Bool, issue: String?) -> RecoveryReceipt {
-            RecoveryReceipt(jobID: request.id, destinationMount: request.destinationMount,
+        func result(_ outcome: RecoveryScanGuard.Outcome) -> RecoveryReceipt {
+            RecoveryReceipt(jobID: request.id, destinationMount: binding.mount,
                             directory: request.destinationDirectory.appending(path: name, directoryHint: .isDirectory),
                             candidateFiles: counts?.files ?? candidateWriter?.totalFiles ?? 0,
                             candidateBytes: counts?.bytes ?? candidateWriter?.totalBytes ?? 0,
-                            scanCompleted: completed, cancelled: wasCancelled, sourceObservationUnchanged: sourceUnchanged,
-                            issue: issue, directoryDevice: RecoveryFS.deviceID(outputInfo.st_dev),
-                            directoryInode: UInt64(outputInfo.st_ino), requiresDiscoveryRegistry: retainedOutput == nil,
-                            candidateStamps: completed ? counts?.stamps : nil)
+                            scanCompleted: outcome.completed, cancelled: outcome.cancelled,
+                            sourceObservationUnchanged: outcome.sourceUnchanged,
+                            issue: outcome.issue, directoryDevice: RecoveryFS.deviceID(outputInfo.st_dev),
+                            directoryInode: UInt64(outputInfo.st_ino), requiresDiscoveryRegistry: binding.requiresDiscoveryRegistry,
+                            registration: binding.registration,
+                            candidateStamps: outcome.completed ? counts?.stamps : nil,
+                            destinationObservationUnchanged: outcome.destinationUnchanged,
+                            publicationUnconfirmed: outcome.publicationUnconfirmed)
         }
-        let receipt = result(completed: complete, issue: issue)
-        guard current else { return receipt }
-        do {
-            guard outputIsCurrent() else { throw RecoveryFailure.destinationChanged }
-            _ = try storage.validateDestination(output, mount: request.destinationMount)
-            try scan.writeReceipt(receipt, at: output)
-            return receipt
-        } catch {
-            let warning = "The recovery receipt could not be saved. Existing output was preserved."
-            return result(completed: false, issue: [issue, warning].compactMap { $0 }.joined(separator: " "))
+        let outcome = gate.finish(scanError: scanError, verified: counts != nil) { proposal, validate in
+            try scan.writeReceipt(result(proposal), at: output, validateOutput: validate)
         }
+        return result(outcome)
     }
 
     private func parentStillNamed(_ descriptor: Int32) -> Bool {
@@ -252,7 +295,7 @@ private struct RecoveryWorker: Sendable {
         defer { close(named) }
         guard let retained = try? RecoveryFS.info(descriptor), let current = try? RecoveryFS.info(named),
               retained.st_dev == current.st_dev, retained.st_ino == current.st_ino,
-              (try? storage.validateDestination(descriptor, mount: request.destinationMount)) != nil else { return false }
+              (try? storage.validateDestination(descriptor, mount: binding.mount)) != nil else { return false }
         return true
     }
 }

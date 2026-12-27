@@ -6,8 +6,8 @@ struct DeviceDetailView: View {
     let device: DevicePresentation
     let volume: VolumePresentation?
     let isFixture: Bool
-    let inspection: FATInspectionRequest?
-    let readHeader: @MainActor (FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume?
+    let inspection: BootInspectionRequest?
+    let readHeader: @MainActor (BootInspectionRequest) async -> InspectedBootHeader?
     let openRecovery: () -> Void
     let canEject: Bool
     let canReviewFormat: Bool
@@ -32,11 +32,23 @@ struct DeviceDetailView: View {
     let selectVolume: (String) -> Void
 
     @State private var detailModel = DeviceDetailModel()
-    @State private var inspectingVolumeID: String?
+    @State private var optedIn: BootInspectionRequest?
 
-    private var activeInspection: FATInspectionRequest? {
-        guard !isFixture, let volume, volume.id == inspectingVolumeID else { return nil }
+    private var activeInspection: BootInspectionRequest? {
+        guard !isFixture, volume?.filesystemKind.supportsBootInspection == true,
+              let inspection, optedIn?.hasSameTarget(as: inspection) == true
+        else { return nil }
         return inspection
+    }
+
+    private var fatHeader: FATBootSectorProbe.ProbedVolume? {
+        guard case .fat(let header) = detailModel.value(for: activeInspection) else { return nil }
+        return header
+    }
+
+    private var ntfsHeader: NTFSBootSectorProbe.Geometry? {
+        guard case .ntfs(let header) = detailModel.value(for: activeInspection) else { return nil }
+        return header
     }
 
     private var statusTitle: String {
@@ -46,7 +58,7 @@ struct DeviceDetailView: View {
             } else if volume.isReadOnly {
                 return "Read-Only"
             } else {
-                return "Mounted Read-Write"
+                return "Writable mount observed"
             }
         } else {
             if device.isProtected {
@@ -66,7 +78,7 @@ struct DeviceDetailView: View {
             } else if volume.isReadOnly {
                 return .amber
             } else {
-                return .emerald
+                return copyReadiness.canChooseSources ? .emerald : .neutral
             }
         } else {
             if device.isProtected {
@@ -112,41 +124,40 @@ struct DeviceDetailView: View {
 
                 // Adaptive 2-Column Bento Grid
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320, maximum: 540), spacing: 16)], alignment: .leading, spacing: 16) {
-                    // Card 1: Capability & Operations
-                    BentoCard(title: "File Operations & Transfer", systemImage: "doc.on.doc", badge: volume != nil ? "Volume selected" : nil, badgeStyle: .blue) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if volume != nil {
+                    if let volume {
+                        BentoCard(title: "File Operations & Transfer", systemImage: "doc.on.doc", badge: "Volume selected", badgeStyle: .blue) {
+                            VStack(alignment: .leading, spacing: 12) {
                                 Text(copyReadiness.message)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                     .accessibilityIdentifier("device.copy-readiness")
-                            }
 
-                            if let volume, [.ntfs, .ext2, .ext3, .ext4, .btrfs].contains(volume.filesystemKind) {
-                                HStack(spacing: 8) {
-                                    if canMountExisting {
-                                        Button(volume.filesystemKind == .ntfs ? "Mount Writable" : "Mount Read-Only",
-                                               systemImage: "bolt.fill", action: mountExisting)
-                                            .buttonStyle(.borderedProminent)
-                                            .accessibilityIdentifier("device.mount-existing-direct")
+                                if [.ntfs, .ext2, .ext3, .ext4, .btrfs].contains(volume.filesystemKind) {
+                                    HStack(spacing: 8) {
+                                        if canMountExisting {
+                                            Button(volume.filesystemKind == .ntfs ? "Mount Writable" : "Mount Read-Only",
+                                                   systemImage: "bolt.fill", action: mountExisting)
+                                                .buttonStyle(.borderedProminent)
+                                                .accessibilityIdentifier("device.mount-existing-direct")
+                                        }
+                                        Button("Check Existing Volumes…", action: checkExistingVolumes)
+                                            .buttonStyle(.bordered)
+                                            .accessibilityIdentifier("device.check-existing-volumes")
                                     }
-                                    Button("Check Existing Volumes…", action: checkExistingVolumes)
-                                        .buttonStyle(.bordered)
-                                        .accessibilityIdentifier("device.check-existing-volumes")
+                                    .controlSize(.small)
                                 }
-                                .controlSize(.small)
-                            }
 
-                            Divider()
+                                Divider()
 
-                            VStack(spacing: 8) {
-                                LabeledContent("Access Mode", value: volume?.mountPath == nil ? "Not mounted" : volume?.isReadOnly == true ? "Read-only" : "Writable mount observed")
-                                if let mount = volume?.mountPath {
-                                    LabeledContent("Mount Point", value: mount)
+                                VStack(spacing: 8) {
+                                    LabeledContent("Access Mode", value: volume.mountPath == nil ? "Not mounted" : volume.isReadOnly ? "Read-only" : "Writable mount observed")
+                                    if let mount = volume.mountPath {
+                                        LabeledContent("Mount Point", value: mount)
+                                    }
                                 }
+                                .font(.callout)
+                                .textSelection(.enabled)
                             }
-                            .font(.callout)
-                            .textSelection(.enabled)
                         }
                     }
 
@@ -185,7 +196,7 @@ struct DeviceDetailView: View {
                             if let nativeOperationUnavailableReason {
                                 Text(nativeOperationUnavailableReason)
                                     .font(.callout)
-                                Text("Check copy availability for the selected volume. For an NTFS mount created by TernDrive, open Disk Operations for its copy, Finder, and eject controls.")
+                                Text("For NTFS controls, open Existing Volumes for an existing drive or Disk Operations for a drive you just formatted.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             } else {
@@ -231,8 +242,8 @@ struct DeviceDetailView: View {
                                             }
                                             Spacer()
                                             FilesystemBadgeView(kind: vol.filesystemKind)
-                                            if vol.isReadOnly {
-                                                Text("Read-only")
+                                            if vol.mountPath == nil || vol.isReadOnly {
+                                                Text(vol.mountPath == nil ? "Not mounted" : "Read-only")
                                                     .font(.caption2)
                                                     .foregroundStyle(.secondary)
                                             }
@@ -263,22 +274,39 @@ struct DeviceDetailView: View {
                     .accessibilityIdentifier("device.partition-doctor")
                 }
 
-                if let volume, volume.filesystemKind.isFATVariant {
+                if let volume, volume.filesystemKind.supportsBootInspection {
+                    let ntfs = volume.filesystemKind == .ntfs
                     VStack(alignment: .leading, spacing: 8) {
-                        if !isFixture, inspection != nil {
-                            Toggle("Read the boot sector when this volume refreshes", isOn: Binding(
-                                get: { inspectingVolumeID == volume.id },
-                                set: { inspectingVolumeID = $0 ? volume.id : nil }
-                            ))
-                            .accessibilityIdentifier("device.fat-inspect")
+                        if !isFixture, let inspection {
+                            Toggle(isOn: Binding(
+                                get: { activeInspection != nil },
+                                set: { optedIn = $0 ? inspection : nil }
+                            )) {
+                                if volume.filesystemKind == .exfat {
+                                    Text("Check both exFAT boot regions when this volume refreshes")
+                                } else if ntfs {
+                                    Text("Inspect the NTFS boot sector when this volume refreshes")
+                                } else {
+                                    Text("Read the boot sector when this volume refreshes")
+                                }
+                            }
+                            .accessibilityIdentifier(ntfs ? "device.ntfs-inspect" : "device.fat-inspect")
                         }
-                        FATBootSectorTelemetryCard(
-                            volume: volume, header: detailModel.value(for: activeInspection),
-                            isProbing: activeInspection != nil && detailModel.isProbing,
-                            requested: activeInspection != nil, isFixture: isFixture
-                        )
+                        if ntfs {
+                            NTFSBootSectorCard(
+                                header: ntfsHeader, isProbing: detailModel.isAwaitingResult(for: activeInspection),
+                                requested: activeInspection != nil, isFixture: isFixture, isEligible: inspection != nil
+                            )
+                        } else {
+                            FATBootSectorTelemetryCard(
+                                volume: volume, header: fatHeader,
+                                isProbing: detailModel.isAwaitingResult(for: activeInspection),
+                                requested: activeInspection != nil, isFixture: isFixture
+                            )
+                        }
                     }
-                    .accessibilityIdentifier("device.fat-telemetry")
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(ntfs ? "device.ntfs-telemetry" : "device.fat-telemetry")
                 }
 
                 // Progressive Technical Telemetry Disclosure
@@ -312,13 +340,62 @@ struct DeviceDetailView: View {
         }
         .navigationTitle(volume?.name ?? device.name)
         .id(volume?.id ?? device.id)
-        .onChange(of: volume?.id) { inspectingVolumeID = nil }
-        .onDisappear { inspectingVolumeID = nil }
+        .onChange(of: volume?.id) { optedIn = nil }
+        .onChange(of: volume?.filesystemKind) { optedIn = nil }
+        .onChange(of: inspection) {
+            // A catalog refresh can temporarily invalidate every request.
+            if let inspection, optedIn?.hasSameTarget(as: inspection) == false { optedIn = nil }
+        }
+        .onDisappear { optedIn = nil }
         .task(id: activeInspection) {
             guard !Task.isCancelled else { return }
             await detailModel.probe(activeInspection, read: readHeader)
         }
         .accessibilityIdentifier("device.details")
+    }
+}
+
+/// Display only the bounded boot-sector fields. Do not disclose the serial,
+/// follow file-table pointers or present these values as a health check.
+private struct NTFSBootSectorCard: View {
+    let header: NTFSBootSectorProbe.Geometry?
+    let isProbing: Bool
+    let requested: Bool
+    let isFixture: Bool
+    let isEligible: Bool
+
+    var body: some View {
+        BentoCard(title: "NTFS boot sector", systemImage: "doc.text.magnifyingglass",
+                  badge: isProbing ? "Checking" : header == nil ? "From catalog" : "Header read",
+                  badgeStyle: isProbing ? .blue : .neutral) {
+            VStack(alignment: .leading, spacing: 10) {
+                if let header {
+                    VStack(spacing: 8) {
+                        LabeledContent("Bytes per sector", value: header.bytesPerSector.formatted())
+                        LabeledContent("Bytes per cluster", value: header.clusterSizeBytes.formatted())
+                        LabeledContent("Bytes per file record", value: header.fileRecordSizeBytes.formatted())
+                        LabeledContent("Bytes per index buffer", value: header.indexBufferSizeBytes.formatted())
+                    }
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("device.ntfs-geometry")
+                    Divider()
+                    Text("These sizes come from the boot sector. File records and volume health were not checked. Write access is unchanged.")
+                } else if isProbing {
+                    ProgressView("Checking the selected NTFS partition…")
+                        .controlSize(.small)
+                } else if isFixture {
+                    Text("The preview uses sample data and never opens a device.")
+                        .accessibilityIdentifier("device.ntfs-preview")
+                } else if requested {
+                    Text("A matching NTFS header could not be verified. Only catalog information is shown.")
+                } else if isEligible {
+                    Text("This read-only check uses two 4 KiB samples. macOS may restrict access to the partition.")
+                } else {
+                    Text("Boot-sector details require a current, eligible partition and read access.")
+                }
+            }
+            .font(.callout)
+        }
     }
 }
 
@@ -385,9 +462,9 @@ struct FATBootSectorTelemetryCard: View {
             case .exfat(let exfat):
                 BentoCard(
                     title: "exFAT Boot Sector Telemetry",
-                    subtitle: "Boot-sector flags alone cannot confirm volume health.",
+                    subtitle: "Both boot checksums passed. They exclude flags and usage. Volume health remains unknown.",
                     systemImage: "speedometer",
-                    badge: exfat.isClean ? "Header read" : "Check flags",
+                    badge: exfat.isClean ? "Regions checked" : "Check flags",
                     badgeStyle: exfat.hasMediaFailure ? .red : (exfat.isClean ? .neutral : .amber)
                 ) {
                     VStack(alignment: .leading, spacing: 14) {
@@ -456,7 +533,8 @@ struct FATBootSectorTelemetryCard: View {
                 HStack(spacing: 12) {
                     ProgressView()
                         .controlSize(.small)
-                    Text("Reading the selected partition’s boot sector…")
+                    Text(volume.filesystemKind == .exfat ? "Checking both exFAT boot regions…" :
+                         "Reading the selected partition’s boot sector…")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -467,8 +545,8 @@ struct FATBootSectorTelemetryCard: View {
                 title: "\(volume.filesystem) Boot Sector Telemetry",
                 subtitle: "Read-only volume information.",
                 systemImage: "speedometer",
-                badge: "From catalog",
-                badgeStyle: .neutral
+                badge: requested && volume.filesystemKind == .exfat ? "Unverified" : "From catalog",
+                badgeStyle: requested && volume.filesystemKind == .exfat ? .amber : .neutral
             ) {
                 VStack(alignment: .leading, spacing: 10) {
                     VStack(spacing: 8) {
@@ -486,11 +564,19 @@ struct FATBootSectorTelemetryCard: View {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "info.circle")
                             .foregroundStyle(.secondary)
-                        Text(isFixture ? "The preview uses sample data and never opens a device." :
-                             (requested ? "A matching header could not be read. Only catalog information is shown." :
-                                "Boot-sector details require a current, eligible partition and read access."))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Group {
+                            if isFixture {
+                                Text("The preview uses sample data and never opens a device.")
+                            } else if requested && volume.filesystemKind == .exfat {
+                                Text("The two exFAT boot regions could not be verified. Only catalog information is shown.")
+                            } else if requested {
+                                Text("A matching header could not be read. Only catalog information is shown.")
+                            } else {
+                                Text("Boot-sector details require a current, eligible partition and read access.")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
                 }
             }

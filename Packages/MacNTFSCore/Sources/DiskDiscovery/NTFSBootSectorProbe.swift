@@ -3,7 +3,9 @@ import Foundation
 
 /// Bounded NTFS Volume Boot Record (VBR) recognition for bytes independently read from a partition descriptor.
 /// This pure parser grants no target authority and performs no I/O.
-/// Reverse engineering & attribution: Microsoft NTFS Technical Reference, Szabolcs Szakacsits (NTFS-3G).
+/// References include the Microsoft NTFS Technical Reference and Szabolcs Szakacsits (NTFS-3G).
+/// BPB fields and signed size encodings follow NTFS-3G's NTFS_BOOT_SECTOR layout
+/// and ntfs_boot_sector_is_ntfs checks (https://github.com/tuxera/ntfs-3g/blob/edge/libntfs-3g/bootsect.c).
 public enum NTFSBootSectorProbe {
     public struct Geometry: Sendable, Equatable {
         public let bytesPerSector: UInt16
@@ -14,6 +16,7 @@ public enum NTFSBootSectorProbe {
         public let mftCluster: UInt64
         public let mftMirrCluster: UInt64
         public let fileRecordSizeBytes: UInt32
+        public let indexBufferSizeBytes: UInt32
         public let serialNumber: UInt64
     }
 
@@ -43,14 +46,17 @@ public enum NTFSBootSectorProbe {
 
             let bytesPerSector = u16(11)
             let sectorsPerCluster = UInt64(raw[13])
-            let reservedSectors = u16(14)
             let mediaDescriptor = raw[21]
 
-            // NTFS requires: sector size is 512, 1024, 2048, or 4096; reserved sectors must be 0;
-            // cluster count is power of 2 (1..128); cluster size <= 64 KiB; media descriptor >= 0xF0
+            // NTFS leaves the legacy reserved-sector, FAT-count, root-entry,
+            // 16/32-bit sector-count and FAT-size fields zero.
+            guard u16(14) == 0, raw[16] == 0, u16(17) == 0, u16(19) == 0,
+                  u16(22) == 0, u32(32) == 0 else { return nil }
+
+            // The bounded probe supports power-of-two clusters up to 64 KiB.
             guard [512, 1024, 2048, 4096].contains(bytesPerSector),
                   sectorsPerCluster > 0, sectorsPerCluster <= 128, sectorsPerCluster.nonzeroBitCount == 1,
-                  reservedSectors == 0, mediaDescriptor >= 0xF0 else { return nil }
+                  mediaDescriptor >= 0xF0 else { return nil }
 
             let clusterSizeBytes = UInt32(bytesPerSector * sectorsPerCluster)
             guard clusterSizeBytes <= 65536 else { return nil }
@@ -71,24 +77,20 @@ public enum NTFSBootSectorProbe {
             guard mftCluster > 0, mftMirrCluster > 0, mftCluster != mftMirrCluster,
                   mftCluster < totalClusters, mftMirrCluster < totalClusters else { return nil }
 
-            // Clusters per file record segment (offset 64, signed Int8)
-            let clustersPerFileRecordRaw = Int8(bitPattern: raw[64])
-            let fileRecordSizeBytes: UInt32
-            if clustersPerFileRecordRaw < 0 {
-                // If negative, record size is 2^(-value) bytes. Standard NTFS is -10 (1024 bytes).
-                // Widen before negating. Int8.min has no positive Int8 counterpart.
-                let shift = -Int(clustersPerFileRecordRaw)
-                guard shift >= 9 && shift <= 12 else { return nil } // 512..4096 bytes
-                fileRecordSizeBytes = 1 << shift
-            } else if clustersPerFileRecordRaw > 0 {
-                let recClusters = UInt64(clustersPerFileRecordRaw)
-                guard recClusters <= 128, recClusters.nonzeroBitCount == 1 else { return nil }
-                let (recordSize, recOverflow) = recClusters.multipliedReportingOverflow(by: UInt64(clusterSizeBytes))
-                guard !recOverflow, recordSize <= 65536 else { return nil }
-                fileRecordSizeBytes = UInt32(recordSize)
-            } else {
-                return nil
+            // Both signed fields encode either a positive cluster count or a
+            // negative exponent. Both encodings support 512 bytes through 64 KiB.
+            func recordSize(_ offset: Int) -> UInt32? {
+                let encoded = Int(Int8(bitPattern: raw[offset])) // Widen before negating -128.
+                if encoded < 0 {
+                    guard (9...16).contains(-encoded) else { return nil }
+                    return 1 << (-encoded)
+                }
+                guard encoded.nonzeroBitCount == 1 else { return nil }
+                let bytes = UInt32(encoded) * clusterSizeBytes // 64 clusters of at most 64 KiB.
+                return bytes <= 65536 ? bytes : nil
             }
+            guard let fileRecordSizeBytes = recordSize(64),
+                  let indexBufferSizeBytes = recordSize(68) else { return nil }
 
             // The first record must fit, even when its size exceeds a cluster.
             let recordClusters = (UInt64(fileRecordSizeBytes) + UInt64(clusterSizeBytes) - 1) / UInt64(clusterSizeBytes)
@@ -107,6 +109,7 @@ public enum NTFSBootSectorProbe {
                 mftCluster: mftCluster,
                 mftMirrCluster: mftMirrCluster,
                 fileRecordSizeBytes: fileRecordSizeBytes,
+                indexBufferSizeBytes: indexBufferSizeBytes,
                 serialNumber: serialNumber
             )
         }

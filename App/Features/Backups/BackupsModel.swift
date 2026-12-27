@@ -6,20 +6,34 @@ import TransferKit
 
 @MainActor @Observable
 final class BackupsModel: Equatable {
-    private(set) var jobs: [BackupJob] = []
+    let jobState: BackupJobState
+    var jobs: [BackupJob] { jobState.jobs }
     private(set) var destinations: [TransferDestinationChoice] = []
-    private(set) var draftSources: [URL] = []
+    var draftSources: [URL] { jobState.draftSources }
     private(set) var progress: BackupProgress?
     private(set) var receipt: BackupReceipt?
     private(set) var isRunning = false
     private(set) var isCancelling = false
-    private(set) var activeMount: MountIdentity?
-    private(set) var activePhysicalDisk: DiskIdentity?
+    private var active: TransferSelection?
+    private var activeDestinationRevoked = false
+    var isSaving: Bool { jobState.isSaving }
+    var activeMount: MountIdentity? { active?.choice.mount }
+    var activePhysicalDisk: DiskIdentity? { active?.choice.physicalDisk }
     private(set) var errorMessage: String?
     let backupHistory: BackupHistoryModel
-    var selectedJobID: UUID?
-    var selectedDestinationID: UUID?
-    var newJobName = ""
+    var selectedJobID: UUID? {
+        get { jobState.selectedJobID }
+        set { jobState.selectedJobID = newValue }
+    }
+    private var selected: TransferSelection?
+    var selectedDestinationID: UUID? {
+        get { selected?.choice.id }
+        set { selected = selection(for: newValue) }
+    }
+    var newJobName: String {
+        get { jobState.newJobName }
+        set { jobState.newJobName = newValue }
+    }
     private(set) var isChoosingSources = false
     var blockedVolumes: Set<DiskIdentity> = []
     var blockedPhysicalDisks: Set<DiskIdentity> = []
@@ -37,10 +51,9 @@ final class BackupsModel: Equatable {
     @ObservationIgnored var activityObserver: @MainActor (ActivityRecord) -> Void = { _ in }
     @ObservationIgnored private let backupCoordinator: BackupCoordinator
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var completedDestination: TransferDestination?
+    private var completedDestination: (selection: TransferSelection, captured: TransferDestination)?
     @ObservationIgnored private var activeRunID: UUID?
     @ObservationIgnored private var acceptingJobs = true
-    @ObservationIgnored private var hasLoaded = false
     @ObservationIgnored private let isFixture: Bool
     @ObservationIgnored private let fixtureResult: (@MainActor @Sendable (UUID, UUID, @escaping @Sendable (BackupProgress) -> Void) async throws -> BackupReceipt)?
     @ObservationIgnored private let fixtureProgressHandled: (@MainActor @Sendable (Bool) -> Void)?
@@ -52,6 +65,9 @@ final class BackupsModel: Equatable {
         self.coordinator = coordinator
         self.backupCoordinator = backupCoordinator
         self.isFixture = isFixture
+        jobState = isFixture ? .emptyFixture() : BackupJobState(
+            load: { try await backupCoordinator.loadJobs() },
+            save: { try await backupCoordinator.saveJobs($0) })
         let admittedFixture = isFixture && fixtureName.map { BackupHistoryModel.fixtureNames.contains($0) } == true
         backupHistory = admittedFixture ? history ?? BackupHistoryModel(isFixture: true) : BackupHistoryModel(isFixture: isFixture)
         self.fixtureResult = admittedFixture ? fixtureResult : nil
@@ -59,22 +75,40 @@ final class BackupsModel: Equatable {
     }
     nonisolated static func == (lhs: BackupsModel, rhs: BackupsModel) -> Bool { lhs === rhs }
 
+    private func selection(for id: UUID?) -> TransferSelection? {
+        guard !isFixture || fixtureResult != nil else { return nil }
+        return TransferSelection.resolve(id, in: destinations, simulated: isFixture,
+                                         registration: coordinator.registration(for:))
+    }
+
+    private func isCurrent(_ target: TransferSelection) -> Bool {
+        target.matches(selection(for: target.choice.id))
+    }
+
+    private func permits(_ target: TransferSelection, jobID: UUID) -> Bool {
+        acceptingJobs && selectedJobID == jobID && target.matches(selected) && isCurrent(target) &&
+            !diskOperationBlocksCopy && !existingMountBlocksCopy() && !otherTransferBlocksBackup() &&
+            !blockedVolumes.contains(target.choice.mount.disk) && !blockedPhysicalDisks.contains(target.choice.physicalDisk)
+    }
+
+    private func requireCurrent(_ target: TransferSelection, jobID: UUID) throws {
+        try Task.checkCancellation()
+        guard permits(target, jobID: jobID) else { throw TransferFailure.identityChanged }
+    }
+
     var canStart: Bool {
-        (!isFixture || fixtureResult != nil) && acceptingJobs && !isRunning && !diskOperationBlocksCopy && !existingMountBlocksCopy()
-            && !otherTransferBlocksBackup() && jobs.contains { $0.id == selectedJobID }
-            && destinations.contains { $0.id == selectedDestinationID && !blockedVolumes.contains($0.mount.disk)
-                && !blockedPhysicalDisks.contains($0.physicalDisk) }
+        guard !isRunning, !isChoosingSources, jobState.ready, let selected, let selectedJobID,
+              jobs.contains(where: { $0.id == selectedJobID }) else { return false }
+        return permits(selected, jobID: selectedJobID)
     }
 
-    func load() async {
-        guard !hasLoaded else { return }
-        hasLoaded = true
-        guard !isFixture else { return }
-        do { jobs = try await backupCoordinator.loadJobs(); selectedJobID = jobs.first?.id }
-        catch { errorMessage = "Saved backups could not be read: \(error)" }
+    func load() async { await jobState.load() }
+
+    var canSaveJob: Bool {
+        acceptingJobs && !isRunning && !isChoosingSources && (!isFixture || fixtureResult != nil) && jobState.canSave
     }
 
-    var canChooseSources: Bool { !isFixture && acceptingJobs && !isRunning }
+    var canChooseSources: Bool { !isFixture && acceptingJobs && !isRunning && !isSaving }
 
     func setSourcePickerPresented(_ presented: Bool) {
         guard !presented || canChooseSources else { return }
@@ -86,44 +120,37 @@ final class BackupsModel: Equatable {
         guard acceptingJobs, !isRunning, !isFixture || fixtureResult != nil else { return }
         switch result {
         case .success(let sources):
-            draftSources = Array(Set(sources)).sorted { $0.path < $1.path }
+            jobState.acceptSources(sources)
             errorMessage = nil
         case .failure(let error): errorMessage = "The folders could not be selected: \(error.localizedDescription)"
         }
     }
 
     func saveJob() async {
-        guard !draftSources.isEmpty, !isRunning else { return }
-        let name = newJobName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let job = BackupJob(name: name.isEmpty ? "Folder backup" : String(name.prefix(80)), sources: draftSources)
-        let updated = jobs + [job]
-        do {
-            if !isFixture { try await backupCoordinator.saveJobs(updated) }
-            jobs = updated
-            selectedJobID = job.id
-            draftSources = []
-            newJobName = ""
-            errorMessage = nil
-        } catch { errorMessage = "The backup job could not be saved: \(error)" }
+        guard canSaveJob else { return }
+        await jobState.save()
     }
 
     func updateDestinations(_ values: [TransferDestinationChoice]) {
         destinations = values
-        if !values.contains(where: { $0.id == selectedDestinationID }) { selectedDestinationID = nil }
-        if let activeMount, !values.contains(where: { $0.mount == activeMount }) { cancel() }
+        if let selected, !isCurrent(selected) { self.selected = nil }
+        if let active, !isCurrent(active) {
+            activeDestinationRevoked = true
+            cancel()
+        }
+        if let completedDestination, !isCurrent(completedDestination.selection) { self.completedDestination = nil }
     }
 
     func startBackup() { beginBackup(allowReconnection: false) }
     func reconnectBackup() { beginBackup(allowReconnection: true) }
 
     private func beginBackup(allowReconnection: Bool) {
-        guard canStart, let job = jobs.first(where: { $0.id == selectedJobID }),
-              let choice = destinations.first(where: { $0.id == selectedDestinationID }) else { return }
+        guard canStart, let target = selected, let job = jobs.first(where: { $0.id == selectedJobID }) else { return }
         let runID = UUID()
         let request = BackupHistoryRecord.request(runID: runID, jobID: job.id, isSimulation: isFixture)
         activeRunID = runID
-        activeMount = choice.mount
-        activePhysicalDisk = choice.physicalDisk
+        active = target
+        activeDestinationRevoked = false
         isRunning = true
         isCancelling = false
         progress = nil
@@ -137,20 +164,24 @@ final class BackupsModel: Equatable {
             let reportProgress: @Sendable (BackupProgress) -> Void = { [weak self] value in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    let accepted = acceptingJobs && isRunning && !isCancelling && activeRunID == value.runID
+                    let accepted = isRunning && !isCancelling && activeRunID == runID && value.runID == runID &&
+                        permits(target, jobID: job.id)
                     if accepted { progress = value }
                     fixtureProgressHandled?(accepted)
                 }
             }
             do {
-                let result: BackupReceipt
+                var result: BackupReceipt
                 var capturedDestination: TransferDestination?
+                try requireCurrent(target, jobID: job.id)
                 if let fixtureResult {
-                    try Task.checkCancellation()
                     result = try await fixtureResult(runID, job.id, reportProgress)
                 } else {
-                    let volumeIdentity = try await resolveBackupVolumeIdentity(choice)
-                    try Task.checkCancellation()
+                    let volumeIdentity = try await resolveBackupVolumeIdentity(target.choice)
+                    try requireCurrent(target, jobID: job.id)
+                    guard let choice = destinations.first(where: { $0.hasSameBinding(as: target.choice) }) else {
+                        throw TransferFailure.identityChanged
+                    }
                     let policy = TransferDestinationPolicy(
                         windowsCompatibleNames: [.fat32, .exfat, .ntfs].contains(choice.filesystem),
                         caseSensitiveNames: choice.filesystem == .apfsCaseSensitive || choice.filesystem == .hfsPlusCaseSensitive,
@@ -158,13 +189,13 @@ final class BackupsModel: Equatable {
                     let destination: TransferDestination
                     if let binding = choice.freshNTFS {
                         try await validateFreshNTFSDestination(choice)
-                        try Task.checkCancellation()
+                        try requireCurrent(target, jobID: job.id)
                         destination = try await coordinator.captureFreshNTFSDestination(
                             at: URL(fileURLWithPath: choice.mount.mountPath), mount: choice.mount,
                             providerBuild: binding.providerBuild, policy: policy)
                     } else if let binding = choice.existingNTFS {
                         try await validateExistingNTFSDestination(choice)
-                        try Task.checkCancellation()
+                        try requireCurrent(target, jobID: job.id)
                         destination = try await coordinator.captureExistingNTFSDestination(
                             at: URL(fileURLWithPath: choice.mount.mountPath), mount: choice.mount,
                             providerBuild: binding.providerBuild, policy: policy)
@@ -172,15 +203,22 @@ final class BackupsModel: Equatable {
                         destination = try await coordinator.captureDestination(at: URL(fileURLWithPath: choice.mount.mountPath),
                                                                               mount: choice.mount, policy: policy)
                     }
-                    try Task.checkCancellation()
+                    try requireCurrent(target, jobID: job.id)
+                    guard destination.registration == target.registration else { throw TransferFailure.identityChanged }
                     result = try await backupCoordinator.run(BackupPlan(runID: runID, job: job, destination: destination,
                         volumeIdentity: volumeIdentity, allowReconnection: allowReconnection), progress: reportProgress)
                     capturedDestination = destination
                 }
                 guard activeRunID == runID else { return }
                 guard result.runID == runID, result.jobID == job.id else { throw BackupHistoryFailure.resultBindingMismatch }
+                // Preserve actual partial and cancelled totals even when the volume has gone.
+                // A complete result needs the original selection through delivery.
+                let current = !activeDestinationRevoked && target.matches(selected) && isCurrent(target)
+                if !current { result.invalidateDestination() }
                 receipt = result
-                completedDestination = capturedDestination
+                if let capturedDestination, current, result.registration == capturedDestination.registration {
+                    completedDestination = (target, capturedDestination)
+                }
                 activityResult = ActivityAdapters.backup(result, ownerFinished: true)
                 historyResult = request.returned(result)
             } catch is CancellationError {
@@ -197,8 +235,7 @@ final class BackupsModel: Equatable {
             }
             guard activeRunID == runID else { return }
             activeRunID = nil
-            activeMount = nil
-            activePhysicalDisk = nil
+            active = nil
             isRunning = false
             isCancelling = false
             task = nil
@@ -213,14 +250,14 @@ final class BackupsModel: Equatable {
     /// Busy or missing jobs are refused immediately; this does not enqueue or replay work.
     @discardableResult
     func startBackup(jobID: UUID, on mount: MountIdentity) -> Bool {
-        guard !isRunning, jobs.contains(where: { $0.id == jobID }),
-              let choice = destinations.first(where: { $0.mount == mount }) else { return false }
-        let previousJob = selectedJobID, previousDestination = selectedDestinationID
+        guard !isRunning, jobState.permitsRule(jobID: jobID),
+              let target = selection(for: mount.mountID), target.choice.mount == mount else { return false }
+        let previousJob = selectedJobID, previousDestination = selected
         selectedJobID = jobID
-        selectedDestinationID = choice.id
+        selected = target
         guard canStart else {
             selectedJobID = previousJob
-            selectedDestinationID = previousDestination
+            selected = previousDestination
             return false
         }
         beginBackup(allowReconnection: true)
@@ -230,19 +267,36 @@ final class BackupsModel: Equatable {
     func cancel() { guard isRunning else { return }; isCancelling = true; task?.cancel() }
     func cancelAndWait() async { cancel(); await task?.value }
     func waitForCompletion() async { await task?.value }
-    func stop() async {
+    func beginClosing() {
+        guard acceptingJobs else { return }
         acceptingJobs = false
+        jobState.beginClosing()
         isChoosingSources = false
-        await cancelAndWait()
+        cancel()
+    }
+    func stop() async {
+        beginClosing()
+        await waitForCompletion()
+        await jobState.stop()
         await backupHistory.stop()
     }
 
+    var canShowInFinder: Bool {
+        guard !isFixture, !isRunning, let receipt, let completedDestination else { return false }
+        return permits(completedDestination.selection, jobID: receipt.jobID)
+    }
+
     func showInFinder() async {
-        guard let receipt, let completedDestination else { return }
+        guard !Task.isCancelled, acceptingJobs, !isFixture, !isRunning, let receipt else { return }
         do {
-            let url = try await backupCoordinator.validatedDirectory(for: receipt, destination: completedDestination)
+            guard canShowInFinder, let completedDestination else { throw TransferFailure.identityChanged }
+            let url = try await backupCoordinator.validatedDirectory(for: receipt, destination: completedDestination.captured)
+            guard !Task.isCancelled, self.receipt?.runID == receipt.runID, canShowInFinder else { return }
             NSWorkspace.shared.activateFileViewerSelecting([url])
-        } catch { errorMessage = "The backup location changed or disconnected. Select its current volume again." }
+        } catch {
+            guard !Task.isCancelled, acceptingJobs, self.receipt?.runID == receipt.runID else { return }
+            errorMessage = "The backup location changed or disconnected. Select its current volume again."
+        }
     }
 
     private static func message(_ error: any Error) -> String {

@@ -6,12 +6,6 @@ import Observation
 import OperationContracts
 import TransferKit
 
-struct ExistingMountTarget: Identifiable {
-    let disk: DiskSnapshot
-    let candidate: ExistingProviderMountCandidate?
-    var id: DiskIdentity { disk.identity }
-}
-
 /// Owns preserved-content requests independently of formatting receipts and advisory discovery.
 @MainActor @Observable
 final class ExistingMounts: Equatable {
@@ -31,11 +25,13 @@ final class ExistingMounts: Equatable {
     private(set) var copyDestinations: [TransferDestinationChoice] = []
     var ejectConfirmation: UUID?
     @ObservationIgnored var otherOperationPending: @MainActor () -> Bool = { true }
+    @ObservationIgnored var finderMountOpener = FinderMountOpener.disabled
     @ObservationIgnored var copyDestinationsChanged: @MainActor ([TransferDestinationChoice]) -> Void = { _ in }
     @ObservationIgnored var onChooseCopyDestination: @MainActor (TransferDestinationChoice) -> Void = { _ in }
     @ObservationIgnored var copyValidationBlocked: @MainActor () -> Bool = { true }
     @ObservationIgnored var startRuleBackup: @MainActor (UUID, MountIdentity) -> Bool = { _, _ in false }
     @ObservationIgnored private let client = AuthenticatedHelperClient()
+    @ObservationIgnored private let receiptUpdates = ReceiptUpdateQueue()
     @ObservationIgnored private let authorization = FormatAuthorization()
     @ObservationIgnored private let transfers: TransferModel
     @ObservationIgnored private var observationTask: Task<Void, Never>?
@@ -120,25 +116,23 @@ final class ExistingMounts: Equatable {
         }
         return "A qualified Linux provider is available for read-only access. Open Existing Volumes for current target checks; Linux destinations cannot receive file copies."
     }
-    func mountUnavailableReason(for target: ExistingMountTarget) -> LocalizedStringResource? {
-        if !isConnected { return capabilitySummary }
-        if stopping || isBusy || isRefreshing || hasPendingMount || otherOperationPending() || transfers.isRunning {
-            return "A disk operation or copy is running or uncertain. Finish it or reconcile its recorded status before requesting a mount."
+    func mountPresentation(for target: ExistingMountTarget) -> (canMount: Bool, message: LocalizedStringResource?) {
+        guard isConnected else { return (false, capabilitySummary) }
+        guard !mountOperationPending else {
+            return (false, "A disk operation or copy is running or uncertain. Finish it or reconcile its recorded status before requesting a mount.")
         }
-        guard let catalog, catalog.observationsCurrent, catalog.disk(id: target.disk.id) == target.disk else {
-            return "This target is no longer current. Refresh Existing Volumes and select the current attachment."
+        let readiness = target.readiness(in: catalog, qualifiedFilesystems: qualifiedFilesystems)
+        let message: LocalizedStringResource? = switch readiness {
+        case .stale: "This target is no longer current. Refresh Existing Volumes and select the current attachment."
+        case .incompleteProtection: "System and backup protection checks are incomplete. Refresh after resolving protection; no mount request is enabled."
+        case .ineligible: "Current topology or protection checks refuse this target. Choose another external data volume."
+        case .unqualified: mountAvailability(for: target.disk.volume?.filesystem)
+        case .alreadyMounted: "This volume is already mounted. Use its current mount controls; a new mount is not requested."
+        case .unavailable: "Current volume state does not permit this mount. Refresh and review its health; no repair or forced mount is attempted."
+        case .replaceReadOnlyNTFS: "This NTFS volume is mounted read-only. Writable access requires a normal unmount first. Close files on the volume before continuing."
+        case .ready: nil
         }
-        guard catalog.protectionComplete else { return "System and backup protection checks are incomplete. Refresh after resolving protection; no mount request is enabled." }
-        let access: MountAccessMode = target.disk.volume?.filesystem == .ntfs ? .readWrite : .readOnly
-        if !EligibilityPolicy.evaluateMount(target: target.disk.identity, access: access, in: catalog).isEligible {
-            return "Current topology or protection checks refuse this target. Choose another external data volume."
-        }
-        if !qualifiedFilesystems.contains(target.disk.volume?.filesystem ?? .unknown) {
-            return mountAvailability(for: target.disk.volume?.filesystem)
-        }
-        if target.disk.volume?.mount != nil { return "This volume is already mounted. Use its current mount controls; a new mount is not requested." }
-        if target.candidate == nil { return "Current volume state does not permit this mount. Refresh and review its health; no repair or forced mount is attempted." }
-        return nil
+        return (!fixture && readiness.permitsRequest, message)
     }
     var automaticSummary: LocalizedStringResource {
         if !isConnected { return "Automatic mounting · Helper unavailable" }
@@ -151,19 +145,23 @@ final class ExistingMounts: Equatable {
             ([.ext2, .ext3, .ext4, .btrfs].contains($0.filesystem) && $0.access == .readOnly)
         }.map(\.filesystem))
     }
-    private var canBeginMount: Bool {
-        !fixture && !stopping && isConnected && !isBusy && !isRefreshing && !hasPendingMount &&
-        !otherOperationPending() && !transfers.isRunning
+    private var mountOperationPending: Bool {
+        stopping || isBusy || isRefreshing || hasPendingMount || otherOperationPending() || transfers.isRunning
     }
-    func canMount(_ target: ExistingMountTarget) -> Bool { canBeginMount && target.candidate != nil }
+    private var canBeginMount: Bool { !fixture && isConnected && !mountOperationPending }
+    func canMount(_ target: ExistingMountTarget) -> Bool { mountPresentation(for: target).canMount }
     func canFinish(_ receipt: SavedExistingMount, ejectWhole: Bool = false) -> Bool {
-        guard !fixture, !stopping, isConnected, !isBusy, !isRefreshing, !otherOperationPending() else { return false }
+        guard !fixture, !stopping, isConnected, !isBusy, !isRefreshing, !otherOperationPending(),
+              !recoveryUncertain, receipt.refused == nil, receipt.status?.requestID == receipt.id,
+              receipt.status?.intent == receipt.intent else { return false }
         // The helper revalidates the original attachment before ejecting a previously unmounted device.
         if ejectWhole && receipt.status?.phase == .unmounted { return true }
         return (receipt.status?.phase == .mounted || receipt.status?.phase == .outcomeUnknown) && verifiedMounts.contains(receipt.id)
     }
     func canOpen(_ receipt: SavedExistingMount) -> Bool {
-        !fixture && !isBusy && receipt.status?.phase == .mounted && verifiedMounts.contains(receipt.id)
+        !fixture && !stopping && !isBusy && !isRefreshing && isConnected && receipt.refused == nil &&
+            receipt.status?.phase == .mounted && receipt.status?.requestID == receipt.id &&
+            receipt.status?.intent == receipt.intent && verifiedMounts.contains(receipt.id)
     }
 
     func canCopy(_ receipt: SavedExistingMount) -> Bool {
@@ -202,15 +200,22 @@ final class ExistingMounts: Equatable {
         copyDestinationsChanged(values)
     }
 
-    private func refreshCopyDestinations() {
+    private func revokeVerification(for id: UUID) {
+        verifiedMounts.remove(id)
+        publishCopyDestinations(copyDestinations.filter { $0.existingNTFS?.requestID != id })
+    }
+
+    /// An intermediate observation may revoke a choice. Only a completed refresh can add one.
+    private func refreshCopyDestinations(in catalog: CatalogSnapshot, retainingOnly: Bool = false) {
         guard !fixture, isConnected, !stopping, let sessionID = client.sessionID,
-              let epoch = handshake?.helperEpoch, let catalog, catalog.observationsCurrent else {
+              handshake?.sessionID == sessionID, let epoch = handshake?.helperEpoch, catalog.observationsCurrent else {
             publishCopyDestinations([]); return
         }
         let choices = receipts.compactMap { receipt -> TransferDestinationChoice? in
             guard receipt.refused == nil, verifiedMounts.contains(receipt.id), let status = receipt.status,
                   status.phase == .mounted, status.intent.filesystem == .ntfs, status.intent.access == .readWrite,
                   status.intent.target.helperEpoch == epoch, let mount = status.mount,
+                  catalog.disk(id: status.intent.target.attachmentID)?.volume?.filesystem == .ntfs,
                   mount.disk == status.intent.target, mount.accessMode == .readWrite,
                   let provider = status.providerBuild, TransferCoordinator.supportsExistingNTFS(providerBuild: provider) else { return nil }
             let eligibility = EligibilityPolicy.evaluateMount(target: status.intent.target, access: .readWrite, in: catalog)
@@ -220,38 +225,63 @@ final class ExistingMounts: Equatable {
                 filesystem: .ntfs, existingNTFS: ExistingNTFSTransferBinding(operationID: status.operationID,
                     requestID: status.requestID, sessionID: sessionID, helperEpoch: epoch, providerBuild: provider))
         }
-        publishCopyDestinations(choices)
+        publishCopyDestinations(retainingOnly ? copyDestinations.filter { previous in
+            choices.contains { $0.hasSameBinding(as: previous) }
+        } : choices)
+    }
+
+    private func matches(_ status: ExistingVolumeMountStatus, _ destination: TransferDestinationChoice) -> Bool {
+        guard let binding = destination.existingNTFS else { return false }
+        return status.operationID == binding.operationID && status.requestID == binding.requestID &&
+            status.intent.target == destination.mount.disk && status.intent.target.helperEpoch == binding.helperEpoch &&
+            status.intent.filesystem == .ntfs && status.intent.access == .readWrite && status.phase == .mounted &&
+            status.mount == destination.mount && status.providerBuild == binding.providerBuild
+    }
+
+    private func revokeIncompatibleChoices(_ status: ExistingVolumeMountStatus) {
+        publishCopyDestinations(copyDestinations.filter { choice in
+            guard let binding = choice.existingNTFS else { return false }
+            return (binding.requestID != status.requestID && binding.operationID != status.operationID) ||
+                matches(status, choice)
+        })
+    }
+
+    private func currentCopyBinding(for destination: TransferDestinationChoice) -> ExistingNTFSTransferBinding? {
+        guard !fixture, !Task.isCancelled, !stopping, !isBusy, !hasPendingMount, !copyValidationBlocked(), isConnected,
+              copyDestinations.contains(where: { $0.hasSameBinding(as: destination) }), destination.freshNTFS == nil,
+              let binding = destination.existingNTFS, client.sessionID == binding.sessionID,
+              handshake?.sessionID == binding.sessionID, handshake?.helperEpoch == binding.helperEpoch,
+              TransferCoordinator.supportsExistingNTFS(providerBuild: binding.providerBuild) else { return nil }
+        return binding
     }
 
     /// A displayed destination is never sufficient authority for a new ordinary-user file job.
     func validateCopyDestination(_ destination: TransferDestinationChoice) async throws {
-        guard !fixture, !stopping, !isBusy, !hasPendingMount, !copyValidationBlocked(), isConnected,
-              copyDestinations.contains(destination), destination.freshNTFS == nil,
-              let binding = destination.existingNTFS, client.sessionID == binding.sessionID,
-              handshake?.helperEpoch == binding.helperEpoch,
-              TransferCoordinator.supportsExistingNTFS(providerBuild: binding.providerBuild) else {
-            throw TransferFailure.identityChanged
-        }
+        guard let binding = currentCopyBinding(for: destination) else { throw TransferFailure.identityChanged }
         do {
             guard case .existingMount(let status) = try await client.request(.existingMountStatus(operationID: binding.operationID)),
-                  status.operationID == binding.operationID, status.requestID == binding.requestID,
-                  status.intent.target == destination.mount.disk, status.intent.target.helperEpoch == binding.helperEpoch,
-                  status.intent.filesystem == .ntfs, status.intent.access == .readWrite, status.phase == .mounted,
-                  status.mount == destination.mount, status.providerBuild == binding.providerBuild,
-                  case .catalog(let snapshot) = try await client.request(.catalog), snapshot.observationsCurrent else {
+                  matches(status, destination), currentCopyBinding(for: destination) == binding,
+                  case .catalog(let snapshot) = try await client.request(.catalog),
+                  client.sessionID == binding.sessionID else {
                 throw TransferFailure.identityChanged
             }
-            let eligibility = EligibilityPolicy.evaluateMount(target: status.intent.target, access: .readWrite, in: snapshot)
-            guard eligibility.isEligible, let physicalID = eligibility.physicalDiskID,
-                  snapshot.disk(id: physicalID)?.identity == destination.physicalDisk,
-                  await HelperMountObservation.isCurrentExisting(destination.mount), !Task.isCancelled,
-                  !stopping, !isBusy, !copyValidationBlocked(), client.sessionID == binding.sessionID,
-                  handshake?.helperEpoch == binding.helperEpoch, copyDestinations.contains(destination) else {
+            refreshCopyDestinations(in: snapshot, retainingOnly: true)
+            guard currentCopyBinding(for: destination) == binding,
+                  await HelperMountObservation.isCurrentExisting(destination.mount),
+                  currentCopyBinding(for: destination) == binding else {
                 throw TransferFailure.identityChanged
             }
-            try await accept(status)
+            guard let receipt = receipts.first(where: { $0.id == binding.requestID }) else {
+                throw TransferFailure.identityChanged
+            }
+            try await accept(status, for: receipt)
+            guard currentCopyBinding(for: destination) == binding,
+                  let current = receipts.first(where: { $0.id == binding.requestID })?.status,
+                  current == status, matches(current, destination) else {
+                throw TransferFailure.identityChanged
+            }
         } catch {
-            publishCopyDestinations(copyDestinations.filter { $0.id != destination.id })
+            publishCopyDestinations(copyDestinations.filter { !$0.hasSameBinding(as: destination) })
             throw TransferFailure.identityChanged
         }
     }
@@ -261,12 +291,19 @@ final class ExistingMounts: Equatable {
         observationTask = Task { [weak self] in
             guard let self else { return }
             do {
-                receipts = try await ExistingMountReceiptStore.load()
-                for receipt in receipts {
+                let loaded = try await ExistingMountReceiptStore.load()
+                var operations = Set<UUID>()
+                for receipt in loaded {
                     guard receipt.digest == (try StrictEnvelope.digest(receipt.intent)), receipt.intent.hasSupportedShape,
-                          receipt.status == nil || (receipt.status?.requestID == receipt.requestID && receipt.status?.intent == receipt.intent)
+                          receipt.status == nil || receipt.refused == nil
                     else { throw HelperFailure.persistenceFailure }
+                    if let status = receipt.status {
+                        guard operations.insert(status.operationID).inserted,
+                              status.matches(requestID: receipt.id, intent: receipt.intent, operationID: nil)
+                        else { throw HelperFailure.persistenceFailure }
+                    }
                 }
+                receipts = loaded
                 recoveryUncertain = false
             } catch {
                 message = "Saved mount requests could not be read safely. New mounts are blocked until their status is recovered."
@@ -312,6 +349,8 @@ final class ExistingMounts: Equatable {
             capabilities = policy.capabilities
             isConnected = true
             catalog = snapshot
+            refreshCopyDestinations(in: snapshot, retainingOnly: true)
+            let retained = copyDestinations
             // Observe disabled arrivals too, and establish a baseline before recovery or dispatch.
             _ = tracker.candidates(in: snapshot, enabled: automaticEnabled && !baselineNextCatalog,
                 qualifiedFilesystems: qualifiedFilesystems)
@@ -325,24 +364,41 @@ final class ExistingMounts: Equatable {
             for receipt in receipts where receipt.refused == nil && receipt.status == nil {
                 guard case .existingMountLookup(let lookup) = try await client.request(.lookupExistingMount(
                     requestID: receipt.id, digest: receipt.digest)) else { throw HelperFailure.incompatibleProtocol }
-                if case .journaled(let status) = lookup { try await accept(status) }
+                if case .journaled(let status) = lookup { try await accept(status, for: receipt) }
             }
             for receipt in receipts where receipt.refused == nil && receipt.status?.phase.hasReleasedResources == false {
                 guard let previous = receipt.status,
-                      case .existingMount(let status) = try await client.request(.existingMountStatus(operationID: previous.operationID))
+                      case .existingMount(let status) = try await client.request(.existingMountStatus(operationID: previous.operationID)),
+                      status.requestID == receipt.id, status.operationID == previous.operationID
                 else { throw HelperFailure.incompatibleProtocol }
-                try await accept(status)
+                try await accept(status, for: receipt)
             }
-            guard case .existingMounts(let statuses) = try await client.request(.existingMountOperations) else {
+            guard case .existingMounts(let statuses) = try await client.request(.existingMountOperations),
+                  Set(statuses.map(\.requestID)).count == statuses.count,
+                  Set(statuses.map(\.operationID)).count == statuses.count else {
                 throw HelperFailure.incompatibleProtocol
             }
-            for status in statuses { try await accept(status) }
-            verifiedMounts.removeAll()
-            for receipt in receipts where receipt.status?.phase == .mounted || receipt.status?.phase == .outcomeUnknown {
-                guard let mount = receipt.status?.mount, await HelperMountObservation.isCurrentExisting(mount) else { continue }
-                verifiedMounts.insert(receipt.id)
+            // Withdraw every incompatible row in this reply before the first save can suspend.
+            for status in statuses { revokeIncompatibleChoices(status) }
+            for status in statuses { try await acceptJournalEntry(status) }
+            var verified = Set<UUID>()
+            for receipt in receipts where receipt.refused == nil &&
+                (receipt.status?.phase == .mounted || receipt.status?.phase == .outcomeUnknown) {
+                guard let status = receipt.status, let mount = status.mount,
+                      await HelperMountObservation.isCurrentExisting(mount),
+                      let saved = receipts.first(where: { $0.id == receipt.id })?.status,
+                      saved == status else {
+                    revokeVerification(for: receipt.id)
+                    continue
+                }
+                verified.insert(receipt.id)
             }
-            refreshCopyDestinations()
+            guard !stopping, client.sessionID == handshake.sessionID,
+                  self.handshake?.sessionID == handshake.sessionID, self.handshake?.helperEpoch == handshake.helperEpoch
+            else { throw HelperFailure.unauthorizedSession }
+            let withdrawn = TransferDestinationChoice.withdrawnRequests(from: retained, remaining: copyDestinations)
+            verifiedMounts = verified.subtracting(withdrawn)
+            refreshCopyDestinations(in: snapshot)
             await performPostMountActions()
         } catch {
             isConnected = false
@@ -462,17 +518,24 @@ final class ExistingMounts: Equatable {
                 if let failure = error as? HelperFailure,
                    [.authorizationDenied, .providerUnqualified, .targetChanged, .operationBusy,
                     .malformedRequest, .maintenanceMode, .limitExceeded].contains(failure) {
-                    var refused = receipt
-                    refused.refused = failure
-                    try await ExistingMountReceiptStore.save(refused)
-                    if let index = receipts.firstIndex(where: { $0.id == receipt.id }) { receipts[index] = refused }
+                    try await receiptUpdates.update(receipt.id) {
+                        guard var refused = receipts.first(where: { $0.id == receipt.id }),
+                              refused.status == nil, refused.intent == receipt.intent,
+                              refused.digest == receipt.digest else { throw HelperFailure.targetChanged }
+                        refused.refused = failure
+                        try await ExistingMountReceiptStore.save(refused)
+                        guard let index = receipts.firstIndex(where: { $0.id == receipt.id }),
+                              receipts[index].status == nil, receipts[index].intent == receipt.intent,
+                              receipts[index].digest == receipt.digest else { throw HelperFailure.targetChanged }
+                        receipts[index] = refused
+                    }
                     await releaseAuthorization(for: receipt.id)
                     postMountIntents.removeValue(forKey: receipt.id)
                 }
                 throw error
             }
             guard case .existingMount(let status) = response else { throw HelperFailure.incompatibleProtocol }
-            try await accept(status)
+            try await accept(status, for: receipt)
             message = "Mount request recorded. The helper is checking the volume and provider."
             // The helper performs a second authorization check after preparation. Its accepted
             // reply is not that boundary; keep the native right alive through mounting or refusal.
@@ -492,13 +555,19 @@ final class ExistingMounts: Equatable {
             postMountIntents.removeValue(forKey: receipt.id)
             // The intent is consumed before any side effect. Reconnection cannot recreate it.
             guard !stopping, !otherOperationPending(), !transfers.isRunning,
-                  case .existingMount(let current) = try? await client.request(.existingMountStatus(operationID: status.operationID)),
-                  current.operationID == status.operationID, current.requestID == status.requestID,
-                  current.intent == status.intent, current.sequence == status.sequence,
-                  current.phase == .mounted, current.mount == mount,
-                  await HelperMountObservation.isCurrentExisting(mount) else { continue }
+                  let session = client.sessionID, let epoch = handshake?.helperEpoch else { continue }
+            guard case .existingMount(let current) = try? await client.request(.existingMountStatus(operationID: status.operationID)),
+                  current.phase == .mounted, current == status,
+                  await HelperMountObservation.isCurrentExisting(mount) else {
+                revokeVerification(for: receipt.id)
+                continue
+            }
+            guard !Task.isCancelled, !stopping,
+                  client.sessionID == session, handshake?.sessionID == session, handshake?.helperEpoch == epoch,
+                  receipts.first(where: { $0.id == receipt.id })?.status == status,
+                  !otherOperationPending(), !transfers.isRunning, verifiedMounts.contains(receipt.id) else { continue }
             if rule.openFinderAfterMount {
-                _ = NSWorkspace.shared.open(URL(fileURLWithPath: mount.mountPath, isDirectory: true))
+                _ = finderMountOpener.openVerified(mount)
             }
             if let jobID = rule.backupJobID, !startRuleBackup(jobID, mount) {
                 message = "The volume mounted, but its backup did not start because the job or qualified writable destination was unavailable. Start it manually from Backups when ready."
@@ -519,53 +588,80 @@ final class ExistingMounts: Equatable {
             // A helper eject affects every sibling; stop app copies before it can begin.
             await self.transfers.cancelAndWait()
             guard !self.otherOperationPending(), !self.stopping else { throw HelperFailure.operationBusy }
-            self.verifiedMounts.remove(id)
-            self.publishCopyDestinations(self.copyDestinations.filter { $0.existingNTFS?.requestID != id })
+            guard self.receipts.first(where: { $0.id == id })?.status == status else { throw HelperFailure.targetChanged }
+            self.revokeVerification(for: id)
             guard case .existingMount(let latest) = try await self.client.request(.finishExistingMount(
                 operationID: status.operationID, ejectWhole: ejectWhole)) else { throw HelperFailure.incompatibleProtocol }
-            try await self.accept(latest)
+            try await self.accept(latest, for: receipt)
         }
     }
 
     func reconcile(_ id: UUID) {
         guard !fixture, !isBusy, !isRefreshing, isConnected, !stopping,
-              let status = receipts.first(where: { $0.id == id })?.status else { refresh(); return }
+              let receipt = receipts.first(where: { $0.id == id }), receipt.refused == nil,
+              let status = receipt.status else { refresh(); return }
         run {
             guard case .existingMount(let latest) = try await self.client.request(.reconcileExistingMount(
                 operationID: status.operationID)) else { throw HelperFailure.incompatibleProtocol }
-            try await self.accept(latest)
+            try await self.accept(latest, for: receipt)
         }
     }
 
     func openInFinder(_ id: UUID) {
         guard let receipt = receipts.first(where: { $0.id == id }), canOpen(receipt),
+              let session = client.sessionID, let epoch = handshake?.helperEpoch,
               let status = receipt.status, let mount = status.mount else { return }
         run {
             guard case .existingMount(let current) = try await self.client.request(.existingMountStatus(operationID: status.operationID)),
-                  current.phase == .mounted, current.mount == mount,
-                  await HelperMountObservation.isCurrentExisting(mount) else {
-                self.verifiedMounts.remove(id)
+                  current == status, current.phase == .mounted,
+                  await HelperMountObservation.isCurrentExisting(mount), !Task.isCancelled, !self.stopping,
+                  self.client.sessionID == session, self.handshake?.sessionID == session, self.handshake?.helperEpoch == epoch,
+                  self.isConnected, self.verifiedMounts.contains(id),
+                  self.receipts.first(where: { $0.id == id })?.status == status else {
+                self.revokeVerification(for: id)
                 throw HelperFailure.targetChanged
             }
-            guard NSWorkspace.shared.open(URL(fileURLWithPath: mount.mountPath, isDirectory: true)) else {
+            guard self.finderMountOpener.openVerified(mount) else {
                 throw HelperFailure.serviceUnavailable
             }
         }
     }
 
-    private func accept(_ status: ExistingVolumeMountStatus) async throws {
-        guard status.intent.hasSupportedShape else { throw HelperFailure.incompatibleProtocol }
+    private func accept(_ status: ExistingVolumeMountStatus, for receipt: SavedExistingMount) async throws {
+        guard receipt.refused == nil,
+              status.matches(requestID: receipt.id, intent: receipt.intent, operationID: receipt.status?.operationID)
+        else {
+            revokeVerification(for: receipt.id)
+            throw HelperFailure.targetChanged
+        }
+        try await acceptJournalEntry(status)
+    }
+
+    private func acceptJournalEntry(_ status: ExistingVolumeMountStatus) async throws {
+        revokeIncompatibleChoices(status)
+        try await receiptUpdates.update(status.requestID) {
+            try await saveStatus(status)
+        }
+    }
+
+    private func saveStatus(_ status: ExistingVolumeMountStatus) async throws {
+        guard status.intent.hasSupportedShape,
+              !receipts.contains(where: { $0.id != status.requestID && $0.status?.operationID == status.operationID })
+        else { throw HelperFailure.incompatibleProtocol }
         if let mount = status.mount {
             guard mount.disk == status.intent.target, mount.accessMode == status.intent.access else { throw HelperFailure.targetChanged }
         }
-        let index = receipts.firstIndex { $0.id == status.requestID }
+        let previous = receipts.first { $0.id == status.requestID }
         var receipt: SavedExistingMount
-        if let index {
-            receipt = receipts[index]
+        if let previous {
+            receipt = previous
             guard receipt.intent == status.intent, receipt.refused == nil,
                   receipt.status == nil || receipt.status?.operationID == status.operationID,
                   (receipt.status?.sequence ?? 0) <= status.sequence else { throw HelperFailure.targetChanged }
-            if receipt.status?.sequence == status.sequence { return }
+            if let prior = receipt.status, prior.sequence == status.sequence {
+                guard prior == status else { throw HelperFailure.targetChanged }
+                return
+            }
         } else {
             guard receipts.count < 256 else { throw HelperFailure.limitExceeded }
             receipt = SavedExistingMount(requestID: status.requestID, intent: status.intent,
@@ -573,7 +669,19 @@ final class ExistingMounts: Equatable {
         }
         receipt.status = status
         try await ExistingMountReceiptStore.save(receipt)
-        if let index { receipts[index] = receipt } else { receipts.insert(receipt, at: 0) }
+        // Main-actor work may insert a different row or advance this request during the save.
+        if let index = receipts.firstIndex(where: { $0.id == receipt.id }) {
+            let current = receipts[index]
+            guard current.intent == receipt.intent, current.digest == receipt.digest,
+                  current.refused == nil else { throw HelperFailure.targetChanged }
+            if current.status == status { return }
+            guard let previous, current.status?.operationID == previous.status?.operationID,
+                  current.status?.sequence == previous.status?.sequence else { throw HelperFailure.targetChanged }
+            receipts[index] = receipt
+        } else {
+            guard previous == nil, receipts.count < 256 else { throw HelperFailure.targetChanged }
+            receipts.insert(receipt, at: 0)
+        }
         if status.phase != .accepted && status.phase != .preparing {
             await releaseAuthorization(for: receipt.id)
         }
@@ -613,11 +721,11 @@ final class ExistingMounts: Equatable {
                     if let previous = receipt.status {
                         guard case .existingMount(let status) = try await client.request(.existingMountStatus(operationID: previous.operationID))
                         else { throw HelperFailure.incompatibleProtocol }
-                        try await accept(status)
+                        try await accept(status, for: receipt)
                     } else {
                         guard case .existingMountLookup(let lookup) = try await client.request(.lookupExistingMount(requestID: requestID, digest: receipt.digest))
                         else { throw HelperFailure.incompatibleProtocol }
-                        if case .journaled(let status) = lookup { try await accept(status) }
+                        if case .journaled(let status) = lookup { try await accept(status, for: receipt) }
                     }
                 }
                 if !authorizationLeases.isEmpty { try await Task.sleep(for: .seconds(1)) }

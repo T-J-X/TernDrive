@@ -303,6 +303,7 @@ struct PartitionDoctorStressTests {
         #expect(analysis.backupHeader != nil)
 
         #expect(!analysis.isSynchronized)
+        #expect(analysis.entries.isEmpty && analysis.verifiedRecordCount == nil)
         #expect(!analysis.isRepairable)
         let before = try Data(contentsOf: url)
         #expect(throws: PartitionDoctor.PartitionDoctorError.notRepairable) {

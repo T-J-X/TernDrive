@@ -22,6 +22,7 @@ final class BitLockerUnlockModel: Equatable {
     var selectedIdentity: DiskIdentity?
     var ejectConfirmation: UUID?
     @ObservationIgnored var otherOperationPending: @MainActor () -> Bool = { true }
+    @ObservationIgnored var finderMountOpener = FinderMountOpener.disabled
     @ObservationIgnored private let service: any BitLockerAccessServicing
     @ObservationIgnored private let client = AuthenticatedHelperClient()
     @ObservationIgnored private var handshake: HelperHandshake?
@@ -192,16 +193,21 @@ final class BitLockerUnlockModel: Equatable {
     }
 
     func canOpen(_ receipt: SavedBitLockerUnlock) -> Bool {
-        !isFixture && !stopping && !isBusy && receipt.status?.phase == .mounted && verifiedMounts.contains(receipt.id)
+        !isFixture && !stopping && !isBusy && !isRefreshing && !receipt.refusedBeforeAdmission &&
+            receipt.status?.phase == .mounted && receipt.status?.requestID == receipt.id &&
+            receipt.status?.target == receipt.target && verifiedMounts.contains(receipt.id)
     }
 
     func openInFinder(_ id: UUID) {
         guard let receipt = receipts.first(where: { $0.id == id }), canOpen(receipt), let mount = receipt.status?.mount else { return }
         run {
             guard let current = try await self.service.status(requestID: id), current.phase == .mounted,
-                  current.target == receipt.target, current.mount == mount,
-                  await HelperMountObservation.isCurrentExisting(mount) else { throw BitLockerAccessError.attachmentChanged }
-            guard NSWorkspace.shared.open(URL(fileURLWithPath: mount.mountPath, isDirectory: true)) else {
+                  current.requestID == id, current.operationID == receipt.status?.operationID,
+                  current.target == receipt.target, current.mount == mount, mount.accessMode == .readOnly,
+                  await HelperMountObservation.isCurrentExisting(mount), !Task.isCancelled, !self.stopping,
+                  self.verifiedMounts.contains(id), self.receipts.contains(where: { $0.id == id && $0.status == receipt.status })
+            else { throw BitLockerAccessError.attachmentChanged }
+            guard self.finderMountOpener.openVerified(mount) else {
                 throw BitLockerAccessError.unavailable
             }
         }

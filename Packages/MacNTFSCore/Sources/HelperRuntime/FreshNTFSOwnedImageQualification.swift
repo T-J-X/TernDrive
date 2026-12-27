@@ -103,7 +103,7 @@ public actor FreshNTFSOwnedImageQualification {
             let attached = try plist(system(["attach", "-nomount", "-noverify", "-noautofsck", "-plist", image.path], directory: directory))
             let matches = (attached["system-entities"] as? [[String: Any]] ?? []).filter { $0["content-hint"] as? String == "GUID_partition_scheme" }
             guard matches.count == 1, let locator = matches[0]["dev-entry"] as? String,
-                  locator.range(of: #"^/dev/disk[0-9]+$"#, options: .regularExpression) != nil else { throw HelperToolError.invalidDeviceDescriptor }
+                  locator.range(of: #"^/dev/disk[0-9]+\z"#, options: .regularExpression) != nil else { throw HelperToolError.invalidDeviceDescriptor }
             let name = String(locator.dropFirst(5)), epoch = UUID()
             let target = try identity(name, epoch: epoch, whole: true)
             attachment = target

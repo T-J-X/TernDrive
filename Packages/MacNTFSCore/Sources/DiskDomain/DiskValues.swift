@@ -93,6 +93,25 @@ public struct MountIdentity: Sendable, Codable, Hashable {
         self.accessMode = accessMode
         self.ownerUserID = ownerUserID
     }
+
+    /// A mount is an observation of a POSIX path. Swift's normal String
+    /// equality can treat a different sequence of path bytes as the same name.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.mountID == rhs.mountID && lhs.generation == rhs.generation && lhs.disk == rhs.disk &&
+            lhs.filesystemID == rhs.filesystemID && lhs.accessMode == rhs.accessMode &&
+            lhs.ownerUserID == rhs.ownerUserID && lhs.mountPath.utf8.elementsEqual(rhs.mountPath.utf8)
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(mountID)
+        hasher.combine(generation)
+        hasher.combine(disk)
+        hasher.combine(filesystemID)
+        hasher.combine(accessMode)
+        hasher.combine(ownerUserID)
+        hasher.combine(mountPath.utf8.count)
+        for byte in mountPath.utf8 { hasher.combine(byte) }
+    }
 }
 
 /// Filesystem health must be affirmatively clean before a writable NTFS mount is considered.

@@ -172,11 +172,13 @@ struct ActivityHistoryChecks {
             journalURL: URL(fileURLWithPath: "/fixture-only/\(fake)"), cleanupDeferred: [])
     }
 
-    static func analysis(cancelled: Bool = false, issues: Int = 0, limited: Bool = false) -> StorageAnalysisReport {
-        StorageAnalysisReport(roots: [URL(fileURLWithPath: "/fixture-only/\(fake)")], totalBytes: 512, allocatedBytes: 4096,
+    static func analysis(cancelled: Bool = false, issues: Int = 0, limited: Bool = false,
+                         duplicates: Bool = true, pathLimit: Bool = false) -> StorageAnalysisReport {
+        StorageAnalysisReport(roots: [URL(fileURLWithPath: "/fixture-only/\(fake)", isDirectory: true)], totalBytes: 512, allocatedBytes: 4096,
             fileCount: 1, examinedEntries: 1, skippedSymbolicLinks: 0, skippedHardLinks: 0, overlappingRoots: 0,
             largestFiles: [], largestFolders: [], duplicateGroups: [], omittedDuplicateGroups: 0, issues: [],
-            issueCount: issues, cancelled: cancelled, reachedEntryLimit: limited)
+            issueCount: issues, cancelled: cancelled, reachedEntryLimit: limited, duplicateCheckRequested: duplicates,
+            duplicatePathLimitReached: pathLimit)
     }
 
     static func adapters() throws -> [ActivityRecord] {
@@ -241,12 +243,27 @@ struct ActivityHistoryChecks {
             directoryDevice: 1, directoryInode: 2, requiresDiscoveryRegistry: false)
         let recovery = ActivityAdapters.recovery(recoveryReceipt, observed: observed)
         try require(recovery.outcome == .partial && !recovery.canEvict, "candidate and changed-source receipt not clean success or release")
+        let lost = ActivityAdapters.recovery(recoveryReceipt.recordingDestinationChange(), observed: observed)
+        try require(lost.outcome == .partial && lost.failures.contains { $0.code == .sourceChanged } &&
+            lost.failures.contains { $0.code == .identityChanged }, "independent source and destination changes survive")
         let token = UUID()
         let started = ActivityAdapters.requested(.analysis, runID: token, observed: observed)
         let analysisResult = ActivityAdapters.analysis(analysis(issues: 1), runID: token, ownerFinished: true, observed: observed)
         try require(started.key == analysisResult.key && started.sourceTime?.provenance == .appRequested && analysisResult.outcome == .partial, "same existing analysis token, no refresh UUID")
         try require(ActivityAdapters.analysis(analysis(cancelled: true), runID: token, ownerFinished: true, observed: observed).outcome == .cancelled, "analysis cancellation")
         try require(ActivityAdapters.analysis(analysis(limited: true), runID: token, ownerFinished: true, observed: observed).outcome == .partial, "analysis entry limit")
+        let bounded = ActivityAdapters.analysis(analysis(pathLimit: true), runID: token, ownerFinished: true, observed: observed)
+        try require(bounded.outcome == .partial && bounded.warnings.contains { $0.code == .entryLimit },
+                    "duplicate path limit is a bounded partial scan")
+        for source in [analysis(duplicates: false), analysis(limited: true), analysis(cancelled: true),
+                       analysis(issues: 1), analysis(pathLimit: true)] {
+            let record = ActivityAdapters.analysis(source, runID: token, ownerFinished: true, observed: observed)
+            try require(!record.metrics.contains { $0.kind == .duplicateGroups || $0.kind == .omittedGroups },
+                        "an unrequested or incomplete duplicate check cannot record zero matches")
+        }
+        let complete = ActivityAdapters.analysis(analysis(), runID: token, ownerFinished: true, observed: observed)
+        try require(complete.metrics.first { $0.kind == .duplicateGroups }?.value == 0,
+                    "a complete duplicate check can record an empty result")
         let records = [format, mounted, boot, bitlocker, uncertain, backup, recovery, analysisResult]
         try require(Set(records.map(\.key.family)).count == 8, "eight actual adapters")
         return records

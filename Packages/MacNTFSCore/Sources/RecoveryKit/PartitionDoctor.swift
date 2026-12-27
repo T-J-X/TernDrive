@@ -27,6 +27,7 @@ public enum PartitionDoctor {
     }
 
     public enum MBRStatus: String, Sendable, Equatable, CaseIterable {
+        case notExamined = "Not examined"
         case validProtective = "Valid Protective"
         case hybrid = "Hybrid MBR"
         case legacy = "Legacy MBR"
@@ -128,6 +129,7 @@ public enum PartitionDoctor {
         public let backupValid: Bool
         public let primaryHeader: GPTHeader?
         public let backupHeader: GPTHeader?
+        /// A sole valid copy or the shared layout. Conflicting valid copies supply no common list.
         public let entries: [GPTPartitionEntry]
         public let mbrStatus: MBRStatus
         public let isRepairable: Bool
@@ -135,8 +137,15 @@ public enum PartitionDoctor {
 
         // A manually constructed or buffer-only analysis cannot authorize a reviewed file repair.
         fileprivate var review: ImageReview?
+        var reviewedStamp: RecoveryFileStamp? { review?.identity.fileStamp }
 
         public var partitions: [GPTPartitionEntry] { entries }
+        public var conflictingCopies: Bool { primaryValid && backupValid && !isSynchronized }
+        /// Zero means at least one verified table exists and has no used records.
+        public var verifiedRecordCount: Int? {
+            guard primaryValid || backupValid, !conflictingCopies else { return nil }
+            return entries.count
+        }
 
         public init(
             primaryValid: Bool,
@@ -144,7 +153,7 @@ public enum PartitionDoctor {
             primaryHeader: GPTHeader?,
             backupHeader: GPTHeader?,
             entries: [GPTPartitionEntry],
-            mbrStatus: MBRStatus = .validProtective,
+            mbrStatus: MBRStatus = .notExamined,
             isRepairable: Bool,
             isSynchronized: Bool = false
         ) {
@@ -284,6 +293,12 @@ public enum PartitionDoctor {
     }
 
     public static func parseEntries(_ data: Data, count: Int, entrySize: Int = 128) -> [GPTPartitionEntry]? {
+        decodeEntries(data, count: count, entrySize: entrySize, strict: false)
+    }
+
+    private static func decodeEntries(
+        _ data: Data, count: Int, entrySize: Int, strict: Bool
+    ) -> [GPTPartitionEntry]? {
         guard count >= 0, entrySize >= 128 else { return nil }
         guard count <= data.count / entrySize else { return nil }
         var entries: [GPTPartitionEntry] = []
@@ -311,6 +326,13 @@ public enum PartitionDoctor {
             let startLBA = u64(32)
             let endLBA = u64(40)
             let attributes = u64(48)
+            if strict {
+                // UEFI 2.10 §5.3.3 reserves bits 3...47 and bytes beyond the first 128.
+                // Preserve the standard low bits and all type-specific bits (48...63).
+                guard attributes & 0x0000_ffff_ffff_fff8 == 0,
+                      data[(offset + 128)..<(offset + entrySize)].allSatisfy({ $0 == 0 })
+                else { return nil }
+            }
 
             // UTF-16LE partition name (72 bytes / 36 chars) at offset 56
             let nameData = entryData.subdata(in: 56..<128)
@@ -363,16 +385,19 @@ public enum PartitionDoctor {
     }
 
     private static func layout(_ header: GPTHeader?, sector: Data, primary: Bool, sectors: UInt64) -> Layout? {
-        guard let header,
+        guard sector.count >= 512, let header,
               sector.dropFirst(20).prefix(4).allSatisfy({ $0 == 0 }),
               sector.dropFirst(92).prefix(420).allSatisfy({ $0 == 0 }) else { return nil }
         return Layout(header, primary: primary, sectors: sectors)
     }
 
     private static func validatedEntries(_ data: Data?, for header: GPTHeader?) -> [GPTPartitionEntry]? {
-        guard let header, let data, calculateCRC32(data) == header.entriesCRC,
-              let entries = parseEntries(data, count: Int(header.numberOfEntries),
-                                         entrySize: Int(header.entrySizeBytes)) else { return nil }
+        guard let header, let data, header.hasSupportedFormat else { return nil }
+        let count = Int(header.numberOfEntries)
+        let size = Int(header.entrySizeBytes)
+        guard data.count == count * size, calculateCRC32(data) == header.entriesCRC,
+              let entries = decodeEntries(data, count: count, entrySize: size, strict: true)
+        else { return nil }
         var unique = Set<UUID>()
         var nextLBA = header.firstUsableLBA
         for entry in entries.sorted(by: { $0.startingLBA < $1.startingLBA }) {
@@ -402,8 +427,8 @@ public enum PartitionDoctor {
         return status
     }
 
-    /// Both headers are tested against the supplied table. Only file analysis independently
-    /// reads each table and produces a review that can be passed to repair(fileURL:expected:).
+    /// Both headers are tested against the supplied table. An omitted MBR leaves
+    /// repairability unconfirmed. Only a file review can authorize repair.
     public static func analyze(
         primarySector: Data,
         backupSector: Data,
@@ -411,9 +436,21 @@ public enum PartitionDoctor {
         diskSectorCount: UInt64,
         mbrSector: Data? = nil
     ) -> GPTAnalysis {
-        inspect(primarySector, backupSector, mbr: mbrSector, sectors: diskSectorCount, identity: nil) { _, count in
-            guard entriesData.count >= count else { return nil }
-            return Data(entriesData.prefix(count))
+        analyze(primarySector: primarySector, backupSector: backupSector,
+                primaryEntries: entriesData, backupEntries: entriesData,
+                diskSectorCount: diskSectorCount, mbrSector: mbrSector)
+    }
+
+    /// Compare detached copies without granting authority to repair a file.
+    static func analyze(
+        primarySector: Data, backupSector: Data,
+        primaryEntries: Data, backupEntries: Data,
+        diskSectorCount: UInt64, mbrSector: Data? = nil
+    ) -> GPTAnalysis {
+        inspect(primarySector, backupSector, mbr: mbrSector, sectors: diskSectorCount, identity: nil) { lba, count in
+            let bytes = lba == 2 ? primaryEntries : backupEntries
+            guard bytes.count >= count else { return nil }
+            return bytes.prefix(count)
         }
     }
 
@@ -421,11 +458,11 @@ public enum PartitionDoctor {
         _ primary: Data, _ backup: Data, mbr: Data?, sectors: UInt64, identity: ImageIdentity?,
         readTable: (UInt64, Int) throws -> Data?
     ) rethrows -> GPTAnalysis {
-        let mbrStatus = mbr.map { protectiveMBR($0, sectors: sectors) } ?? .validProtective
+        let mbrStatus = mbr.map { protectiveMBR($0, sectors: sectors) } ?? .notExamined
         let p = checksummedHeader(primary)
         let b = checksummedHeader(backup)
-        let primaryLayout = primary.count < 512 ? nil : layout(p, sector: primary, primary: true, sectors: sectors)
-        let backupLayout = backup.count < 512 ? nil : layout(b, sector: backup, primary: false, sectors: sectors)
+        let primaryLayout = layout(p, sector: primary, primary: true, sectors: sectors)
+        let backupLayout = layout(b, sector: backup, primary: false, sectors: sectors)
         // Even a missing header has a potential destination table. Review those bytes as well.
         let primaryBytes = try (primaryLayout ?? backupLayout).flatMap { try readTable(2, $0.byteCount) }
         let backupBytes = try (backupLayout ?? primaryLayout).flatMap { try readTable($0.backupEntriesLBA, $0.byteCount) }
@@ -445,18 +482,24 @@ public enum PartitionDoctor {
                 p.entriesCRC == b.entriesCRC
         }
         let sameTables = primaryBytes == backupBytes
+        let synchronized = primaryValid && backupValid && compatible && sameTables
+        let conflicting = primaryValid && backupValid && !synchronized
         let damagedBytes = primaryValid ? backupBytes : primaryBytes
         let damagedHeader = primaryValid ? b : p
         // Without an intact opposing header, a different non-empty table may be an
         // independent copy. Require matching bytes or a blank destination in that case.
-        let safeDestination = sameTables || damagedBytes?.allSatisfy({ $0 == 0 }) == true ||
-            (damagedHeader != nil && damagedBytes.map(calculateCRC32) != damagedHeader?.entriesCRC)
+        // A missing or short read is not evidence of a checksum mismatch.
+        let safeDestination = damagedBytes.map { bytes in
+            if sameTables || bytes.allSatisfy({ $0 == 0 }) { return true }
+            guard let damagedHeader else { return false }
+            return calculateCRC32(bytes) != damagedHeader.entriesCRC
+        } ?? false
         var result = GPTAnalysis(
             primaryValid: primaryValid, backupValid: backupValid,
             primaryHeader: primaryLayout == nil ? nil : p, backupHeader: backupLayout == nil ? nil : b,
-            entries: primaryEntries ?? backupEntries ?? [], mbrStatus: mbrStatus,
+            entries: conflicting ? [] : (primaryEntries ?? backupEntries ?? []), mbrStatus: mbrStatus,
             isRepairable: primaryValid != backupValid && compatible && safeDestination && mbrStatus == .validProtective,
-            isSynchronized: primaryValid && backupValid && compatible && sameTables
+            isSynchronized: synchronized
         )
         if let identity, let mbr {
             result.review = ImageReview(identity: identity, mbr: mbr, primary: primary, backup: backup,
@@ -534,32 +577,14 @@ public enum PartitionDoctor {
     // MARK: - File identity and bounded image I/O
 
     fileprivate struct ImageIdentity: Sendable, Equatable {
-        let device: dev_t
-        let inode: ino_t
-        let size: off_t
-        let modifiedSeconds: Int
-        let modifiedNanoseconds: Int
-        let changedSeconds: Int
-        let changedNanoseconds: Int
+        let fileStamp: RecoveryFileStamp
+        var size: off_t { fileStamp.size }
 
         init(_ info: stat) throws {
             guard info.st_mode & mode_t(S_IFMT) == mode_t(S_IFREG), info.st_nlink == 1 else {
                 throw PartitionDoctorError.unsafeImage
             }
-            device = info.st_dev
-            inode = info.st_ino
-            size = info.st_size
-            #if os(Linux)
-            let modified = info.st_mtim
-            let changed = info.st_ctim
-            #else
-            let modified = info.st_mtimespec
-            let changed = info.st_ctimespec
-            #endif
-            modifiedSeconds = modified.tv_sec
-            modifiedNanoseconds = modified.tv_nsec
-            changedSeconds = changed.tv_sec
-            changedNanoseconds = changed.tv_nsec
+            fileStamp = RecoveryFileStamp(info)
         }
     }
 
@@ -585,30 +610,22 @@ public enum PartitionDoctor {
     private static func withNamedImage<T>(
         _ url: URL, _ body: (Int32, String, ImageIdentity) throws -> T
     ) throws -> T {
-        let path = url.path
-        // POSIX separates components at each ASCII slash, even before combining marks.
-        let parts = path.utf8.split(separator: 47).map { String(decoding: $0, as: UTF8.self) }
-        guard url.isFileURL, (url.host ?? "").isEmpty, url.user == nil, url.password == nil,
-              url.port == nil, url.query == nil, url.fragment == nil,
-              path.hasPrefix("/"), !path.utf8.contains(0), !url.absoluteString.lowercased().contains("%00"),
-              parts.first?.lowercased() != "dev", !parts.contains("."), !parts.contains(".."),
-              let leaf = parts.last else { throw PartitionDoctorError.unsafeImage }
+        guard let image = RecoveryPath.image(url) else { throw PartitionDoctorError.unsafeImage }
         let flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC
         var parent = open("/", flags)
         guard parent >= 0 else { throw PartitionDoctorError.ioError(errno) }
         defer { close(parent) }
-        for part in parts.dropLast() {
-            let next = openat(parent, String(part), flags)
+        for part in image.parent {
+            let next = openat(parent, part, flags)
             guard next >= 0 else { throw PartitionDoctorError.unsafeImage }
             close(parent)
             parent = next
         }
         var info = stat()
-        let name = String(leaf)
-        guard fstatat(parent, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+        guard fstatat(parent, image.name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
             throw PartitionDoctorError.ioError(errno)
         }
-        return try body(parent, name, ImageIdentity(info))
+        return try body(parent, image.name, ImageIdentity(info))
     }
 
     private static func withImage<T>(_ url: URL, mode: Int32, _ body: (Int32) throws -> T) throws -> T {
@@ -640,21 +657,14 @@ public enum PartitionDoctor {
 
     private static func inspectImage(_ fd: Int32, sectors: UInt64?, url: URL?) throws -> GPTAnalysis {
         let stamp = try identity(of: fd)
-        guard stamp.size >= 68 * 512, stamp.size % 512 == 0 else { throw PartitionDoctorError.invalidGeometry }
+        guard stamp.fileStamp.hasGPTGeometry else { throw PartitionDoctorError.invalidGeometry }
         let actualSectors = UInt64(stamp.size / 512)
         guard sectors == nil || sectors == actualSectors else { throw PartitionDoctorError.invalidGeometry }
         let mbr = try readBytes(fd, lba: 0)
         let primary = try readBytes(fd, lba: 1)
         let backup = try readBytes(fd, lba: actualSectors - 1)
-        // Match RecoveryFS.source's flat-image boundary. A container footer may occupy
-        // the position of a backup GPT header and must never be replaced with one.
-        let containerPrefixes: [[UInt8]] = [
-            Array("EVF".utf8), Array("LVF".utf8), [0x51, 0x46, 0x49, 0xfb],
-            Array("KDMV".utf8), Array("vhdxfile".utf8), Array("DOSEMU".utf8),
-        ]
-        guard !containerPrefixes.contains(where: { mbr.starts(with: $0) }),
-              !backup.starts(with: "koly".utf8), !backup.starts(with: "conectix".utf8)
-        else { throw PartitionDoctorError.unsafeImage }
+        // A container footer can occupy the apparent backup GPT sector.
+        guard FlatImageAdmission.permits(first: mbr, last: backup) else { throw PartitionDoctorError.unsafeImage }
         let result = try inspect(primary, backup, mbr: mbr, sectors: actualSectors, identity: stamp) {
             try readBytes(fd, lba: $0, count: $1)
         }

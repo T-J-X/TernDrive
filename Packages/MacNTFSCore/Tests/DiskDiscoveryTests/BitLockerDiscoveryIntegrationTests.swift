@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import DiskDiscovery
 
-private func boundedFVEHeader() -> Data {
+func boundedFVEHeader() -> Data {
     var bytes = [UInt8](repeating: 0, count: 4096)
     bytes.replaceSubrange(3..<11, with: Array("-FVE-FS-".utf8))
     bytes[11] = 0; bytes[12] = 2; bytes[13] = 8; bytes[510] = 0x55; bytes[511] = 0xaa

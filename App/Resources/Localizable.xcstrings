@@ -1,6 +1,49 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Finder could not open the recovery folder. Check that Finder is available and try again.": {"comment":"The verified destination could not be opened by Finder."},
+    "The recorded counts do not confirm which candidates are still available. Choose a destination again before a new scan.": {"comment":"A recovery destination became unavailable after some work was measured."},
+    "The recovery destination changed or disconnected. Recorded counts do not confirm which files are still available.": {"comment":"History retains partial recovery counts without restoring access to a disconnected folder."},
+    "Unnamed partition": {"comment":"A verified GPT record has no name. Unused slots may precede this entry."},
+    "Conflicting copies": {"comment":"Both GPT copies verify individually but disagree."},
+    "Not verified": {"comment":"No verified GPT record count is available."},
+    "Showing the first 100 partition records.": {"comment":"The partition list is bounded while the count includes all verified records."},
+    "The GPT copies disagree. TernDrive cannot confirm a single partition layout.": {"comment":"Do not display a partition list or offer repair for conflicting copies."},
+    "Retained duplicate groups": {"comment":"Activity count of verified groups kept in the scan report."},
+    "Groups retained after content checks. Additional groups appear separately under omitted groups. A partial scan may miss matches.": {"comment":"How to interpret bounded duplicate counts in Activity."},
+    "%@ bytes": {"comment":"Exact formatted count when disk usage exceeds the signed byte formatter range."},
+    "See which files and folders use the most space. TernDrive compares files byte by byte when their sizes and SHA-256 hashes match.": {"comment":"Read-only storage scan introduction."},
+    "TernDrive skips symbolic links and counts hard-linked files once. Each scan stays on the selected filesystem and leaves files unchanged.": {"comment":"One filesystem per selected scan root."},
+    "Scans check up to 100,000 entries, including hidden names, and up to 128 folder levels. TernDrive lists access problems without requesting elevated access.": {"comment":"Scope of a storage scan."},
+    "%lld files · %@": {"comment":"Files measured and their logical bytes in the current scan."},
+    "%lld files hashed": {"comment":"Files that passed the duplicate hashing stage."},
+    "Check turned off for this scan": {"comment":"Duplicate detection was disabled at the start of this scan."},
+    "Partial check": {"comment":"The duplicate scan could not compare every candidate."},
+    "Confirmed groups": {"comment":"Groups of files verified by a byte comparison."},
+    "The scan was cancelled. Results include only files inspected before it stopped.": {"comment":"The scan owner received a partial result."},
+    "The scan reached its entry limit. Choose a smaller folder to check the remaining files.": {"comment":"Entry count reached the scan limit before traversal ended."},
+    "Paths for duplicate checks reached 32 MiB. Space totals still include all measured files. Choose a smaller folder to compare more files.": {"comment":"The budget for encoded duplicate candidate URLs is exhausted."},
+    "The duplicate check is incomplete. Other files may match.": {"comment":"A partial duplicate scan cannot exclude additional copies."},
+    "No retained duplicate paths match this filter.": {"comment":"Filtering only searches the bounded list of results."},
+    "%lld identical copies · %@ each": {"comment":"Number and size of files in one confirmed group."},
+    "%lld additional copies omitted. Scan a smaller folder to inspect more paths.": {"comment":"The list of paths for a confirmed group is bounded."},
+    "Files can change after a scan. Review each copy in Finder before deciding what to keep.": {"comment":"A prior byte match cannot establish current contents."},
+    "Choose a writable APFS or journaled HFS+ volume mounted by your account with 64 MiB available. TernDrive must confirm it is unencrypted.": {"comment":"No eligible benchmark target. The app requires a confirmed unencrypted volume and an explicit review."},
+    "Passed with Warnings": {"comment":"The drive self-assessment passed, but additional readings prevent benchmark review."},
+    "Some health readings are incomplete or inconsistent.": {"comment":"Drive health warning for partial SMART output or conflicting controller readings."},
+    "A saved job now points to different folders. Restore its original source list before reloading.": {"comment":"A known backup job identifier was reused with a different source or a changed order during the current session."},
+    "Checking saved jobs…": {"comment":"Backups progress while loading the saved jobs or checking a write that could not be confirmed."},
+    "Saving job…": {"comment":"Backups progress for a saved job definition. This does not run a backup."},
+    "Saved jobs could not be read. Reload them before saving a new job.": {"comment":"The app keeps the draft and blocks saves while the existing job list is unavailable."},
+    "The saved jobs changed. Reload them before saving your draft.": {"comment":"An outdated copy of the list cannot overwrite a newer one."},
+    "The job could not be saved. Your draft is still available.": {"comment":"A write failed before the new version was published."},
+    "Check the source folders. The saved list allows up to 100 jobs, 32 folders per job and 1 MiB in total.": {"comment":"The byte limit applies to the encoded job definitions, independent of the size of the files to back up."},
+    "This job may already be saved. Reload saved jobs to check before trying again.": {"comment":"The file was published but no consistent copy could be read back."},
+    "The job appears in the saved list. TernDrive could not confirm it will survive a restart.": {"comment":"The original job was found after an uncertain save. Avoid claiming durable storage."},
+    "The job was missing when TernDrive checked the saved list. Review your draft before saving again.": {"comment":"The original job was absent during readback. No automatic retry was attempted."},
+    "Reload Saved Jobs": {"comment":"Read job definitions again without running a backup or saving the draft."},
+    "Unavailable job": {"comment":"Drive Rules placeholder for the selected job while its definition cannot be confirmed."},
+    "This NTFS volume is mounted read-only. Writable access requires a normal unmount first. Close files on the volume before continuing.": {"comment":"Existing Volumes guidance for a qualified request that replaces a read-only NTFS mount. No forced unmount."},
     "Run %@": {"comment":"Full original run UUID shown as secondary text in a historical Copy, Backup or Recovery row, also exact in accessible name/identifier and help. Do not truncate; identical prefixes or suffixes must remain distinguishable. Display only; not current job or execution authority. English source/context only."},
     "Recorded run %@": {"comment":"Help for a historical row: full original run UUID, not an attachment identity, saved-job authority or action. English source/context only."},
     "%@, %@, %@, recorded run %@": {"comment":"Accessible historical row name: localized owning family, localized outcome, app-observed date and full exact original run UUID. All four parts are required; an automation identifier is not a spoken family. Display navigation only; no execution authority. English source/context only."},
@@ -411,12 +454,12 @@
     "Activity": {},
     "Affected Contents": {},
     "Affected Volumes": {},
-    "After this format is verified, TernDrive can mount its new NTFS volume automatically. This applies only to this operation; reconnecting a drive never repeats the format or enables writing to existing NTFS contents.": {
+    "Automatic mounting after format applies only to this operation. Reconnecting never repeats the format. Automatic mounting of existing volumes has separate settings and safety checks.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "After this format is verified, TernDrive can mount its new NTFS volume automatically. This applies only to this operation; reconnecting a drive never repeats the format or enables writing to existing NTFS contents."
+            "value": "Automatic mounting after format applies only to this operation. Reconnecting never repeats the format. Automatic mounting of existing volumes has separate settings and safety checks."
           }
         }
       }
@@ -424,7 +467,7 @@
     "All Affected Contents": {},
     "All existing partitions and files on the chosen physical device will be erased. Quick formatting does not securely erase previous contents.": {},
     "All listed contents and every partition on this device will be destroyed. This action cannot be undone.": {},
-    "Another NTFS provider installation was found. Its mount ownership must be resolved before this app can provide write access.": {},
+    "Another NTFS provider may be installed. Check which provider manages this volume before requesting write access.": {},
     "Authorization was declined. Review the recorded operation state before trying again.": {},
     "Automatic Mounting": {
       "localizations": {
@@ -631,7 +674,7 @@
     "For Windows-compatible filesystems, avoid names ending in a space or period, reserved Windows names, and characters such as colon or question mark. Finder error −50 can indicate an incompatible filename. TernDrive does not silently rename your source files.": {},
     "Format": {},
     "Format Accepted": {},
-    "Format an eligible external device as NTFS, then mount it for Finder copying and eject it through TernDrive.": {},
+    "Formatting erases the entire drive. To keep your files, use Existing Volumes.": {},
     "Formatted and Verified": {},
     "Formatting": {},
     "Formatting requires an authenticated helper and a provider qualified on this Mac.": {},
@@ -641,8 +684,8 @@
     "Helper registration is unavailable because this build has no configured peer signing requirement.": {},
     "If the device was already removed outside TernDrive, the helper can release its resources only after verifying that its worker, mount, and original device are gone. This does not confirm a clean eject.": {},
     "Inspecting files": {},
-    "Installation found; system approval is checked separately": {},
-    "Installation found; the helper must validate its exact build": {},
+    "macFUSE path found. System approval checked separately.": {},
+    "Found in a TernDrive location. Helper verification required.": {},
     "Internal storage is protected.": {},
     "Keep both": {},
     "Keep the device connected and inspect its current state before retrying.": {},
@@ -735,7 +778,25 @@
       }
     },
     "Normal eject is available. TernDrive will finish or cancel its copies before asking macOS to unmount and eject this device.": {},
-    "Not installed in a known location": {},
+    "Inspect the NTFS boot sector when this volume refreshes": {},
+    "Bytes per sector": {},
+    "Bytes per cluster": {},
+    "Bytes per file record": {},
+    "Bytes per index buffer": {},
+    "These sizes come from the boot sector. File records and volume health were not checked. Write access is unchanged.": {},
+    "Checking the selected NTFS partition…": {},
+    "The preview uses sample data and never opens a device.": {},
+    "A matching NTFS header could not be verified. Only catalog information is shown.": {},
+    "This read-only check uses two 4 KiB samples. macOS may restrict access to the partition.": {},
+    "Boot-sector details require a current, eligible partition and read access.": {},
+    "No known path found": {},
+    "Only an external NTFS-3G path was found": {},
+    "Only a legacy OSXFUSE path was found": {},
+    "This mount is read-only. You can copy readable files from it in Finder. To copy to an NTFS drive, check write access in Existing Volumes.": {},
+    "TernDrive is free to use, including its NTFS features. If macOS mounts an NTFS drive read-only, you can use Finder to copy readable files from it without formatting.": {},
+    "Copying to NTFS": {},
+    "Requires verification": {},
+    "Use Existing Volumes for drives that already contain files. Disk Operations manages newly formatted drives. Writing requires an authenticated helper, compatible NTFS-3G and macFUSE versions, and drive checks. TernDrive checks copying separately.": {},
     "Not mounted": {},
     "Not registered": {},
     "Observed mount point": {},
@@ -901,7 +962,7 @@
     "Target": {},
     "Temporary-file cleanup was deferred because destination identity or access changed.": {},
     "TernDrive": {},
-    "TernDrive is a personal-use utility. NTFS-3G is open source; macFUSE has separate terms. No disk operation is enabled by the presence of an installed tool alone.": {},
+    "NTFS-3G is open source. macFUSE has separate terms. Finding an installed tool never enables writing on its own.": {},
     "The active copy will be cancelled at a safe boundary before eject begins. Completed files remain and source files are preserved.": {},
     "The authenticated helper determines whether whole-device GPT/NTFS formatting and its owned writable mount are available. Existing-content NTFS mounting remains unavailable. Windows round trips and broader compatibility checks are still separate qualification work.": {},
     "The copy to this volume will be cancelled at a safe boundary first. Completed files remain and source files are preserved.": {},
@@ -1024,14 +1085,14 @@
     "When a name already exists": {},
     "Whole device": {},
     "Whole device · GUID Partition Map": {},
-    "Whole-device GPT/NTFS is the available format path. Existing-partition formatting and mounting an existing NTFS filesystem are unavailable.": {},
+    "Eligible drives can be formatted as GPT/NTFS. Writable access requires a separate check after formatting. You cannot format a single partition here.": {},
     "Workspace": {},
-    "You can copy to an already mounted native volume. For an NTFS mount created by TernDrive, open Disk Operations for its copy, Finder, and eject controls.": {
+    "For NTFS controls, open Existing Volumes for an existing drive or Disk Operations for a drive you just formatted.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "You can copy to an already mounted native volume. For an NTFS mount created by TernDrive, open Disk Operations for its copy, Finder, and eject controls."
+            "value": "For NTFS controls, open Existing Volumes for an existing drive or Disk Operations for a drive you just formatted."
           }
         }
       }

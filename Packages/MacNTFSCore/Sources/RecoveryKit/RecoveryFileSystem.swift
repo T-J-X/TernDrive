@@ -16,6 +16,9 @@ struct RecoveryVolume: Sendable {
     let readOnly: Bool
     let availableBlocks: UInt64
     let blockSize: UInt64
+    // Simulated storage can omit this field. Darwin supplies the same
+    // statfs owner observed by the native disk catalog, even for UID 0.
+    var mountOwner: UInt32? = nil
 
     func admitOutput(source: Self, bytes: UInt64) throws {
         guard !source.filesystemID.isEmpty, source.filesystemID != "0:0" else { throw RecoveryFailure.sourceUnsupported }
@@ -24,8 +27,9 @@ struct RecoveryVolume: Sendable {
         guard blockSize > 0, !overflow, available >= bytes else { throw RecoveryFailure.insufficientSpace }
     }
 
-    fileprivate func validate(_ mount: MountIdentity) throws {
+    func validate(_ mount: MountIdentity) throws {
         guard !filesystemID.isEmpty, filesystemID != "0:0", filesystemID == mount.filesystemID,
+              mountOwner == nil || mountOwner == mount.ownerUserID,
               mountPath.utf8.elementsEqual(mount.mountPath.utf8), mountPath.utf8.first == 47,
               !mountPath.utf8.contains(0) else { throw RecoveryFailure.destinationChanged }
         guard !readOnly, mount.accessMode == .readWrite else { throw RecoveryFailure.readOnlyDestination }
@@ -48,16 +52,27 @@ struct RecoveryStorage: Sendable {
     }
 }
 
+extension RecoveryFS {
+    /// Read only the terminated portion of a fixed-width statfs field. A
+    /// replacement character must never stand in for an invalid path byte.
+    static func mountField(_ bytes: some Collection<UInt8>) -> String? {
+        guard let end = bytes.firstIndex(of: 0), end != bytes.startIndex else { return nil }
+        return String(validating: bytes[..<end], as: UTF8.self)
+    }
+}
+
 #if os(macOS)
 extension RecoveryStorage {
     /// This is the sole observation source exposed through the public coordinator.
     static let live = Self { descriptor in
         let fs = try RecoveryFS.filesystem(descriptor)
+        let path = RecoveryFS.mountPath(fs), type = RecoveryFS.type(fs)
+        guard path.utf8.first == UInt8(ascii: "/"), !type.isEmpty else { throw RecoveryFailure.invalidPath }
         return RecoveryVolume(
-            filesystemID: RecoveryFS.filesystemID(fs), mountPath: RecoveryFS.mountPath(fs),
-            type: RecoveryFS.type(fs), local: fs.f_flags & UInt32(MNT_LOCAL) != 0,
+            filesystemID: RecoveryFS.filesystemID(fs), mountPath: path,
+            type: type, local: fs.f_flags & UInt32(MNT_LOCAL) != 0,
             readOnly: fs.f_flags & UInt32(MNT_RDONLY) != 0,
-            availableBlocks: fs.f_bavail, blockSize: UInt64(fs.f_bsize)
+            availableBlocks: fs.f_bavail, blockSize: UInt64(fs.f_bsize), mountOwner: fs.f_owner
         )
     }
 }
@@ -73,12 +88,12 @@ extension RecoveryFS {
 
     static func type(_ value: statfs) -> String {
         var name = value.f_fstypename
-        return withUnsafeBytes(of: &name) { String(decoding: $0.prefix(while: { $0 != 0 }), as: UTF8.self) }
+        return withUnsafeBytes(of: &name) { mountField($0) ?? "" }
     }
 
     static func mountPath(_ value: statfs) -> String {
         var name = value.f_mntonname
-        return withUnsafeBytes(of: &name) { String(decoding: $0.prefix(while: { $0 != 0 }), as: UTF8.self) }
+        return withUnsafeBytes(of: &name) { mountField($0) ?? "" }
     }
 }
 #endif

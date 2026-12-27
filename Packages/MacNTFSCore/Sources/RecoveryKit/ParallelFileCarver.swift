@@ -57,7 +57,7 @@ public enum ParallelFileCarver {
         allowedKinds: Set<CarvedFileKind>? = nil
     ) -> [CarvedCandidate] {
         (try? carveChunk(buffer: buffer, chunkStart: baseOffset, maximumFileBytes: maximumFileBytes,
-                         sectorAlignment: sectorAlignment, allowedKinds: allowedKinds)) ?? []
+                         sectorAlignment: sectorAlignment, allowedKinds: allowedKinds, fastCancellation: nil)) ?? []
     }
 
     private static func checkCancellation(_ cancellation: (@Sendable () -> Bool)?) throws {
@@ -113,13 +113,24 @@ public enum ParallelFileCarver {
     ) throws -> [CarvedCandidate] {
         try scan(buffer: buffer, start: chunkStart, owned: buffer.count, fd: fd, totalBytes: totalBytes,
                  maximumFileBytes: maximumFileBytes, alignment: sectorAlignment, allowedKinds: allowedKinds,
-                 cancellation: nil)
+                 cancellation: nil, fastCancellation: nil)
+    }
+
+    /// Buffer-only scan using the same interruptible parser as the streaming workers.
+    static func carveChunk(
+        buffer: Data, chunkStart: UInt64, maximumFileBytes: UInt64 = 67_108_864,
+        sectorAlignment: Int = 512, allowedKinds: Set<CarvedFileKind>? = nil,
+        fastCancellation: (@Sendable () -> Bool)?
+    ) throws -> [CarvedCandidate] {
+        try scan(buffer: buffer, start: chunkStart, owned: buffer.count, fd: -1, totalBytes: 0,
+                 maximumFileBytes: maximumFileBytes, alignment: sectorAlignment, allowedKinds: allowedKinds,
+                 cancellation: nil, fastCancellation: fastCancellation)
     }
 
     private static func scan(
         buffer: Data, start: UInt64, owned: Int, fd: Int32, totalBytes: UInt64,
         maximumFileBytes: UInt64, alignment: Int, allowedKinds: Set<CarvedFileKind>?,
-        cancellation: (@Sendable () -> Bool)?
+        cancellation: (@Sendable () -> Bool)?, fastCancellation: (@Sendable () -> Bool)?
     ) throws -> [CarvedCandidate] {
         guard alignment > 0 else { throw RecoveryFailure.io(EINVAL) }
         let (end, overflow) = start.addingReportingOverflow(UInt64(buffer.count))
@@ -130,6 +141,7 @@ public enum ParallelFileCarver {
         var lastCheck = 0
         while offset < owned, buffer.count - offset >= 4 {
             if offset == 0 || offset - lastCheck >= 262_144 {
+                try checkCancellation(fastCancellation)
                 try checkCancellation(cancellation)
                 lastCheck = offset
             }
@@ -137,7 +149,8 @@ public enum ParallelFileCarver {
             var length = 1
             if let kind = signature(in: buffer, offset: offset, allowed: allowedKinds),
                let data = try recover(kind, buffer: buffer, offset: offset, absolute: absolute, fd: fd,
-                                      totalBytes: totalBytes, limit: limit, cancellation: cancellation) {
+                                      totalBytes: totalBytes, limit: limit, cancellation: cancellation,
+                                      fastCancellation: fastCancellation) {
                 guard candidates.count < RecoveryLimits.maximumCandidateFiles else { throw RecoveryFailure.outputLimit }
                 length = data.count
                 candidates.append(CarvedCandidate(kind: kind, offsetInSource: absolute,
@@ -148,6 +161,7 @@ public enum ParallelFileCarver {
             guard sectors <= (owned - offset - 1) / alignment else { break }
             offset += sectors * alignment
         }
+        try checkCancellation(fastCancellation)
         return candidates
     }
 
@@ -170,22 +184,43 @@ public enum ParallelFileCarver {
         return nil
     }
 
+    // Progress through a parser can exceed progress through candidate starts
+    // by orders of magnitude. Never call the storage validator in these loops.
+    private static let parserInterval = 65_536
+
+    static func verifyPrefix(_ prefix: Data, in extended: Data, poll: () throws -> Void) throws {
+        guard prefix.count <= extended.count else { throw RecoveryFailure.sourceChanged }
+        var offset = 0
+        while offset < prefix.count {
+            try poll()
+            let count = min(parserInterval, prefix.count - offset)
+            guard prefix.dropFirst(offset).prefix(count).elementsEqual(extended.dropFirst(offset).prefix(count))
+            else { throw RecoveryFailure.sourceChanged }
+            offset += count
+        }
+    }
+
     private static func recover(
         _ kind: CarvedFileKind, buffer: Data, offset: Int, absolute: UInt64, fd: Int32,
-        totalBytes: UInt64, limit: UInt64, cancellation: (@Sendable () -> Bool)?
+        totalBytes: UInt64, limit: UInt64, cancellation: (@Sendable () -> Bool)?,
+        fastCancellation: (@Sendable () -> Bool)?
     ) throws -> Data? {
-        func parse(_ source: Data, at start: Int) -> Data? {
-            switch kind {
-            case .jpeg: carveJPEG(in: source, start: start, maxBytes: limit)
-            case .png: carvePNG(in: source, start: start, maxBytes: limit)
-            case .pdf: carvePDF(in: source, start: start, maxBytes: limit)
-            case .zip: carveZIP(in: source, start: start, maxBytes: limit)
+        func poll() throws { try checkCancellation(fastCancellation) }
+        func parse(_ source: Data, at start: Int) throws -> Data? {
+            try poll()
+            let data: Data? = switch kind {
+            case .jpeg: try carveJPEG(in: source, start: start, maxBytes: limit, poll: poll)
+            case .png: try carvePNG(in: source, start: start, maxBytes: limit, poll: poll)
+            case .pdf: try carvePDF(in: source, start: start, maxBytes: limit, poll: poll)
+            case .zip: try carveZIP(in: source, start: start, maxBytes: limit, poll: poll)
             case .sqlite: carveSQLite(in: source, start: start, maxBytes: limit)
-            case .mp4: carveMP4(in: source, start: start, maxBytes: limit)
+            case .mp4: try carveMP4(in: source, start: start, maxBytes: limit, poll: poll)
             }
+            try poll()
+            return data
         }
 
-        if let complete = parse(buffer, at: offset) { return complete }
+        if let complete = try parse(buffer, at: offset) { return complete }
         guard fd >= 0, totalBytes > absolute else { return nil }
         var length = min(limit, totalBytes - absolute)
         if kind == .sqlite {
@@ -196,10 +231,8 @@ public enum ParallelFileCarver {
         guard length > UInt64(prefixLength) else { return nil }
         let extended = try read(fd: fd, offset: absolute, count: Int(length), requireFull: true,
                                 cancellation: cancellation)
-        guard extended.prefix(prefixLength).elementsEqual(buffer[(buffer.startIndex + offset)...]) else {
-            throw RecoveryFailure.sourceChanged
-        }
-        return parse(extended, at: 0)
+        try verifyPrefix(buffer.dropFirst(offset), in: extended, poll: poll)
+        return try parse(extended, at: 0)
     }
 
     // Bound per-task input buffers independently of caller-supplied geometry.
@@ -217,6 +250,30 @@ public enum ParallelFileCarver {
         allowedKinds: Set<CarvedFileKind>? = nil,
         jobID: UUID = UUID(),
         cancellation: (@Sendable () -> Bool)? = nil,
+        progress: (@Sendable (RecoveryProgress) -> Void)? = nil,
+        bufferResults: Bool = true,
+        onCandidate: (@Sendable (CarvedCandidate) throws -> Void)? = nil
+    ) async throws -> [CarvedCandidate] {
+        try await carveStream(fromDescriptor: fd, totalBytes: totalBytes, chunkSize: chunkSize,
+                              overlapSize: overlapSize, maximumFileBytes: maximumFileBytes,
+                              sectorAlignment: sectorAlignment, allowedKinds: allowedKinds, jobID: jobID,
+                              cancellation: cancellation, fastCancellation: nil, progress: progress,
+                              bufferResults: bufferResults, onCandidate: onCandidate)
+    }
+
+    /// The fast callback must only consult in-memory state. Task cancellation
+    /// also interrupts parser loops when no additional callback is supplied.
+    static func carveStream(
+        fromDescriptor fd: Int32,
+        totalBytes: UInt64,
+        chunkSize: Int = 4_194_304,
+        overlapSize: Int = 65_536,
+        maximumFileBytes: UInt64 = 67_108_864,
+        sectorAlignment: Int = 512,
+        allowedKinds: Set<CarvedFileKind>? = nil,
+        jobID: UUID = UUID(),
+        cancellation: (@Sendable () -> Bool)? = nil,
+        fastCancellation: (@Sendable () -> Bool)?,
         progress: (@Sendable (RecoveryProgress) -> Void)? = nil,
         bufferResults: Bool = true,
         onCandidate: (@Sendable (CarvedCandidate) throws -> Void)? = nil
@@ -257,7 +314,8 @@ public enum ParallelFileCarver {
                                          cancellation: cancellation)
                     let hits = try scan(buffer: bytes, start: start, owned: owned, fd: fd, totalBytes: totalBytes,
                                         maximumFileBytes: maximumFileBytes, alignment: sectorAlignment,
-                                        allowedKinds: allowedKinds, cancellation: cancellation)
+                                        allowedKinds: allowedKinds, cancellation: cancellation,
+                                        fastCancellation: fastCancellation)
                     return (owned, hits)
                 }
             }
@@ -288,6 +346,12 @@ public enum ParallelFileCarver {
 
     /// Carves a JPEG: SOI `0xFF 0xD8 0xFF`, scans until EOI `0xFF 0xD9`.
     public static func carveJPEG(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
+        carveJPEG(in: buffer, start: start, maxBytes: maxBytes, poll: {})
+    }
+
+    private static func carveJPEG(
+        in buffer: Data, start: Int, maxBytes: UInt64, poll: () throws -> Void
+    ) rethrows -> Data? {
         guard start >= 0, start <= buffer.count - 4 else { return nil }
         guard buffer[buffer.startIndex + start] == 0xFF,
               buffer[buffer.startIndex + start + 1] == 0xD8,
@@ -296,7 +360,9 @@ public enum ParallelFileCarver {
         let limit = start + Int(min(maxBytes, UInt64(buffer.count - start)))
         var idx = start + 3
 
+        var lastPoll = start
         while idx + 1 < limit {
+            if idx - lastPoll >= parserInterval { try poll(); lastPoll = idx }
             if buffer[buffer.startIndex + idx] == 0xFF && buffer[buffer.startIndex + idx + 1] == 0xD9 {
                 let length = (idx + 2) - start
                 guard length >= 128 else { return nil }
@@ -309,13 +375,21 @@ public enum ParallelFileCarver {
 
     /// Carves a PNG: Magic `89 50 4E 47 0D 0A 1A 0A`, walks chunks until `IEND` + CRC.
     public static func carvePNG(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
+        carvePNG(in: buffer, start: start, maxBytes: maxBytes, poll: {})
+    }
+
+    private static func carvePNG(
+        in buffer: Data, start: Int, maxBytes: UInt64, poll: () throws -> Void
+    ) rethrows -> Data? {
         guard start >= 0, start <= buffer.count - 8 else { return nil }
         guard buffer[(buffer.startIndex + start)...].starts(with: pngMagic) else { return nil }
 
         let limit = start + Int(min(maxBytes, UInt64(buffer.count - start)))
         var offset = start + 8
 
+        var lastPoll = start
         while offset + 8 <= limit {
+            if offset - lastPoll >= parserInterval { try poll(); lastPoll = offset }
             let chunkLen = Int(buffer[buffer.startIndex + offset]) << 24 |
                            Int(buffer[buffer.startIndex + offset + 1]) << 16 |
                            Int(buffer[buffer.startIndex + offset + 2]) << 8 |
@@ -336,6 +410,12 @@ public enum ParallelFileCarver {
 
     /// Carves a PDF: Starts with `%PDF-` (`25 50 44 46 2D`), scans for `%%EOF`.
     public static func carvePDF(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
+        carvePDF(in: buffer, start: start, maxBytes: maxBytes, poll: {})
+    }
+
+    private static func carvePDF(
+        in buffer: Data, start: Int, maxBytes: UInt64, poll: () throws -> Void
+    ) rethrows -> Data? {
         guard start >= 0, start <= buffer.count - 5 else { return nil }
         guard buffer[buffer.startIndex + start] == 0x25,     // %
               buffer[buffer.startIndex + start + 1] == 0x50, // P
@@ -347,7 +427,9 @@ public enum ParallelFileCarver {
         var lastEOF: Int?
         var idx = start + 5
 
+        var lastPoll = start
         while idx + 5 <= limit {
+            if idx - lastPoll >= parserInterval { try poll(); lastPoll = idx }
             // Preserve incremental updates in one document, without merging the next PDF.
             if lastEOF != nil, buffer[buffer.startIndex + idx] == 0x25,
                buffer[(buffer.startIndex + idx)...].starts(with: "%PDF-".utf8) { break }
@@ -377,6 +459,12 @@ public enum ParallelFileCarver {
 
     /// Carves a ZIP archive: Header `50 4B 03 04`, finds End of Central Directory `50 4B 05 06`.
     public static func carveZIP(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
+        carveZIP(in: buffer, start: start, maxBytes: maxBytes, poll: {})
+    }
+
+    private static func carveZIP(
+        in buffer: Data, start: Int, maxBytes: UInt64, poll: () throws -> Void
+    ) rethrows -> Data? {
         guard start >= 0, start <= buffer.count - 4 else { return nil }
         guard buffer[buffer.startIndex + start] == 0x50,     // P
               buffer[buffer.startIndex + start + 1] == 0x4B, // K
@@ -386,7 +474,9 @@ public enum ParallelFileCarver {
         let limit = start + Int(min(maxBytes, UInt64(buffer.count - start)))
         var idx = start + 4
 
+        var lastPoll = start
         while idx + 22 <= limit {
+            if idx - lastPoll >= parserInterval { try poll(); lastPoll = idx }
             if buffer[buffer.startIndex + idx] == 0x50 &&
                buffer[buffer.startIndex + idx + 1] == 0x4B &&
                buffer[buffer.startIndex + idx + 2] == 0x05 &&
@@ -432,6 +522,12 @@ public enum ParallelFileCarver {
 
     /// Carves an MP4 / MOV file: 4-byte box size + `ftyp` (offset 4..7). Walks top-level boxes.
     public static func carveMP4(in buffer: Data, start: Int, maxBytes: UInt64) -> Data? {
+        carveMP4(in: buffer, start: start, maxBytes: maxBytes, poll: {})
+    }
+
+    private static func carveMP4(
+        in buffer: Data, start: Int, maxBytes: UInt64, poll: () throws -> Void
+    ) rethrows -> Data? {
         guard start >= 0, start <= buffer.count - 12 else { return nil }
         guard buffer[buffer.startIndex + start + 4] == 0x66 && // f
               buffer[buffer.startIndex + start + 5] == 0x74 && // t
@@ -446,7 +542,9 @@ public enum ParallelFileCarver {
         var hasMdat = false
         var hasMoof = false
 
+        var lastPoll = start
         while offset + 8 <= limit {
+            if offset - lastPoll >= parserInterval { try poll(); lastPoll = offset }
             let b0 = Int(buffer[buffer.startIndex + offset])
             let b1 = Int(buffer[buffer.startIndex + offset + 1])
             let b2 = Int(buffer[buffer.startIndex + offset + 2])

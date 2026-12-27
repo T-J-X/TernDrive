@@ -12,7 +12,7 @@ enum CatalogPresentation {
         let filesystem: FilesystemKind = native ? .exfat : name == "readinessLinuxRO" ? .ext4 : .ntfs
         let readOnly = ["readinessNTFSReadOnly", "readinessLinuxRO"].contains(name)
         let mount = MountIdentity(mountID: UUID(uuidString: "00000000-0000-0000-0000-000000000083")!, generation: partition.generation,
-            disk: partition, filesystemID: name == "readinessReplaced" ? "fixture:replacement" : "fixture:readiness", mountPath: "/Volumes/Fixture Readiness",
+            disk: partition, filesystemID: name == "readinessReplaced" ? "80:2" : "80:1", mountPath: "/Volumes/Fixture Readiness",
             accessMode: readOnly ? .readOnly : .readWrite, ownerUserID: getuid())
         return CatalogSnapshot(revision: 1, disks: [
             DiskSnapshot(identity: physical, displayName: "Fixture USB Drive", kind: .physical,
@@ -63,12 +63,7 @@ enum CatalogPresentation {
 
     static func mergedDestinations(native: [TransferDestinationChoice], helper: TransferDestinationChoice?,
                                    existing: [TransferDestinationChoice] = []) -> [TransferDestinationChoice] {
-        let helpers = (helper.map { [$0] } ?? []) + existing
-        let paths = Dictionary(grouping: helpers, by: { $0.mount.mountPath })
-        let identities = Dictionary(grouping: helpers, by: \.id)
-        // Paths only suppress duplicate presentation; ambiguous helper choices grant no copy authority.
-        let unique = helpers.filter { paths[$0.mount.mountPath]?.count == 1 && identities[$0.id]?.count == 1 }
-        return native.filter { paths[$0.mount.mountPath] == nil } + unique
+        TransferDestinationChoice.merged(native: native, helper: helper, existing: existing)
     }
 
     static func descendants(of id: UUID, in snapshot: CatalogSnapshot) -> [DiskSnapshot] {

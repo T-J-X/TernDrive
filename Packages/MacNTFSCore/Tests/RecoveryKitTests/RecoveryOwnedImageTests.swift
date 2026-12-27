@@ -90,9 +90,11 @@ struct RecoveryOwnedImageTests {
         let destination = base.appending(path: "mounted")
         let fd = try RecoveryFS.directory(destination); defer { close(fd) }
         let fs = try RecoveryFS.filesystem(fd)
-        guard RecoveryFS.mountPath(fs) == destination.path, RecoveryFS.type(fs) == "apfs" else { throw RecoveryFailure.destinationChanged }
+        guard RecoveryFS.mountPath(fs).utf8.elementsEqual(destination.path.utf8),
+              RecoveryFS.type(fs) == "apfs" else { throw RecoveryFailure.destinationChanged }
         let disk = DiskIdentity(helperEpoch: UUID(), attachmentID: UUID(), generation: 1, bsdName: "owned-image-fixture")
-        let mount = MountIdentity(mountID: UUID(), generation: 1, disk: disk, filesystemID: RecoveryFS.filesystemID(fs), mountPath: destination.path, accessMode: .readWrite)
+        let mount = MountIdentity(mountID: UUID(), generation: 1, disk: disk, filesystemID: RecoveryFS.filesystemID(fs),
+                                  mountPath: destination.path, accessMode: .readWrite, ownerUserID: fs.f_owner)
         let registry = TransferMountRegistry(); registry.update([mount])
         return (base, registry, RecoveryRequest(sourceImage: base.appending(path: "source.img"),
                                                destinationDirectory: destination, destinationMount: mount, allowedKinds: [.png]))

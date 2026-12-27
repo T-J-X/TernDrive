@@ -176,6 +176,16 @@ public struct HelperOperationStatus: Codable, Sendable {
         self.mount = mount
         self.planDigest = planDigest
     }
+
+    /// The requested event window can change between reads of a single
+    /// journal sequence. Its durable operation state cannot.
+    public func isConsistentUpdate(of prior: Self) -> Bool {
+        guard operationID == prior.operationID, planDigest == prior.planDigest,
+              latestSequence >= prior.latestSequence,
+              !prior.mutationMayHaveBegun || mutationMayHaveBegun else { return false }
+        return latestSequence > prior.latestSequence ||
+            (phase == prior.phase && mount == prior.mount && mutationMayHaveBegun == prior.mutationMayHaveBegun)
+    }
 }
 
 /// The entire reply is strictly decoded too; helper impersonation cannot supply extra options.

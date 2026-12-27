@@ -35,6 +35,45 @@ struct TransferDestinationPolicyTests {
         }
     }
 
+    @Test(arguments: ["smb://server/share", "s3://bucket/key", "file:////server/share",
+                      "file://%FF/dir", "file://%FF@/dir", "file://:/dir", "file://:999999999999999999999999/dir",
+                      "file:///dir?%FF", "file:///dir#%FF", "file:///dir/%FF", "file:///dir/%C0%AFname"])
+    func rejectsAmbiguousOrRemoteDirectoryURLs(_ raw: String) {
+        guard let url = URL(string: raw) else { return } // Some parsers reject malformed input up front.
+        #expect(throws: TransferFailure.invalidPath) { try TransferPath.directoryComponents(url) }
+    }
+
+    @Test func requiresExplicitLocalDirectoryAndLosslessDecoding() throws {
+        let base = try #require(URL(string: "file:///dir/"))
+        let relative = try #require(URL(string: "child", relativeTo: base))
+        #expect(throws: TransferFailure.invalidPath) { try TransferPath.directoryComponents(relative) }
+        let url = try #require(URL(string: "file:///dir/%EF%BF%BD/%252F/%2520/"))
+        #expect(try TransferPath.directoryComponents(url) == ["dir", "\u{FFFD}", "%2F", "%20"])
+    }
+
+    @Test func checksSourceBeforeSplittingOffTheLeaf() throws {
+        for raw in ["file:///dir/a%2Fchild", "file:///dir/a%00child", "file:///dir/a%FF", "file:///dir/%2E",
+                    "file:///dir/..", "file://%FF/dir/child", "smb://server/share/file", "s3://bucket/key"] {
+            guard let url = URL(string: raw) else { continue }
+            #expect(throws: TransferFailure.invalidPath) { try TransferPath.sourceEntry(url) }
+        }
+        let source = try #require(URL(string: "file:///dir/%252F/cafe%CC%81/"))
+        let (parent, name) = try TransferPath.sourceEntry(source)
+        #expect(try TransferPath.directoryComponents(parent) == ["dir", "%2F"])
+        #expect(name.utf8.elementsEqual("cafe\u{301}".utf8))
+    }
+
+    @Test func mountPathsMustRoundTripAsAbsolutePOSIXPaths() throws {
+        for path in ["smb://server/share", "s3://bucket/key", "relative", "//server/share",
+                     "/Volumes//Media", "/Volumes/./Media", "/Volumes/../Media", "/Volumes/Media\0other"] {
+            #expect(throws: TransferFailure.invalidPath) { try TransferPath.mountDirectory(path) }
+        }
+        let root = try TransferPath.mountDirectory("/")
+        #expect(try TransferPath.directoryComponents(root).isEmpty)
+        let directory = try TransferPath.mountDirectory("/Volumes/Media%2FDrive")
+        #expect(try TransferPath.directoryComponents(directory) == ["Volumes", "Media%2FDrive"])
+    }
+
     @Test func backupChecksPersistedLengthAndPreservesParent() throws {
         let run = UUID()
         let leaf = "\u{301}leaf"
@@ -94,13 +133,38 @@ struct TransferDestinationPolicyTests {
         }
     }
 
+    #if os(macOS)
+    @Test func backupCaptureRequiresExactObservedPathBytes() {
+        let epoch = UUID(), mountID = UUID()
+        let physical = DiskIdentity(helperEpoch: epoch, attachmentID: UUID(), generation: 1,
+                                    bsdName: "disk8", registryEntryID: 80)
+        let partition = DiskIdentity(helperEpoch: epoch, attachmentID: UUID(), generation: 1,
+                                     bsdName: "disk8s1", registryEntryID: 81)
+        func mount(_ path: String) -> MountIdentity {
+            MountIdentity(mountID: mountID, generation: 1, disk: partition, filesystemID: "1:2",
+                          mountPath: path, accessMode: .readWrite, ownerUserID: 501)
+        }
+        let original = mount("/Volumes/Café")
+        let disk = DiskSnapshot(identity: physical, displayName: "Fixture", kind: .physical,
+            geometry: .init(sizeBytes: 2_147_483_648, logicalSectorSize: 512, physicalSectorSize: 4096),
+            isInternal: false, partitionScheme: .gpt, topologyComplete: true)
+        let leaf = DiskSnapshot(identity: partition, displayName: "Data", kind: .partition,
+            parentIDs: [physical.attachmentID], isInternal: false,
+            partitionExtent: .init(startBytes: 1_048_576, lengthBytes: 1_073_741_824, typeIdentifier: "data"),
+            volume: .init(filesystem: .exfat, uuid: "TEST-VOLUME", mount: original), topologyComplete: true)
+        let catalog = CatalogSnapshot(revision: 1, disks: [disk, leaf], protectionComplete: true, observationsCurrent: true)
+        #expect(BackupVolumeIdentity.capture(for: original, in: catalog) != nil)
+        #expect(BackupVolumeIdentity.capture(for: mount("/Volumes/Cafe\u{301}"), in: catalog) == nil)
+    }
+    #endif
+
     @Test func newMountGenerationRevokesEarlierAdmission() {
         let registry = TransferMountRegistry()
         let disk = DiskIdentity(helperEpoch: UUID(), attachmentID: UUID(), generation: 1, bsdName: "fixture")
         let mountID = UUID()
-        func mount(_ generation: UInt64) -> MountIdentity {
+        func mount(_ generation: UInt64, path: String = "/fixture") -> MountIdentity {
             MountIdentity(mountID: mountID, generation: generation, disk: disk, filesystemID: "1:2",
-                          mountPath: "/fixture", accessMode: .readWrite, ownerUserID: 501)
+                          mountPath: path, accessMode: .readWrite, ownerUserID: 501)
         }
         registry.update([mount(1)])
         #expect(registry.contains(mount(1)))
@@ -109,5 +173,15 @@ struct TransferDestinationPolicyTests {
         #expect(registry.contains(mount(2)))
         registry.update([])
         #expect(!registry.contains(mount(2)))
+        let original = mount(3, path: "/Volumes/Café")
+        let respelled = mount(3, path: "/Volumes/Cafe\u{301}")
+        registry.update([original])
+        #expect(registry.contains(original))
+        registry.update([respelled])
+        #expect(!registry.contains(original))
+        #expect(registry.contains(respelled))
+        registry.update([original, respelled])
+        #expect(!registry.contains(original))
+        #expect(!registry.contains(respelled))
     }
 }

@@ -38,6 +38,18 @@ private struct GraphFixture {
 
 @Suite("Disk identity and physical protection")
 struct SafetyPolicyTests {
+    @Test func malformedLocatorsCannotBeEligible() {
+        let fixture = GraphFixture()
+        for ending in ["\n", "\r\n", "\u{2028}", "\u{2029}"] {
+            let id = fixture.identity(fixture.physicalID, "disk8" + ending)
+            let disk = DiskSnapshot(identity: id, displayName: "Fixture", kind: .physical,
+                                    geometry: fixture.geometry, isInternal: false, isWritable: true,
+                                    partitionScheme: .gpt, topologyComplete: true)
+            let result = EligibilityPolicy.evaluate(target: id, scope: .wholeDisk, in: fixture.catalog([disk]))
+            #expect(result.reasons.contains(.unknownIdentity))
+        }
+    }
+
     @Test func `Reused device name never follows a retired attachment`() throws {
         var registry = AttachmentRegistry()
         let original = try registry.observe(bsdName: "disk8", registryEntryID: 45)
@@ -251,10 +263,11 @@ struct CopyDestinationPolicyTests {
     private let graph = GraphFixture()
 
     private func fixture(current: Bool = true, filesystem: FilesystemKind = .exfat, access: MountAccessMode = .readWrite,
-                         internalMedia: Bool? = false, protection: Set<ProtectionReason> = []) -> (CatalogSnapshot, MountIdentity) {
+                         internalMedia: Bool? = false, protection: Set<ProtectionReason> = [],
+                         path: String = "/Volumes/Fixture", fsid: String = "8:1") -> (CatalogSnapshot, MountIdentity) {
         let identity = graph.partition().identity
-        let mount = MountIdentity(mountID: UUID(), generation: 1, disk: identity, filesystemID: "owned-current-fsid",
-                                  mountPath: "/Volumes/Fixture", accessMode: access)
+        let mount = MountIdentity(mountID: UUID(), generation: 1, disk: identity, filesystemID: fsid,
+                                  mountPath: path, accessMode: access)
         let volume = DiskSnapshot(identity: identity, displayName: "Fixture", kind: .partition, parentIDs: [graph.physicalID],
                                   volume: VolumeSnapshot(filesystem: filesystem, mount: mount), topologyComplete: true)
         return (CatalogSnapshot(revision: 1, disks: [graph.physical(internalMedia: internalMedia), volume,
@@ -277,6 +290,82 @@ struct CopyDestinationPolicyTests {
         #expect(CopyDestinationPolicy.evaluate(mount: mount, in: catalog).reasons.contains(.staleObservation))
         let defaultFreshness = CatalogSnapshot(revision: catalog.revision, disks: catalog.disks, protectionComplete: true)
         #expect(!CopyDestinationPolicy.evaluate(mount: mount, in: defaultFreshness).isEligible)
+    }
+
+    @Test func copyRequiresValidMountObservationSyntax() {
+        for path in ["/", "//", "relative", "/Volumes//Data", "/Volumes/./Data", "/Volumes/../Data", "/Volumes/Data/",
+                     "/Volumes/Data\u{0}", "/Volumes/Data\n", "/Volumes/" + String(repeating: "x", count: 256)] {
+            let (catalog, mount) = fixture(path: path)
+            #expect(CopyDestinationPolicy.evaluate(mount: mount, in: catalog).reasons.contains(.mountChanged))
+        }
+        for fsid in ["", "0:0", "8", "08:1", "8:+1", "8:1:2", "2147483648:1", "8:-2147483649"] {
+            let (catalog, mount) = fixture(fsid: fsid)
+            #expect(CopyDestinationPolicy.evaluate(mount: mount, in: catalog).reasons.contains(.mountChanged))
+        }
+        let (catalog, mount) = fixture(path: "/mnt/外部 2", fsid: "-2147483648:2147483647")
+        #expect(CopyDestinationPolicy.evaluate(mount: mount, in: catalog).isEligible)
+    }
+
+    @Test func excludedMountsStillCompeteForNativeCopyIdentity() {
+        let (catalog, mount) = fixture(path: "/Volumes/Café")
+        let sibling = graph.partition(graph.siblingID).identity
+        func decision(id: UUID = UUID(), path: String = "/Volumes/Other", fsid: String = "8:2") -> EligibilityDecision {
+            let other = MountIdentity(mountID: id, generation: 1, disk: sibling, filesystemID: fsid,
+                                      mountPath: path, accessMode: .readOnly)
+            let disk = DiskSnapshot(identity: sibling, displayName: "Other", kind: .partition, parentIDs: [graph.physicalID],
+                                    isWritable: false, volume: .init(filesystem: .ntfs, mount: other), topologyComplete: true)
+            let current = CatalogSnapshot(revision: 2, disks: catalog.disks.filter { $0.id != sibling.attachmentID } + [disk],
+                                          protectionComplete: false, observationsCurrent: true)
+            return CopyDestinationPolicy.evaluate(mount: mount, in: current)
+        }
+        #expect(decision().isEligible)
+        #expect(decision(path: mount.mountPath).reasons.contains(.mountChanged))
+        #expect(decision(path: "/Volumes/Cafe\u{301}").reasons.contains(.mountChanged))
+        #expect(decision(id: mount.mountID).reasons.contains(.mountChanged))
+        #expect(decision(fsid: mount.filesystemID).reasons.contains(.mountChanged))
+    }
+
+    @Test func writableMountCannotOverrideContradictoryStorageAncestry() {
+        let partition = graph.partition().identity
+        let container = graph.identity(UUID(), "disk10")
+        let apfs = graph.identity(UUID(), "disk10s1")
+        func decision(apfsVolume: Bool, internalID: UUID? = nil, readOnlyID: UUID? = nil) -> EligibilityDecision {
+            let target = apfsVolume ? apfs : partition
+            let mount = MountIdentity(mountID: UUID(), generation: 1, disk: target, filesystemID: "8:1",
+                                      mountPath: "/Volumes/Fixture", accessMode: .readWrite)
+            func node(_ identity: DiskIdentity, kind: DiskKind, parent: UUID) -> DiskSnapshot {
+                DiskSnapshot(identity: identity, displayName: identity.bsdName, kind: kind, parentIDs: [parent],
+                             isInternal: identity.attachmentID == internalID, isWritable: identity.attachmentID != readOnlyID,
+                             volume: identity == target ? .init(filesystem: apfsVolume ? .apfs : .exfat, mount: mount) : nil,
+                             topologyComplete: true)
+            }
+            var disks = [graph.physical(), node(partition, kind: .partition, parent: graph.physicalID)]
+            if apfsVolume {
+                disks.append(node(container, kind: .apfsContainer, parent: partition.attachmentID))
+                disks.append(node(apfs, kind: .apfsVolume, parent: container.attachmentID))
+            }
+            let catalog = CatalogSnapshot(revision: 1, disks: disks, protectionComplete: true, observationsCurrent: true)
+            return CopyDestinationPolicy.evaluate(mount: mount, in: catalog)
+        }
+        for apfsVolume in [false, true] {
+            #expect(decision(apfsVolume: apfsVolume).isEligible)
+            for identity in apfsVolume ? [partition, container, apfs] : [partition] {
+                #expect(decision(apfsVolume: apfsVolume, internalID: identity.attachmentID).reasons.contains(.internalMedia))
+                #expect(decision(apfsVolume: apfsVolume, readOnlyID: identity.attachmentID).reasons.contains(.readOnlyMedia))
+            }
+        }
+    }
+
+    @Test func `Equivalent Unicode spelling cannot substitute for the observed copy destination`() {
+        let (catalog, mount) = fixture(path: "/Volumes/Café")
+        let respelled = MountIdentity(mountID: mount.mountID, generation: mount.generation, disk: mount.disk,
+                                      filesystemID: mount.filesystemID, mountPath: "/Volumes/Cafe\u{301}",
+                                      accessMode: mount.accessMode, ownerUserID: mount.ownerUserID)
+        #expect(mount.mountPath == respelled.mountPath)
+        #expect(mount != respelled)
+        #expect(Set([mount, respelled, mount]).count == 2)
+        #expect(CopyDestinationPolicy.evaluate(mount: mount, in: catalog).isEligible)
+        #expect(CopyDestinationPolicy.evaluate(mount: respelled, in: catalog).reasons.contains(.mountChanged))
     }
 
     @Test func `A new mount at the same visible path does not inherit old copy authority`() {

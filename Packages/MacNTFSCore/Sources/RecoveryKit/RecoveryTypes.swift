@@ -1,5 +1,6 @@
 import DiskDomain
 import Foundation
+import TransferKit
 
 /// Ordinary-user recovery input. Only regular flat disk images are admitted; no device path is accepted.
 public struct RecoveryRequest: Sendable {
@@ -10,30 +11,37 @@ public struct RecoveryRequest: Sendable {
     /// Nil requests every supported signature. An explicit empty selection is refused.
     public let allowedKinds: Set<ParallelFileCarver.CarvedFileKind>?
     let outputCaptureID: UUID?
+    /// Additional discovery binding for a captured external folder. The capture
+    /// token and destinationMount still identify the coordinator's descriptor.
+    let discoveryMount: TransferMountRegistration?
     let selectedSource: RecoveryImageSelection?
     public init(id: UUID = UUID(), sourceImage: URL, destinationDirectory: URL, destinationMount: MountIdentity, allowedKinds: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
         self.id = id; self.sourceImage = sourceImage
         self.destinationDirectory = destinationDirectory; self.destinationMount = destinationMount
         self.allowedKinds = allowedKinds
         outputCaptureID = nil
+        discoveryMount = nil
         selectedSource = nil
     }
-    public init(id: UUID = UUID(), sourceImage: URL, output: RecoveryOutputFolder, allowedKinds: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
+    public init(id: UUID = UUID(), sourceImage: URL, output: RecoveryOutputFolder,
+                discoveryMount: TransferMountRegistration? = nil, allowedKinds: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
         self.id = id; self.sourceImage = sourceImage; destinationDirectory = output.directory
         destinationMount = output.mount; outputCaptureID = output.id
+        self.discoveryMount = discoveryMount
         self.allowedKinds = allowedKinds
         selectedSource = nil
     }
 
     /// The app uses the source observation from the user's selection, independent of GPT availability.
     public init(id: UUID = UUID(), selectedSource: RecoveryImageSelection, output: RecoveryOutputFolder,
-                allowedKinds: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
+                discoveryMount: TransferMountRegistration? = nil, allowedKinds: Set<ParallelFileCarver.CarvedFileKind>? = nil) {
         self.id = id
         self.selectedSource = selectedSource
         sourceImage = selectedSource.image
         destinationDirectory = output.directory
         destinationMount = output.mount
         outputCaptureID = output.id
+        self.discoveryMount = discoveryMount
         self.allowedKinds = allowedKinds
     }
 }
@@ -45,17 +53,26 @@ public struct RecoveryOutputFolder: Sendable {
     public let mount: MountIdentity
     var observation: RecoveryDirectoryIdentity? = nil
 
-    /// Capture IDs are intentionally fresh. Compare the filesystem and opened folder,
-    /// not just the display path, before accepting the user's earlier selection.
+    /// Folder capture and discovery issue independent tokens. Only compare
+    /// their writable mount observations here. Each caller still checks its
+    /// own directory or attachment binding before using the result.
+    public static func sameMountObservation(_ lhs: MountIdentity, _ rhs: MountIdentity) -> Bool {
+        guard lhs.accessMode == .readWrite, rhs.accessMode == .readWrite,
+              let owner = lhs.ownerUserID, rhs.ownerUserID == owner,
+              !lhs.filesystemID.isEmpty, lhs.filesystemID != "0:0", !lhs.filesystemID.utf8.contains(0),
+              lhs.mountPath.utf8.first == UInt8(ascii: "/"), !lhs.mountPath.utf8.contains(0) else { return false }
+        return lhs.filesystemID.utf8.elementsEqual(rhs.filesystemID.utf8) &&
+            lhs.mountPath.utf8.elementsEqual(rhs.mountPath.utf8)
+    }
+
     public func revalidates(_ selected: Self) -> Bool {
         directory == selected.directory && observation != nil && observation == selected.observation &&
-            mount.filesystemID == selected.mount.filesystemID && mount.mountPath == selected.mount.mountPath &&
-            mount.ownerUserID == selected.mount.ownerUserID && mount.accessMode == .readWrite &&
-            selected.mount.accessMode == .readWrite
+            Self.sameMountObservation(mount, selected.mount)
     }
 }
 
-/// Measured reads can revisit image regions during carving; they are not a completion percentage.
+/// The native scanner counts each disjoint input range once. Lookahead and
+/// candidate rereads do not advance this count. Publication is a separate step.
 public struct RecoveryProgress: Sendable {
     public let jobID: UUID
     public let imageBytes: UInt64
@@ -68,6 +85,15 @@ public struct RecoveryProgress: Sendable {
     public init(jobID: UUID, imageBytes: UInt64, bytesRead: UInt64, phase: String, candidatesFound: Int = 0) {
         self.jobID = jobID; self.imageBytes = imageBytes; self.bytesRead = bytesRead; self.phase = phase
         self.candidatesFound = candidatesFound
+    }
+
+    /// Main-actor delivery can be delayed after a newer worker observation.
+    public func follows(_ previous: Self?) -> Bool {
+        guard imageBytes > 0, bytesRead <= imageBytes,
+              (0...RecoveryLimits.maximumCandidateFiles).contains(candidatesFound) else { return false }
+        guard let previous else { return true }
+        return previous.jobID == jobID && previous.imageBytes == imageBytes &&
+            previous.bytesRead <= bytesRead && previous.candidatesFound <= candidatesFound
     }
 }
 
@@ -85,9 +111,29 @@ public struct RecoveryReceipt: Sendable {
     let directoryDevice: UInt64
     let directoryInode: UInt64
     let requiresDiscoveryRegistry: Bool
+    /// Valid only for one uninterrupted registration. Never serialized.
+    var registration: TransferMountRegistration? = nil
     /// Session-only observation of the exact verified candidate files. Neither
     /// their paths nor these file identities are exported in a saved receipt.
     var candidateStamps: [String: RecoveryFileStamp]? = nil
+    public internal(set) var destinationObservationUnchanged = true
+    var publicationUnconfirmed = false
+
+    /// A catalog withdrawal can arrive between the worker reply and UI adoption.
+    /// Keep historical counts, but revoke any ability to use this output.
+    public func recordingDestinationChange() -> Self {
+        guard destinationObservationUnchanged else { return self }
+        let warning = RecoveryScanGuard.Outcome.destinationIssue
+        let issue = publicationUnconfirmed ? warning + " " + RecoveryScanGuard.Outcome.publicationIssue : warning
+        return Self(jobID: jobID, destinationMount: destinationMount, directory: directory,
+                    candidateFiles: candidateFiles, candidateBytes: candidateBytes,
+                    scanCompleted: false, cancelled: false, sourceObservationUnchanged: sourceObservationUnchanged,
+                    issue: issue,
+                    directoryDevice: directoryDevice, directoryInode: directoryInode,
+                    requiresDiscoveryRegistry: requiresDiscoveryRegistry, registration: registration,
+                    candidateStamps: nil, destinationObservationUnchanged: false,
+                    publicationUnconfirmed: publicationUnconfirmed)
+    }
 }
 
 /// Admission errors leave the source untouched and do not start a filesystem repair operation.
@@ -124,11 +170,13 @@ struct NativeRecoveryScan: Sendable {
     }
 
     func run(descriptor: Int32, imageBytes: UInt64, cancellation: @escaping @Sendable () -> Bool,
+             fastCancellation: (@Sendable () -> Bool)? = nil,
              progress: @escaping @Sendable (RecoveryProgress) -> Void,
              onCandidate: @escaping @Sendable (ParallelFileCarver.CarvedCandidate) throws -> Void) async throws {
         _ = try await ParallelFileCarver.carveStream(
             fromDescriptor: descriptor, totalBytes: imageBytes, allowedKinds: allowedKinds,
-            jobID: jobID, cancellation: cancellation, progress: progress, bufferResults: false,
+            jobID: jobID, cancellation: cancellation, fastCancellation: fastCancellation,
+            progress: progress, bufferResults: false,
             onCandidate: { candidate in
                 guard allowedKinds.contains(candidate.kind), candidate.offsetInSource < imageBytes,
                       candidate.byteCount <= imageBytes - candidate.offsetInSource
@@ -140,8 +188,11 @@ struct NativeRecoveryScan: Sendable {
 
     func receiptData(_ receipt: RecoveryReceipt) throws -> Data {
         guard receipt.jobID == jobID else { throw RecoveryFailure.workerRefused }
+        guard receipt.destinationObservationUnchanged else { throw RecoveryFailure.destinationChanged }
         let object: [String: Any] = [
             "schema": 2, "engine": "ParallelFileCarver", "execution": "in-process",
+            // The exclusive installation and its final checks can still fail.
+            "observationPhase": "beforeReceiptPublication",
             "allowedKinds": allowedKinds.map(\.rawValue).sorted(),
             "jobID": jobID.uuidString, "scanCompleted": receipt.scanCompleted,
             "candidateFiles": receipt.candidateFiles, "candidateBytes": receipt.candidateBytes,

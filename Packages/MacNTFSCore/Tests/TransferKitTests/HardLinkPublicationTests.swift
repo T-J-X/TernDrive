@@ -2,6 +2,7 @@ import CryptoKit
 import Darwin
 import DiskDomain
 import Foundation
+import Synchronization
 import Testing
 @testable import TransferKit
 
@@ -51,14 +52,15 @@ private final class HardLinkFixture {
     }
 
     func plan(_ coordinator: TransferCoordinator, source: URL,
-              conflicts: TransferConflictPolicy = .ask) async throws -> TransferPlan {
+              conflicts: TransferConflictPolicy = .ask,
+              publication: TransferPublication = .exclusiveHardLink) async throws -> TransferPlan {
         let captured = try await coordinator.captureDestination(at: destination, mount: mount)
-        let hardLink = TransferDestination(directory: captured.directory, mount: captured.mount,
-                                           policy: captured.policy, identity: captured.identity,
-                                           filesystem: captured.filesystem,
-                                           usesNativeCollisionLookup: captured.usesNativeCollisionLookup,
-                                           publication: .exclusiveHardLink)
-        return TransferPlan(sources: [source], destination: hardLink, conflicts: conflicts, verifyBytes: true)
+        let output = TransferDestination(directory: captured.directory, registration: captured.registration,
+                                         policy: captured.policy, identity: captured.identity,
+                                         filesystem: captured.filesystem,
+                                         usesNativeCollisionLookup: captured.usesNativeCollisionLookup,
+                                         publication: publication)
+        return TransferPlan(sources: [source], destination: output, conflicts: conflicts, verifyBytes: true)
     }
 
     func destinationNames() throws -> [String] {
@@ -81,6 +83,99 @@ private func hardLinkFileInfo(_ url: URL) throws -> stat {
 }
 
 struct HardLinkPublicationTests {
+    @Test func capturedPlanExpiresWhenTheSameMountReturns() async throws {
+        let fixture = try HardLinkFixture()
+        let coordinator = fixture.coordinator()
+        let plan = try await fixture.plan(coordinator, source: fixture.file())
+        let original = plan.destination.registration
+        #expect(coordinator.registration(for: fixture.mount) == original)
+        fixture.registry.update([])
+        fixture.registry.update([fixture.mount])
+        let current = try #require(coordinator.registration(for: fixture.mount))
+        #expect(current != original)
+        await #expect(throws: TransferFailure.identityChanged) { try await coordinator.copy(plan) }
+        #expect(try fixture.destinationNames().isEmpty)
+    }
+
+    @Test(arguments: [TransferPublication.exclusiveRename, .exclusiveHardLink])
+    func replacementAtTheLastPrepublicationCheckPreservesTheStagedFile(_ method: TransferPublication) async throws {
+        let fixture = try HardLinkFixture()
+        let registry = fixture.registry, mount = fixture.mount
+        let coordinator = fixture.coordinator { event in
+            if event.kind == .beforePublicationSystemCall {
+                registry.update([])
+                registry.update([mount])
+            }
+        }
+        let plan = try await fixture.plan(coordinator, source: fixture.file(), publication: method)
+        let receipt = try await coordinator.copy(plan)
+        #expect(receipt.copiedFiles == 0)
+        #expect(receipt.recentItems.last?.failure == .identityChanged)
+        let deferred = try #require(receipt.cleanupDeferred.first)
+        #expect(deferred.hasSuffix(".partial"))
+        #expect(try fixture.destinationNames() == [deferred])
+    }
+
+    @Test(arguments: [TransferPublication.exclusiveRename, .exclusiveHardLink], [false, true])
+    func replacementAfterPublicationCannotReportSuccess(_ method: TransferPublication, atLastCheck: Bool) async throws {
+        let fixture = try HardLinkFixture()
+        let registry = fixture.registry, mount = fixture.mount
+        let boundary: TransferCheckpoint.Kind = atLastCheck ? .afterPublication :
+            (method == .exclusiveHardLink ? .afterLink : .afterRename)
+        let coordinator = fixture.coordinator { event in
+            if event.kind == boundary {
+                registry.update([])
+                registry.update([mount])
+            }
+        }
+        let plan = try await fixture.plan(coordinator, source: fixture.file(), publication: method)
+        let receipt = try await coordinator.copy(plan)
+        #expect(receipt.copiedFiles == 0)
+        #expect(receipt.failedItems == 1)
+        #expect(receipt.recentItems.last?.failure == .publicationUncertain(path: "report.txt"))
+        #expect(receipt.cleanupDeferred.count == (method == .exclusiveHardLink && !atLastCheck ? 1 : 0))
+        let target = fixture.destination.appendingPathComponent("report.txt")
+        #expect(try Data(contentsOf: target) == Data("original bytes".utf8))
+    }
+
+    @Test(arguments: [TransferPublication.exclusiveRename, .exclusiveHardLink], [false, true])
+    func foldedNameAtPublicationPreservesBothWriters(_ method: TransferPublication, sameInode: Bool) async throws {
+        let fixture = try HardLinkFixture()
+        let input = try fixture.file()
+        let target = fixture.destination.appendingPathComponent("report.txt")
+        let alias = fixture.destination.appendingPathComponent("REPORT.TXT")
+        let other = try fixture.file("other", bytes: Data("other bytes".utf8))
+        let linkSource = sameInode ? target : other
+        let inserted = Mutex<Bool?>(nil)
+        let coordinator = fixture.coordinator { event in
+            guard event.kind == .afterPublication else { return }
+            let created = Darwin.link(linkSource.path, alias.path) == 0
+            guard created || errno == EEXIST else { throw TransferFS.failure("create folded-name competitor") }
+            inserted.withLock { $0 = created }
+        }
+        let plan = try await fixture.plan(coordinator, source: input, publication: method)
+        let receipt = try await coordinator.copy(plan)
+        let attempted = inserted.withLock { $0 }
+        let created = try #require(attempted)
+        #expect(try Data(contentsOf: target) == Data("original bytes".utf8))
+        #expect(try Data(contentsOf: other) == Data("other bytes".utf8))
+        #expect(receipt.cleanupDeferred.isEmpty)
+        if created {
+            #expect(receipt.copiedFiles == 0)
+            #expect(receipt.failedItems == 1)
+            #expect(receipt.recentItems.last?.failure == .publicationUncertain(path: "report.txt"))
+            #expect(receipt.recentItems.last?.sha256 == nil)
+            #expect(try fixture.destinationNames() == ["REPORT.TXT", "report.txt"])
+            #expect(try FileIdentity(hardLinkFileInfo(alias)) == FileIdentity(hardLinkFileInfo(linkSource)))
+        } else {
+            // Case-insensitive APFS already excludes the competitor by name.
+            #expect(receipt.copiedFiles == 1)
+            #expect(receipt.failedItems == 0)
+            #expect(try fixture.destinationNames() == ["report.txt"])
+            #expect(try FileIdentity(hardLinkFileInfo(alias)) == FileIdentity(hardLinkFileInfo(target)))
+        }
+    }
+
     @Test func `NTFS directory metadata follows the same omission policy as file metadata`() async throws {
         let fixture = try HardLinkFixture()
         let folder = fixture.source.appendingPathComponent("folder")
@@ -287,26 +382,51 @@ struct HardLinkPublicationTests {
         #expect(try Data(contentsOf: input) == Data("original bytes".utf8))
     }
 
-    @Test func `Cancellation after linking completes the published receipt and cleanup`() async throws {
+    @Test(arguments: [TransferCheckpoint.Kind.afterLink, .beforeTemporaryCleanup, .afterPublication])
+    func lateCancellationPreservesTheLastCompletedFile(_ boundary: TransferCheckpoint.Kind) async throws {
         let fixture = try HardLinkFixture()
         let input = try fixture.file()
+        let cancellationRequested = Mutex(false)
         let coordinator = fixture.coordinator { event in
-            if event.kind == .afterLink { throw TransferFailure.cancelled }
+            if event.kind == boundary {
+                cancellationRequested.withLock { $0 = true }
+                throw TransferFailure.cancelled
+            }
         }
         let plan = try await fixture.plan(coordinator, source: input)
 
         let receipt = try await coordinator.copy(plan)
 
+        let requested = cancellationRequested.withLock { $0 }
+        #expect(requested)
         #expect(receipt.copiedFiles == 1)
         #expect(receipt.failedItems == 0)
-        #expect(receipt.cancelled)
+        #expect(!receipt.cancelled)
+        #expect(receipt.itemCount == 1)
         #expect(receipt.cleanupDeferred.isEmpty)
         #expect(receipt.recentItems.first?.outcome == .copied)
         #expect(receipt.recentItems.first?.sha256 != nil)
-        #expect(receipt.recentItems.last?.failure == .cancelled)
+        #expect(receipt.recentItems.first?.failure == nil)
         #expect(try fixture.destinationNames() == ["report.txt"])
         #expect(try Data(contentsOf: fixture.destination.appendingPathComponent("report.txt")) == Data("original bytes".utf8))
         #expect(try Data(contentsOf: input) == Data("original bytes".utf8))
+    }
+
+    @Test func lateCancellationStopsBeforeTheNextFile() async throws {
+        let fixture = try HardLinkFixture()
+        let first = try fixture.file("first")
+        let second = try fixture.file("second")
+        let coordinator = fixture.coordinator { event in
+            if event.kind == .afterLink { throw TransferFailure.cancelled }
+        }
+        let captured = try await fixture.plan(coordinator, source: first)
+        let plan = TransferPlan(sources: [first, second], destination: captured.destination, verifyBytes: true)
+        let receipt = try await coordinator.copy(plan)
+        #expect(receipt.cancelled)
+        #expect(receipt.copiedFiles == 1)
+        #expect(receipt.recentItems.first?.outcome == .copied)
+        #expect(receipt.recentItems.last?.failure == .cancelled)
+        #expect(try fixture.destinationNames() == ["first"])
     }
 
     @Test func `Revocation after linking retains both names and reports uncertain publication`() async throws {

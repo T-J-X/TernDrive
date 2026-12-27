@@ -122,7 +122,7 @@ enum StorageAnalysisChecks {
         var rootInfo = stat()
         rootInfo.st_dev = 17
         rootInfo.st_ino = 11
-        return StorageFile(url: root.appendingPathComponent("observed-file"), bytes: UInt64(bytes), allocatedBytes: 4096,
+        return StorageFile(url: root.appendingPathComponent("observed-file", isDirectory: false), bytes: UInt64(bytes), allocatedBytes: 4096,
             fingerprint: StorageFingerprint(info), rootURL: root, rootNode: StorageNode(rootInfo), filesystem: FilesystemIdentity(statfs()))
     }
 
@@ -130,7 +130,8 @@ enum StorageAnalysisChecks {
         StorageAnalysisReport(roots: [root], totalBytes: file?.bytes ?? 0, allocatedBytes: file?.allocatedBytes ?? 0,
             fileCount: file == nil ? 0 : 1, examinedEntries: 1, skippedSymbolicLinks: 0, skippedHardLinks: 0,
             overlappingRoots: 0, largestFiles: file.map { [$0] } ?? [], largestFolders: [], duplicateGroups: [],
-            omittedDuplicateGroups: 0, issues: [], issueCount: 0, cancelled: cancelled, reachedEntryLimit: false)
+            omittedDuplicateGroups: 0, issues: [], issueCount: 0, cancelled: cancelled, reachedEntryLimit: false,
+            duplicateCheckRequested: true, duplicatePathLimitReached: false)
     }
 
     static func owner(_ probe: AnalysisBoundaryProbe) -> AppSession {
@@ -162,12 +163,16 @@ enum StorageAnalysisChecks {
         try require(token != nil && model.reportRunID == nil, "run and retained report IDs initially distinct")
         let progress = StorageAnalysisProgress(phase: "FAKE read", path: "FAKE path", examinedEntries: 1, uniqueFiles: 1, bytes: 512, hashedFiles: 0)
         await probe.sendProgress(progress)
+        await probe.sendProgress(.init(phase: "Delayed", path: "", examinedEntries: 0,
+                                       uniqueFiles: 0, bytes: 0, hashedFiles: 0))
+        try require(probe.progressDecisions == [true, false] && model.progress?.bytes == 512,
+                    "same-run progress cannot move cumulative counts backward")
         session.selection = .activity
         session.selection = .storageAnalysis
         try require(session.storageAnalysis === model && model.currentRunID == token && model.isRunning, "navigation preserves owner and exact token")
         try require(model.roots == [root] && model.progress?.bytes == 512, "navigation preserves scope and observed progress")
         model.start()
-        model.acceptFolders(.success([URL(fileURLWithPath: "/fixture-only/replacement")]))
+        model.acceptFolders(.success([URL(fileURLWithPath: "/fixture-only/replacement", isDirectory: true)]))
         try require(probe.scanStarts == 1 && model.roots == [root], "busy start and folder callback refused")
         probe.finishScan(.success(report()))
         await model.waitForAnalysis()
@@ -179,7 +184,7 @@ enum StorageAnalysisChecks {
         session.showActivityRecord(ActivityRecordKey(family: .analysis, runID: token!))
         try require(session.selection == .storageAnalysis && probe.scanStarts == 1, "current Activity navigation does not execute")
         await probe.sendProgress(StorageAnalysisProgress(phase: "FAKE late", path: "FAKE old", examinedEntries: 9, uniqueFiles: 9, bytes: 999, hashedFiles: 9))
-        try require(probe.progressDecisions == [true, false] && model.progress?.bytes == 512, "late completed-run progress refused")
+        try require(probe.progressDecisions == [true, false, false] && model.progress?.bytes == 512, "late completed-run progress refused")
         let historicalID = UUID()
         session.activity.observe(ActivityAdapters.requested(.analysis, runID: historicalID))
         session.showActivityRecord(ActivityRecordKey(family: .analysis, runID: historicalID))
@@ -201,6 +206,9 @@ enum StorageAnalysisChecks {
         probe.finishScan(.success(report()))
         await model.waitForAnalysis()
         try require(session.activity.records.count == 2 && model.reportRunID == model.currentRunID, "explicit second run retains distinct history")
+        model.reveal(file(), from: oldID)
+        try require(!model.isRevealing && probe.revealStarts == 0 && probe.finderCalls == 0 && model.errorMessage == nil,
+                    "an older row cannot target a replacement scan with identical file observations")
         await session.prepareToQuit()
         print("PASS replacement run/report IDs and old-generation progress refusal")
     }
@@ -214,7 +222,8 @@ enum StorageAnalysisChecks {
         model.cancel()
         await probe.waitForCancellation()
         try require(model.isRunning && model.isCancelling && !model.canAnalyze, "cancel waits for actual scan acknowledgement")
-        probe.finishScan(.success(report(cancelled: true)))
+        // A completed worker value may already be crossing the actor boundary when the user cancels.
+        probe.finishScan(.success(report()))
         await model.waitForAnalysis()
         try require(model.report?.partial == true && model.report?.cancelled == true && model.report?.fileCount == 1, "partial typed report preserves inspected results")
         try require(session.activity.records.first?.outcome == .cancelled, "cancelled never becomes clean analysis success")
@@ -234,8 +243,8 @@ enum StorageAnalysisChecks {
         await probe.waitForCancellation()
         try require(model.isClosing && model.isRunning && !finished, "app quit awaits suspended analysis")
         model.start()
-        model.acceptFolders(.success([URL(fileURLWithPath: "/fixture-only/quit-replacement")]))
-        model.reveal(file())
+        model.acceptFolders(.success([URL(fileURLWithPath: "/fixture-only/quit-replacement", isDirectory: true)]))
+        model.reveal(file(), from: model.reportRunID)
         try require(probe.scanStarts == 1 && probe.revealStarts == 0 && model.roots == [root], "closing start/folder/reveal admission refused")
         probe.finishScan(.success(report(cancelled: true)))
         await quit.value
@@ -266,17 +275,20 @@ enum StorageAnalysisChecks {
         let probe = AnalysisBoundaryProbe()
         let session = await completedOwner(probe)
         let model = session.storageAnalysis
-        model.reveal(file())
+        model.reveal(file(bytes: 513), from: model.reportRunID)
+        try require(!model.isRevealing && probe.revealStarts == 0 && probe.finderCalls == 0,
+                    "a reused inode and path with a different file observation cannot reach validation")
+        model.reveal(file(), from: model.reportRunID)
         await probe.waitForReveal()
-        model.reveal(file())
+        model.reveal(file(), from: model.reportRunID)
         model.start()
-        model.acceptFolders(.success([URL(fileURLWithPath: "/fixture-only/other")]))
+        model.acceptFolders(.success([URL(fileURLWithPath: "/fixture-only/other", isDirectory: true)]))
         try require(model.isRevealing && probe.revealStarts == 1 && probe.scanStarts == 1 && model.roots == [root], "owned Finder validation excludes competing reveal/start/folder replacement")
         probe.finishReveal(.success(file().url))
         await model.waitForReveal()
         try require(probe.finderCalls == 1 && !model.isRevealing && model.errorMessage == nil, "validated current file exactly one simulated Finder action")
         let foreign = file(inode: 99)
-        model.reveal(foreign)
+        model.reveal(foreign, from: model.reportRunID)
         try require(!model.isRevealing && probe.revealStarts == 1, "unretained file identity never reaches validation")
         await session.prepareToQuit()
         print("PASS current retained file validation, exactly-once fake Finder and identity/busy refusal")
@@ -288,10 +300,10 @@ enum StorageAnalysisChecks {
             let session = await completedOwner(probe)
             let model = session.storageAnalysis
             probe.finderAvailable = mode != 2
-            model.reveal(file())
+            model.reveal(file(), from: model.reportRunID)
             await probe.waitForReveal()
             if mode == 0 { probe.finishReveal(.failure(StorageAnalysisFailure.sourceChanged)) }
-            else if mode == 1 { probe.finishReveal(.success(URL(fileURLWithPath: "/fixture-only/wrong-file"))) }
+            else if mode == 1 { probe.finishReveal(.success(URL(fileURLWithPath: "/fixture-only/wrong-file", isDirectory: false))) }
             else { probe.finishReveal(.success(file().url)) }
             await model.waitForReveal()
             try require(probe.finderCalls == (mode == 2 ? 1 : 0), "changed/substituted file never reaches Finder")
@@ -306,7 +318,7 @@ enum StorageAnalysisChecks {
         let probe = AnalysisBoundaryProbe()
         let session = await completedOwner(probe)
         let model = session.storageAnalysis
-        model.reveal(file())
+        model.reveal(file(), from: model.reportRunID)
         await probe.waitForReveal()
         var finished = false
         let quit = Task { await session.prepareToQuit(); finished = true }
@@ -317,7 +329,7 @@ enum StorageAnalysisChecks {
         try require(finished && probe.finderCalls == 0 && !model.isRevealing, "cancelled/late validation cannot open Finder during quit")
         let secondProbe = AnalysisBoundaryProbe()
         let second = await completedOwner(secondProbe)
-        second.storageAnalysis.reveal(file())
+        second.storageAnalysis.reveal(file(), from: second.storageAnalysis.reportRunID)
         second.storageAnalysis.beginClosing()
         await second.prepareToQuit()
         try require(secondProbe.revealStarts == 0 && secondProbe.finderCalls == 0, "quit before reveal registration does not execute boundary")
@@ -328,7 +340,7 @@ enum StorageAnalysisChecks {
         let model = StorageAnalysisModel(isFixture: true)
         model.acceptFolders(.success([root]))
         model.start()
-        model.reveal(file())
+        model.reveal(file(), from: model.reportRunID)
         try require(!model.canAnalyze && model.currentRunID == nil && !model.isRunning && !model.isRevealing, "ordinary fixtures cannot reach real analysis/Finder boundary")
         await model.stop()
         print("PASS non-analysis fixture boundary closed without I/O")

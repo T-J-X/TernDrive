@@ -1,24 +1,13 @@
 import Darwin
 import Foundation
 
-struct FileIdentity: Sendable, Equatable {
-    let device: Int32
-    let inode: UInt64
-    let kind: UInt16
-
+extension FileIdentity {
     init(_ info: stat) {
-        device = info.st_dev
-        inode = info.st_ino
-        kind = info.st_mode & UInt16(S_IFMT)
+        self.init(device: info.st_dev, inode: info.st_ino, kind: info.st_mode & UInt16(S_IFMT))
     }
 }
 
-struct FilesystemIdentity: Sendable, Equatable {
-    let first: Int32
-    let second: Int32
-    let type: String
-    var discoveryID: String { "\(first):\(second)" }
-
+extension FilesystemIdentity {
     init(_ info: statfs) {
         first = info.f_fsid.val.0
         second = info.f_fsid.val.1
@@ -54,10 +43,10 @@ enum TransferFS {
     }
 
     static func mountPath(_ info: statfs) -> String {
-        withUnsafePointer(to: info.f_mntonname) { ptr in
-            ptr.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) {
-                String(cString: $0)
-            }
+        // Invalid or unterminated names cannot match an absolute mount path.
+        withUnsafeBytes(of: info.f_mntonname) { bytes in
+            guard let end = bytes.firstIndex(of: 0) else { return "" }
+            return String(validating: bytes[..<end], as: UTF8.self) ?? ""
         }
     }
 
@@ -148,9 +137,9 @@ enum TransferFS {
             if identity == target { return true }
             let parent = openat(current, "..", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
             guard parent >= 0 else { throw failure("open parent") }
-            let parentIdentity = FileIdentity(try info(parent))
             close(current)
             current = parent
+            let parentIdentity = FileIdentity(try info(current))
             if identity == parentIdentity { return false }
         }
         throw TransferFailure.tooDeep

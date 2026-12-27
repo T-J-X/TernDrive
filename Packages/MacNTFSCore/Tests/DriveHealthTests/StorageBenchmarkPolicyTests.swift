@@ -24,15 +24,18 @@ struct StorageBenchmarkPolicyTests {
                           owner: UInt32? = 501, access: MountAccessMode = .readWrite, fs: FilesystemKind = .hfsPlusJournaled,
                           volumeEpoch: UUID? = nil, health: VolumeHealth = .unknown,
                           free: UInt64? = StorageBenchmarkTarget.sampleBytes, unrelated: Bool = false,
-                          duplicate: Bool = false, protected: Bool = false) -> CatalogSnapshot {
-        let parent = DiskSnapshot(identity: disk, displayName: "Unrelated label", kind: .physical, geometry: geometry,
-                                  isInternal: internalDrive, isWritable: true, topologyComplete: true)
+                          duplicate: Bool = false, protected: Bool = false,
+                          name: String = "Drive", transport: String? = "USB", serial: String? = "fixture",
+                          encryption: VolumeEncryption = .none) -> CatalogSnapshot {
+        let parent = DiskSnapshot(identity: disk, displayName: name, kind: .physical, geometry: geometry,
+                                  isInternal: internalDrive, isWritable: true, transport: transport,
+                                  serialNumber: serial, topologyComplete: true)
         let node = DiskIdentity(helperEpoch: volumeEpoch ?? epoch, attachmentID: partitionID, generation: generation,
                                 bsdName: "disk17s1", registryEntryID: registry)
         let mount = MountIdentity(mountID: mountToken ?? mountID, generation: mountVersion, disk: node, filesystemID: id,
                                   mountPath: path, accessMode: access, ownerUserID: owner)
         let volume = VolumeSnapshot(filesystem: fs, label: "Other name", mount: mount, freeBytes: free,
-                                    health: health, encryption: .none)
+                                    health: health, encryption: encryption)
         let child = DiskSnapshot(identity: node, displayName: "Untitled", kind: .partition,
                                  parentIDs: [unrelated ? UUID() : diskID], geometry: geometry,
                                  isInternal: false, isWritable: true, volume: volume,
@@ -65,6 +68,7 @@ struct StorageBenchmarkPolicyTests {
 
     @Test func refusesUnknownUnsafeOrAmbiguousDestinations() throws {
         for invalid in [snapshot(stale: true), snapshot(protection: false), snapshot(internalDrive: true),
+                        snapshot(encryption: .unknown), snapshot(encryption: .encrypted),
                         snapshot(registry: 0), snapshot(mountVersion: 0), snapshot(id: "0:0"), snapshot(id: "name"),
                         snapshot(owner: nil), snapshot(owner: 502), snapshot(access: .readOnly),
                         snapshot(fs: .ntfs), snapshot(fs: .other), snapshot(health: .dirty), snapshot(health: .hibernated),
@@ -102,6 +106,42 @@ struct StorageBenchmarkPolicyTests {
                 try target.validate(bad, userID: uid, needsSpace: true)
             }
         }
+    }
+
+    @Test func inspectionAndReviewRequireTheSameHardwareObservation() async throws {
+        let baseline = snapshot()
+        let inspected = try DriveHealthPolicy.admit(disk, in: baseline)
+        let reviewed = try chosen()
+        let renamed = snapshot(free: 128 * 1_024 * 1_024, name: "Renamed")
+        try DriveHealthPolicy.revalidate(inspected, in: renamed)
+        try reviewed.revalidate(in: renamed, userID: uid)
+        for changed in [snapshot(transport: "Thunderbolt"), snapshot(transport: nil),
+                        snapshot(serial: "other"), snapshot(serial: nil)] {
+            #expect(throws: DriveHealthError.targetChanged) {
+                try DriveHealthPolicy.revalidate(inspected, in: changed)
+            }
+            for changeAt in [1, 2] {
+                let reads = Mutex(0), calls = Mutex(0)
+                let result = try? await reviewed.withCurrentMount(userID: uid, refresh: {
+                    let index = reads.withLock { $0 += 1; return $0 }
+                    return index == changeAt ? changed : baseline
+                }, operation: {
+                    calls.withLock { $0 += 1 }
+                    return 42
+                })
+                #expect(result == nil)
+                #expect(calls.withLock { $0 } == (changeAt == 1 ? 0 : 1))
+            }
+        }
+    }
+
+    @Test func canonicallyEquivalentSerialBytesCannotRebindAnObservation() throws {
+        let initial = snapshot(serial: "unit-\u{e9}")
+        let substituted = snapshot(serial: "unit-e\u{301}")
+        let inspected = try DriveHealthPolicy.admit(disk, in: initial)
+        let reviewed = try #require(StorageBenchmarkTarget.choices(for: disk, in: initial, userID: uid).first)
+        #expect(throws: DriveHealthError.targetChanged) { try DriveHealthPolicy.revalidate(inspected, in: substituted) }
+        #expect(throws: StorageBenchmarkError.targetChanged) { try reviewed.revalidate(in: substituted, userID: uid) }
     }
 
     @Test func staleSnapshotBeforeOrAfterTheOperationCannotReportSuccess() async throws {
@@ -146,13 +186,13 @@ struct StorageBenchmarkPolicyTests {
     }
 
     @Test func locationChecksRunWithoutOpeningAnyPaths() throws {
-        let native = URL(fileURLWithPath: "/Volumes/Data 1")
+        let native = URL(fileURLWithPath: "/Volumes/Data 1", isDirectory: true)
         #expect(try BenchmarkSample.components(native) == ["Volumes", "Data 1"])
-        let combining = URL(fileURLWithPath: "/Volumes/Data/\u{301}file")
+        let combining = URL(fileURLWithPath: "/Volumes/Data/\u{301}file", isDirectory: false)
         #expect(try BenchmarkSample.components(combining) == ["Volumes", "Data", "\u{301}file"])
         for path in ["/", "/dev", "/dev/\u{301}file", "/DeV/test", "/Volumes/../dev/disk8", "/a/./b", "/x\0suffix"] {
             #expect(throws: StorageBenchmarkError.invalidLocation) {
-                try BenchmarkSample.components(URL(fileURLWithPath: path))
+                try BenchmarkSample.components(URL(fileURLWithPath: path, isDirectory: false))
             }
         }
         for raw in ["file://host/share", "https://example.invalid/file", "file:///Volumes/sample?query"] {

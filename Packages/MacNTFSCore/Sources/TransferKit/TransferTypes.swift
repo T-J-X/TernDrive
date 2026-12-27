@@ -2,18 +2,54 @@ import DiskDomain
 import Foundation
 import Synchronization
 
+/// A process-local capability for one uninterrupted registration. A caller
+/// cannot construct, serialize or rebind it to a replacement attachment.
+public struct TransferMountRegistration: Sendable, Hashable {
+    public let mount: MountIdentity
+    private let lifetime = UUID()
+
+    fileprivate init(_ mount: MountIdentity) { self.mount = mount }
+
+    public func isCurrent(in registry: TransferMountRegistry) -> Bool {
+        registry.registration(for: mount) == self
+    }
+}
+
 /// Live discovery admission shared with the user-context worker. Removing a mount revokes its jobs.
 public final class TransferMountRegistry: Sendable {
-    private let mounts = Mutex<Set<MountIdentity>>([])
+    private let registrations = Mutex<[MountIdentity: TransferMountRegistration]>([:])
 
     public init() {}
 
-    public func update(_ currentMounts: [MountIdentity]) {
-        mounts.withLock { $0 = Set(currentMounts) }
+    public func update(_ currentMounts: [MountIdentity], revoking changed: Set<MountIdentity> = []) {
+        // Count all claims before filtering. Even a rejected row can shadow another
+        // mount by visible name, mount ID or filesystem ID.
+        let paths = Dictionary(grouping: currentMounts, by: \.mountPath)
+        let ids = Dictionary(grouping: currentMounts, by: \.mountID)
+        let filesystems = Dictionary(grouping: currentMounts, by: \.filesystemID)
+        let unique = currentMounts.filter {
+            paths[$0.mountPath]?.count == 1 && ids[$0.mountID]?.count == 1 &&
+                filesystems[$0.filesystemID]?.count == 1
+        }
+        registrations.withLock { previous in
+            var next: [MountIdentity: TransferMountRegistration] = [:]
+            next.reserveCapacity(unique.count)
+            for mount in unique {
+                let current = changed.contains(mount) ? nil : previous[mount]
+                next[mount] = current ?? TransferMountRegistration(mount)
+            }
+            previous = next
+        }
+    }
+
+    /// Stable while this exact mount is continuously and uniquely registered.
+    /// Removal or ambiguity ends that registration even if the same mount returns.
+    public func registration(for mount: MountIdentity) -> TransferMountRegistration? {
+        registrations.withLock { $0[mount] }
     }
 
     public func contains(_ mount: MountIdentity) -> Bool {
-        mounts.withLock { $0.contains(mount) }
+        registration(for: mount) != nil
     }
 }
 
@@ -35,14 +71,33 @@ enum TransferPath {
     }
 
     static func directoryComponents(_ url: URL) throws -> [String] {
-        let path = url.path.unicodeScalars
-        guard url.isFileURL, (url.host ?? "").isEmpty, url.user == nil, url.password == nil,
-              url.port == nil, url.query == nil, url.fragment == nil, path.first == "/",
-              !url.absoluteString.lowercased().contains("%00"),
-              !url.absoluteString.lowercased().contains("%2f") else { throw TransferFailure.invalidPath }
-        let parts = path.split(separator: "/").map(String.init).filter { $0 != "." }
+        guard let path = try? LocalFileURLSyntax.absolutePath(of: url) else { throw TransferFailure.invalidPath }
+        let parts = path.unicodeScalars.split(separator: "/").map(String.init).filter { $0 != "." }
         guard parts.first?.lowercased() != "dev", parts.allSatisfy(isComponent) else { throw TransferFailure.invalidPath }
         return parts
+    }
+
+    /// The catalog supplies an absolute POSIX path, never a URL or a path relative to this process.
+    static func mountDirectory(_ path: String) throws -> URL {
+        guard path.unicodeScalars.first == "/" else { throw TransferFailure.invalidPath }
+        let url = URL(filePath: path, directoryHint: .isDirectory)
+        let components = try directoryComponents(url)
+        guard ("/" + components.joined(separator: "/")).utf8.elementsEqual(path.utf8) else {
+            throw TransferFailure.invalidPath
+        }
+        return url
+    }
+
+    /// Check the original URL before Foundation can drop or lossily decode its final component.
+    static func sourceEntry(_ url: URL) throws -> (parent: URL, name: String) {
+        let parts = try directoryComponents(url)
+        guard let name = parts.last, name.utf8.elementsEqual(url.lastPathComponent.utf8) else {
+            throw TransferFailure.invalidPath
+        }
+        let parent = url.deletingLastPathComponent()
+        guard try directoryComponents(parent).elementsEqual(parts.dropLast(), by: { $0.utf8.elementsEqual($1.utf8) })
+        else { throw TransferFailure.invalidPath }
+        return (parent, name)
     }
 }
 
@@ -118,22 +173,37 @@ public struct TransferDestinationPolicy: Sendable, Equatable {
     }
 }
 
+/// Stored in a session receipt. Only the Darwin filesystem backend can capture a live identity.
+struct FileIdentity: Sendable, Equatable {
+    let device: Int32
+    let inode: UInt64
+    let kind: UInt16
+}
+
+struct FilesystemIdentity: Sendable, Equatable {
+    let first: Int32
+    let second: Int32
+    let type: String
+    var discoveryID: String { "\(first):\(second)" }
+}
+
 #if !os(Linux) // Captured identities depend on the Darwin filesystem backend.
 /// A captured directory identity; creation is only possible through the coordinator's checked capture.
 public struct TransferDestination: Sendable {
     public let directory: URL
-    public let mount: MountIdentity
+    public let registration: TransferMountRegistration
+    public var mount: MountIdentity { registration.mount }
     public let policy: TransferDestinationPolicy
     let identity: FileIdentity
     let filesystem: FilesystemIdentity
     let usesNativeCollisionLookup: Bool
     let publication: TransferPublication
 
-    init(directory: URL, mount: MountIdentity, policy: TransferDestinationPolicy,
+    init(directory: URL, registration: TransferMountRegistration, policy: TransferDestinationPolicy,
          identity: FileIdentity, filesystem: FilesystemIdentity, usesNativeCollisionLookup: Bool,
          publication: TransferPublication = .exclusiveRename) {
         self.directory = directory
-        self.mount = mount
+        self.registration = registration
         self.policy = policy
         self.identity = identity
         self.filesystem = filesystem
@@ -215,4 +285,12 @@ public struct TransferReceipt: Sendable {
     public let itemCount: Int
     public let journalURL: URL
     public let cleanupDeferred: [String]
+
+    /// A late partial result can still explain what was preserved. A fresh
+    /// success requires the original job, destination and live selection.
+    public func matches(jobID expectedID: UUID, destination expectedMount: MountIdentity,
+                        selectionCurrent: Bool) -> Bool {
+        jobID == expectedID && destination == expectedMount &&
+            (selectionCurrent || cancelled || failedItems > 0 || skippedItems > 0)
+    }
 }

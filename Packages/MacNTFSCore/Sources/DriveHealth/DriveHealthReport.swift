@@ -64,7 +64,31 @@ public struct DriveHealthReport: Codable, Sendable, Equatable {
         try validate()
     }
 
-    /// Enforces transport bounds even when decoding a response rather than constructing one locally.
+    /// Evidence for offering a review only. Selection, mount checks and explicit consent remain separate.
+    public var permitsBenchmarkReview: Bool {
+        outcome == .reported && assessment == .passed && !hasHealthWarnings
+    }
+
+    /// ATA vendor context alone does not indicate a health problem.
+    public var hasHealthWarnings: Bool {
+        displayWarnings.contains(where: { $0 != .vendorSpecificAttributes })
+    }
+
+    /// Keep the UI and review policy consistent even for a report that omits a warning label.
+    public var displayWarnings: [DriveHealthWarning] {
+        var result = warnings
+        func include(_ warning: DriveHealthWarning) {
+            if !result.contains(warning) { result.append(warning) }
+        }
+        if !attributes.isEmpty { include(.vendorSpecificAttributes) }
+        if attributes.contains(where: { $0.failure == .unknown }) { include(.partialData) }
+        if attributes.contains(where: { $0.failure == .historical }) { include(.historicalAttributeFailure) }
+        if (percentageUsed ?? 0) >= 100 { include(.enduranceExceeded) }
+        if (criticalWarningBits ?? 0) != 0 { include(.criticalWarning) }
+        return result
+    }
+
+    /// Enforces transport bounds and rejects a pass contradicted by the report itself.
     public func validate() throws {
         guard providerVersion.utf8.count <= 64, !providerVersion.contains(where: \.isNewline),
               observedAt.timeIntervalSince1970.isFinite, attributes.count <= 64,
@@ -77,6 +101,11 @@ public struct DriveHealthReport: Codable, Sendable, Equatable {
               outcome == .reported || (assessment == .unknown && temperatureCelsius == nil && powerOnHours == nil &&
                   powerCycleCount == nil && percentageUsed == nil && availableSparePercent == nil &&
                   criticalWarningBits == nil && attributes.isEmpty) else { throw DriveHealthError.invalidReport }
+        if assessment == .passed {
+            guard (criticalWarningBits ?? 0) == 0, !attributes.contains(where: { $0.failure == .current }),
+                  warnings.allSatisfy({ $0 == .vendorSpecificAttributes || $0 == .historicalAttributeFailure ||
+                      $0 == .enduranceExceeded }) else { throw DriveHealthError.invalidReport }
+        }
     }
 
     private enum CodingKeys: String, CodingKey {
