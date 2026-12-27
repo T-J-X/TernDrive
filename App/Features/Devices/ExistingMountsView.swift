@@ -75,21 +75,22 @@ private struct ExistingMountTargetRow: View {
     let model: ExistingMounts
 
     var body: some View {
+        let presentation = model.mountPresentation(for: target)
         HStack(spacing: 12) {
             FilesystemDriveIcon(filesystem: target.disk.volume?.filesystem)
             VStack(alignment: .leading, spacing: 4) {
                 Text(target.disk.displayName).fontWeight(.medium)
                 Text("\(target.disk.volume?.filesystem.rawValue ?? "") · \(target.disk.identity.bsdName)")
                     .font(.caption).foregroundStyle(.secondary)
-                if let reason = model.mountUnavailableReason(for: target) {
-                    Text(reason)
+                if let message = presentation.message {
+                    Text(message)
                         .font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("mounts.target-readiness.\(target.disk.identity.bsdName)")
                 }
             }
             Spacer()
             Button(target.disk.volume?.filesystem == .ntfs ? "Mount Writable…" : "Mount Read-Only…") { model.mount(target) }
-                .disabled(!model.canMount(target))
+                .disabled(!presentation.canMount)
                 .accessibilityIdentifier("mounts.mount.\(target.disk.identity.bsdName)")
         }
     }

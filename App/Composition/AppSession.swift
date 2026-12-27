@@ -130,13 +130,6 @@ extension ActivityFamily {
     }
 }
 
-enum FinderTargetObservation {
-    static func isCurrent(node: DiskSnapshot, mount: MountIdentity, in snapshot: CatalogSnapshot) -> Bool {
-        snapshot.observationsCurrent && mount.disk == node.identity &&
-            snapshot.disk(id: node.id)?.identity == node.identity && snapshot.disk(id: node.id)?.volume?.mount == mount
-    }
-}
-
 @MainActor
 @Observable
 final class AppSession: Equatable {
@@ -159,6 +152,7 @@ final class AppSession: Equatable {
     private(set) var fixtureFinderOpenCount = 0
     private(set) var fixtureFinderVerificationPending = false
     private var isClosing = false
+    @ObservationIgnored private var finderMountOpener = FinderMountOpener.disabled
     var selection: SidebarSelection? {
         didSet {
             guard selection != oldValue else { return }
@@ -267,13 +261,8 @@ final class AppSession: Equatable {
             guard let toolCatalog else { throw CancellationError() }
             return try await toolCatalog.inspectHealth(identity)
         }, snapshot: { [weak toolCatalog] identity in
-            guard let toolCatalog, !toolCatalog.isInspectingHealth,
-                  toolCatalog.selectedDevice?.identity == identity else { throw StorageBenchmarkError.targetChanged }
-            let snapshot = try await toolCatalog.currentSnapshot()
-            guard !Task.isCancelled, toolCatalog.selectedDevice?.identity == identity else {
-                throw StorageBenchmarkError.targetChanged
-            }
-            return snapshot
+            guard let toolCatalog else { throw StorageBenchmarkError.targetChanged }
+            return try await toolCatalog.benchmarkSnapshot(for: identity)
         }, benchmark: { target, refresh, progress in
             try await StorageBenchmarkEngine.run(reviewed: target, refresh: refresh, progress: progress)
         })
@@ -283,6 +272,13 @@ final class AppSession: Equatable {
             history: backupHistoryFixtureModel, fixtureResult: backupFixtureBoundary, fixtureProgressHandled: backupProgressHandled)
         operations = HelperOperations(transfers: transferModel, fixture: selectedFixture)
         existingMounts = ExistingMounts(transfers: transferModel, fixture: selectedFixture)
+        finderMountOpener = FinderMountOpener(isAllowed: { [weak self] in
+            guard let self else { return false }
+            return !self.isFixture && !self.isClosing
+        }, open: { NSWorkspace.shared.open($0) })
+        operations.finderMountOpener = finderMountOpener
+        existingMounts.finderMountOpener = finderMountOpener
+        bitlocker.finderMountOpener = finderMountOpener
         driveHealth.benchmarkPermitted = { [weak self] identity in
             guard let self, !isFixture, !isClosing, toolDevices.selectedDevice?.identity == identity,
                   !toolDevices.isRefreshing, !toolDevices.isInspectingHealth else { return false }
@@ -316,7 +312,7 @@ final class AppSession: Equatable {
         }
         backups.existingMountBlocksCopy = { [weak self] in
             guard let self else { return true }
-            return bootMedia.blocksDiskOperations || existingMounts.blocksCopy || bitlocker.blocksCopy || transfers.diskOperationBlocksCopy ||
+            return isClosing || bootMedia.blocksDiskOperations || existingMounts.blocksCopy || bitlocker.blocksCopy || transfers.diskOperationBlocksCopy ||
                 ejectReview != nil || volumeOperation != nil || pendingEjectRecovery != nil || pendingVolumeRecovery != nil
         }
         bitlocker.otherOperationPending = { [weak self] in
@@ -419,7 +415,7 @@ final class AppSession: Equatable {
         transferModel.activityObserver = { [weak history] in history?.observe($0) }
         backups.activityObserver = { [weak history] in history?.observe($0) }
         recovery.activityObserver = { [weak history] in history?.observe($0) }
-        storageAnalysis.activityObserver = { [weak history] in history?.observe($0) }
+        storageAnalysis.activityObserver = { [weak history] in history?.observe(ActivityAdapters.analysis($0)) }
         operations.activityReceiptsChanged(operations.receipts)
         existingMounts.activityReceiptsChanged(existingMounts.receipts)
         bootMedia.activityReceiptsChanged(bootMedia.receipts)
@@ -476,40 +472,50 @@ final class AppSession: Equatable {
         existingMounts.targets.first { CatalogPresentation.selectionID($0.disk.identity) == volumeID }
     }
 
-    func canOpenVolumeInFinder(_ volumeID: String) -> Bool {
-        guard (!isFixture || finderFixture != nil), !isClosing, !isOpeningFinder, let snapshot = currentCatalog,
-              snapshot.observationsCurrent else { return false }
-        guard let node = snapshot.disks.first(where: {
-            CatalogPresentation.selectionID($0.identity) == volumeID
-        }), let mount = node.volume?.mount, mount.disk == node.identity else { return false }
-        if let receipt = existingMounts.receipts.first(where: { $0.status?.mount?.mountPath == mount.mountPath }) {
-            return existingMounts.canOpen(receipt)
+    private func finderRoute(for mount: MountIdentity) -> FinderTargetObservation.Route? {
+        var claims: [FinderTargetObservation.Claim] = []
+        for receipt in existingMounts.receipts {
+            guard let status = receipt.status, !status.phase.hasReleasedResources,
+                  let claimed = status.mount else { continue }
+            claims.append(.init(route: .existing(receipt.id), mount: claimed, available: existingMounts.canOpen(receipt)))
         }
-        if let receipt = bitlocker.receipts.first(where: { $0.status?.mount?.mountPath == mount.mountPath }) {
-            return bitlocker.canOpen(receipt)
+        for receipt in bitlocker.receipts {
+            guard let status = receipt.status, !BitLockerUnlockModel.released(status.phase),
+                  let claimed = status.mount else { continue }
+            claims.append(.init(route: .bitlocker(receipt.id), mount: claimed, available: bitlocker.canOpen(receipt)))
         }
-        return true
+        return FinderTargetObservation.route(for: mount, claims: claims)
     }
+
+    private func finderTarget(_ volumeID: String) -> (DiskSnapshot, MountIdentity, FinderTargetObservation.Route)? {
+        guard (!isFixture || finderFixture != nil), !isClosing, !isOpeningFinder,
+              let snapshot = currentCatalog, let node = snapshot.disks.first(where: {
+                  CatalogPresentation.selectionID($0.identity) == volumeID
+              }), let mount = node.volume?.mount, finderTargetIsCurrent(node: node, mount: mount, in: snapshot),
+              let route = finderRoute(for: mount) else { return nil }
+        return (node, mount, route)
+    }
+
+    func canOpenVolumeInFinder(_ volumeID: String) -> Bool { finderTarget(volumeID) != nil }
 
     func openVolumeInFinder(_ volumeID: String) {
         guard !isOpeningFinder, !isClosing else { return }
         finderMessageOwner = .direct
         directFinderMessage = nil
-        guard canOpenVolumeInFinder(volumeID), let node = currentCatalog?.disks.first(where: {
-            CatalogPresentation.selectionID($0.identity) == volumeID
-        }), let mount = node.volume?.mount else {
+        guard let (node, mount, route) = finderTarget(volumeID) else {
             directFinderMessage = "This volume changed or is no longer mounted. Reconnect it and try again."
             return
         }
-        if let receipt = existingMounts.receipts.first(where: { $0.status?.mount?.mountPath == mount.mountPath }) {
+        switch route {
+        case .existing(let id):
             finderMessageOwner = .existingMount
-            existingMounts.openInFinder(receipt.id)
+            existingMounts.openInFinder(id)
             return
-        }
-        if let receipt = bitlocker.receipts.first(where: { $0.status?.mount?.mountPath == mount.mountPath }) {
+        case .bitlocker(let id):
             finderMessageOwner = .bitlocker
-            bitlocker.openInFinder(receipt.id)
+            bitlocker.openInFinder(id)
             return
+        case .direct: break
         }
         isOpeningFinder = true
         finderTask = Task { [weak self] in
@@ -526,7 +532,8 @@ final class AppSession: Equatable {
             guard !Task.isCancelled, !isClosing,
                   finderTargetIsCurrent(node: node, mount: mount, in: fresh),
                   await finderMountIsCurrent(mount), !Task.isCancelled, !isClosing,
-                  let currentCatalog, finderTargetIsCurrent(node: node, mount: mount, in: currentCatalog) else {
+                  let currentCatalog, finderTargetIsCurrent(node: node, mount: mount, in: currentCatalog),
+                  finderRoute(for: mount) == .direct else {
                 directFinderMessage = "This volume changed or is no longer mounted. Reconnect it and try again."
                 return
             }
@@ -536,7 +543,7 @@ final class AppSession: Equatable {
                 fixtureFinderOpenCount += 1
                 opened = mode != .failed
             } else {
-                opened = NSWorkspace.shared.open(URL(fileURLWithPath: mount.mountPath, isDirectory: true))
+                opened = finderMountOpener.openVerified(mount)
             }
             if !opened {
                 directFinderMessage = "Finder could not open this volume. Check that it is still connected."
@@ -547,6 +554,7 @@ final class AppSession: Equatable {
     private enum FinderFixture: String {
         case success = "finderSuccess", failed = "finderFailed", replaced = "finderReplaced"
         case unavailable = "finderUnavailable", pending = "finderPending"
+        case readOnlyNTFS = "finderReadOnlyNTFS"
     }
 
     private var finderFixture: FinderFixture? { fixture.flatMap(FinderFixture.init(rawValue:)) }
@@ -557,8 +565,12 @@ final class AppSession: Equatable {
     }
 
     private func fixtureFinderCatalog(_ mode: FinderFixture) -> CatalogSnapshot {
-        CatalogPresentation.readinessFixtureCatalog(mode == .replaced ? "readinessReplaced" :
-            mode == .unavailable ? "readinessStale" : "readinessNative")
+        switch mode {
+        case .replaced: CatalogPresentation.readinessFixtureCatalog("readinessReplaced")
+        case .unavailable: CatalogPresentation.readinessFixtureCatalog("readinessStale")
+        case .readOnlyNTFS: CatalogPresentation.readinessFixtureCatalog("readinessNTFSReadOnly")
+        case .success, .failed, .pending: CatalogPresentation.readinessFixtureCatalog("readinessNative")
+        }
     }
 
     private func finderMountIsCurrent(_ mount: MountIdentity) async -> Bool {
@@ -598,18 +610,18 @@ final class AppSession: Equatable {
 
     /// Only an explicitly selected, current volume may supply a header.
     /// Display identifiers are opaque and never become device paths.
-    var selectedFATInspection: FATInspectionRequest? {
-        guard !isFixture, !isClosing, let selected = selectedVolume, selected.filesystemKind.isFATVariant,
+    var selectedBootInspection: BootInspectionRequest? {
+        guard !isFixture, !isClosing, let selected = selectedVolume, selected.filesystemKind.supportsBootInspection,
               let currentCatalog, let node = currentCatalog.disks.first(where: {
                   CatalogPresentation.selectionID($0.identity) == selected.id
               }), node.volume?.filesystem == selected.filesystemKind else { return nil }
-        return FATInspectionRequest(target: node.identity, in: currentCatalog)
+        return BootInspectionRequest(target: node.identity, in: currentCatalog)
     }
 
-    func inspectFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? {
-        guard selectedFATInspection == request, !Task.isCancelled else { return nil }
-        let result = await catalog.inspectFAT(request)
-        guard selectedFATInspection == request, !Task.isCancelled else { return nil }
+    func inspectBoot(_ request: BootInspectionRequest) async -> InspectedBootHeader? {
+        guard selectedBootInspection == request, !Task.isCancelled else { return nil }
+        let result = await catalog.inspectBoot(request)
+        guard selectedBootInspection == request, !Task.isCancelled else { return nil }
         return result
     }
 
@@ -653,10 +665,11 @@ final class AppSession: Equatable {
         let destinations = CatalogPresentation.mergedDestinations(
             native: nativeTransferDestinations, helper: helperTransferDestination, existing: existingTransferDestinations)
         // Revoke the worker's authority before cancelling or changing presentation.
-        mountRegistry.update(destinations.map(\.mount))
+        let changed = TransferDestinationChoice.changedBindings(from: transfers.destinations, to: destinations)
+        mountRegistry.update(destinations.map(\.mount), revoking: changed)
         transfers.updateDestinations(destinations)
         backups.updateDestinations(destinations)
-        recovery.updateDestinations(destinations)
+        recovery.updateDestinations(destinations, catalog: currentCatalog)
     }
 
     /// Keep write admission closed until the underlying file workers finish cancelling.
@@ -668,6 +681,7 @@ final class AppSession: Equatable {
         isClosing = true
         driveHealth.stop()
         transfers.beginClosing()
+        backups.beginClosing()
         recovery.beginClosing()
         storageAnalysis.beginClosing()
         if let recoveryFixtureEarlierQuit { await recoveryFixtureEarlierQuit() }
@@ -746,16 +760,11 @@ final class AppSession: Equatable {
         return currentCatalog?.disks.first { CatalogPresentation.selectionID($0.identity) == volume.id }
     }
 
-    private func transferDestination(for node: DiskSnapshot) -> TransferDestinationChoice? {
-        if let exact = transfers.destinations.first(where: { $0.mount.disk == node.identity }) { return exact }
-        guard let observed = node.volume?.mount else { return nil }
-        // This selects presentation only; every helper destination is authenticated again before capture.
-        let matches = transfers.destinations.filter {
-            ($0.freshNTFS != nil || $0.existingNTFS != nil) && $0.mount.filesystemID == observed.filesystemID &&
-            $0.mount.mountPath == observed.mountPath && $0.mount.accessMode == observed.accessMode &&
-            $0.mount.ownerUserID == observed.ownerUserID
-        }
-        return matches.count == 1 ? matches.first : nil
+    private func transferDestination(for node: DiskSnapshot, in snapshot: CatalogSnapshot,
+                                     decision: EligibilityDecision) -> TransferDestinationChoice? {
+        guard let physicalID = decision.physicalDiskID, let physical = snapshot.disk(id: physicalID),
+              physical.kind == .physical else { return nil }
+        return TransferDestinationChoice.selected(for: node, physical: physical.identity, among: transfers.destinations)
     }
 
     var canCopyToSelectedVolume: Bool {
@@ -788,11 +797,14 @@ final class AppSession: Equatable {
         if !decision.reasons.isDisjoint(with: [.internalMedia, .protectedStorage, .invalidGraph, .unsupportedTopology, .incompleteTopology]) {
             return .protectedStorage
         }
+        if !decision.reasons.isDisjoint(with: [.mountChanged, .staleObservation]) { return .staleMount }
         if mount.accessMode != .readWrite { return .readOnly }
         if !decision.reasons.subtracting([.unsupportedFilesystem]).isEmpty { return .protectedStorage }
-        if let destination = transferDestination(for: node) { return transfers.readiness(for: destination) }
+        if let destination = transferDestination(for: node, in: snapshot, decision: decision) {
+            return transfers.readiness(for: destination)
+        }
         if node.volume?.filesystem == .ntfs { return .ntfsNotCaptured }
-        return .unsupported
+        return decision.isEligible ? .staleMount : .unsupported
     }
 
     func chooseSourcesForSelectedVolume() {
@@ -802,8 +814,10 @@ final class AppSession: Equatable {
 
     func chooseSourcesForVolume(_ volumeID: String) {
         guard copyReadiness(for: volumeID).canChooseSources,
-              let node = currentCatalog?.disks.first(where: { CatalogPresentation.selectionID($0.identity) == volumeID }),
-              let destination = transferDestination(for: node) else { return }
+              let snapshot = currentCatalog,
+              let node = snapshot.disks.first(where: { CatalogPresentation.selectionID($0.identity) == volumeID }),
+              let mount = node.volume?.mount, let destination = transferDestination(for: node, in: snapshot,
+                  decision: CopyDestinationPolicy.evaluate(mount: mount, in: snapshot)) else { return }
         transfers.selectedDestinationID = destination.id
         selection = .transfers
         if !isFixture { transfers.chooseSources() }
@@ -1075,7 +1089,8 @@ final class AppSession: Equatable {
             return
         }
         if TransferResultsFixture(rawValue: name) != nil || finderFixture != nil {
-            let snapshot = CatalogPresentation.readinessFixtureCatalog("readinessNative")
+            let snapshot = CatalogPresentation.readinessFixtureCatalog(
+                finderFixture == .readOnlyNTFS ? "readinessNTFSReadOnly" : "readinessNative")
             currentCatalog = snapshot
             updateDevices(CatalogPresentation.devices(from: snapshot))
             nativeTransferDestinations = CatalogPresentation.destinations(from: snapshot)
@@ -1135,7 +1150,7 @@ final class AppSession: Equatable {
             let epoch = UUID()
             let physical = DiskIdentity(helperEpoch: epoch, attachmentID: UUID(), generation: 1, bsdName: "disk80", registryEntryID: 800)
             let partition = DiskIdentity(helperEpoch: epoch, attachmentID: UUID(), generation: 1, bsdName: "disk80s1", registryEntryID: 801)
-            let mount = MountIdentity(mountID: UUID(), generation: 1, disk: partition, filesystemID: "fixture", mountPath: "/Volumes/Fixture Travel", accessMode: .readWrite)
+            let mount = MountIdentity(mountID: UUID(), generation: 1, disk: partition, filesystemID: "81:1", mountPath: "/Volumes/Fixture Travel", accessMode: .readWrite)
             let snapshot = CatalogSnapshot(revision: 1, disks: [
                 DiskSnapshot(identity: physical, displayName: "Fixture USB Drive", kind: .physical,
                     geometry: DiskGeometry(sizeBytes: 64_000_000_000, logicalSectorSize: 512, physicalSectorSize: 512),

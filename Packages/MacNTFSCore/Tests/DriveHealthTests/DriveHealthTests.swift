@@ -105,6 +105,27 @@ private func decode(_ fields: String, exit: Int32 = 0) throws -> DriveHealthRepo
             .init(revision: 1, disks: disks, protectionComplete: true, observationsCurrent: current)
         }
         let original = try DriveHealthPolicy.admit(target, in: catalog([disk()]))
+        let unversioned = DiskIdentity(helperEpoch: target.helperEpoch, attachmentID: target.attachmentID,
+                                       generation: 0, bsdName: target.bsdName, registryEntryID: 9001)
+        #expect(throws: DriveHealthError.targetIneligible) {
+            try DriveHealthPolicy.admit(unversioned, in: catalog([disk(identity: unversioned)]))
+        }
+        for duplicate in [target,
+                          DiskIdentity(helperEpoch: target.helperEpoch, attachmentID: UUID(), generation: 1,
+                                       bsdName: target.bsdName, registryEntryID: 9002),
+                          DiskIdentity(helperEpoch: target.helperEpoch, attachmentID: UUID(), generation: 1,
+                                       bsdName: "disk92", registryEntryID: target.registryEntryID),
+                          DiskIdentity(helperEpoch: target.helperEpoch, attachmentID: target.attachmentID,
+                                       generation: 2, bsdName: "disk92", registryEntryID: 9002)] {
+            #expect(throws: DriveHealthError.targetIneligible) {
+                try DriveHealthPolicy.admit(target, in: catalog([disk(), disk(identity: duplicate)]))
+            }
+        }
+        let malformed = DiskIdentity(helperEpoch: target.helperEpoch, attachmentID: target.attachmentID,
+                                     generation: 1, bsdName: "disk91\n", registryEntryID: 9001)
+        #expect(throws: DriveHealthError.targetIneligible) {
+            try DriveHealthPolicy.admit(malformed, in: catalog([disk(identity: malformed)]))
+        }
         for denied in [disk(internalMedia: true), disk(internalMedia: nil), disk(kind: .virtual),
                        disk(protection: [.startup])] {
             #expect(throws: DriveHealthError.targetIneligible) { try DriveHealthPolicy.admit(target, in: catalog([denied])) }

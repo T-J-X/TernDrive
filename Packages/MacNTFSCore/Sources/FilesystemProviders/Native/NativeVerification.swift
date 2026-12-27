@@ -26,7 +26,7 @@ public struct NativeVolumeProbe: Sendable, Equatable {
         guard data.count <= 1_048_576 else { throw NativeProbeError.oversized }
         let info = try PropertyListDecoder().decode(Info.self, from: data)
         guard info.device.utf8.count <= 64,
-              info.device.range(of: #"^disk[0-9]+(?:s[0-9]+)*$"#, options: .regularExpression) != nil,
+              info.device.range(of: #"^disk[0-9]+(?:s[0-9]+)*\z"#, options: .regularExpression) != nil,
               [info.filesystem, info.label, info.mount].compactMap({ $0 }).allSatisfy({ $0.utf8.count <= 4_096 }) else {
             throw NativeProbeError.malformed
         }

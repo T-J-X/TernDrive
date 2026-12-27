@@ -7,6 +7,11 @@ struct FinderVolumeSelectionTests {
     @Test func `One local volume URL remains advisory`() throws {
         let path = try FinderVolumeSelectionPolicy.candidatePath(from: [URL(string: "file:///Volumes/Media%20Drive/")!])
         #expect(path == "/Volumes/Media Drive")
+        let localhost = try #require(URL(string: "file://localhost/Volumes/Media%252FDrive"))
+        #expect(try FinderVolumeSelectionPolicy.candidatePath(from: [localhost]) == "/Volumes/Media%2FDrive")
+        let combining = try #require(URL(string: "file:///Volumes/%CC%81Media/"))
+        let name = try FinderVolumeSelectionPolicy.candidatePath(from: [combining])
+        #expect(name.utf8.elementsEqual("/Volumes/\u{301}Media".utf8))
     }
 
     @Test func `Multiple and absent selections are refused`() {
@@ -19,16 +24,22 @@ struct FinderVolumeSelectionTests {
     }
 
     @Test(arguments: ["https://example.com/Volumes/Media", "file://server/Volumes/Media",
-                      "file:///Volumes/Media?other=1", "file:///Volumes/Media#fragment"])
+                      "smb://server/Volumes/Media", "s3://bucket/Volumes/Media",
+                      "file://%FF/Volumes/Media", "file://%FF@/Volumes/Media", "file://:/Volumes/Media",
+                      "file://localhost:999999999999999999999999/Volumes/Media",
+                      "file:///Volumes/Media?other=1", "file:///Volumes/Media#fragment",
+                      "file:///Volumes/Media?%FF", "file:///Volumes/Media#%FF"])
     func `Remote URLs and URL parameters are refused`(value: String) {
+        guard let url = URL(string: value) else { return } // Some parsers reject malformed input up front.
         #expect(throws: FinderVolumeSelectionFailure.invalidURL) {
-            try FinderVolumeSelectionPolicy.candidatePath(from: [URL(string: value)!])
+            try FinderVolumeSelectionPolicy.candidatePath(from: [url])
         }
     }
 
     @Test(arguments: ["file:///", "file:///Volumes/", "file:///tmp/Media", "file:///Volumes/Media/../Other",
                       "file:///Volumes/Media/./Other", "file:///Volumes//Media", "file:///Volumes/Media%00Other",
-                      "file:///Volumes/Media%2fOther", "file:///Volumes/Media/../%CC%81Other",
+                      "file:///Volumes/Media%2fOther", "file:///Volumes/Media%FF", "file:////Volumes/Media",
+                      "file:///Volumes/Media/../%CC%81Other",
                       "file:///Volumes/Media/./%CC%81Other", "file:///Volumes/Media//%CC%81Other"])
     func `Noncanonical paths do not become different selections`(value: String) {
         #expect(throws: FinderVolumeSelectionFailure.invalidPath) {
@@ -57,6 +68,23 @@ struct FinderVolumeSelectionTests {
         let fixture = FinderSelectionFixture()
         #expect(throws: FinderVolumeSelectionFailure.notMountedVolume) {
             try FinderVolumeSelectionPolicy.select(fixture.request(filesystemID: "103:9"), in: fixture.catalog(), now: fixture.now)
+        }
+    }
+
+    @Test func `Equivalent Unicode spelling cannot substitute for the observed mount path`() throws {
+        let fixture = FinderSelectionFixture()
+        let path = "/Volumes/Café"
+        let other = "/Volumes/Cafe\u{301}"
+        let catalog = fixture.catalog(volume: fixture.volume(path: path))
+        let selected = try FinderVolumeSelectionPolicy.select(fixture.request(path: path), in: catalog, now: fixture.now)
+        #expect(selected.volume.identity == fixture.volume().identity)
+        #expect(throws: FinderVolumeSelectionFailure.notMountedVolume) {
+            try FinderVolumeSelectionPolicy.select(fixture.request(path: other), in: catalog, now: fixture.now)
+        }
+        let duplicate = fixture.volume(path: other, filesystemID: "103:9", sibling: true)
+        #expect(throws: FinderVolumeSelectionFailure.ambiguousVolume) {
+            try FinderVolumeSelectionPolicy.select(fixture.request(path: path),
+                in: fixture.catalog(volume: fixture.volume(path: path), extra: [duplicate]), now: fixture.now)
         }
     }
 

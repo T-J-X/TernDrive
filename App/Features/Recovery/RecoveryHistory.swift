@@ -30,6 +30,7 @@ enum RecoveryHistoryFailure: String, Error, Codable, Sendable, CaseIterable {
         }
     }
 
+    #if os(macOS)
     var message: LocalizedStringResource {
         switch self {
         case .alreadyRunning: "Another recovery run was observed. Review its current owning surface; history cannot restart it."
@@ -50,6 +51,7 @@ enum RecoveryHistoryFailure: String, Error, Codable, Sendable, CaseIterable {
         case .unknownDetailsOmitted: "An unclassified failure was observed. Free-form details were omitted; publication and totals remain unknown."
         }
     }
+    #endif
 }
 
 struct RecoveryHistorySummary: Codable, Equatable, Sendable {
@@ -59,17 +61,21 @@ struct RecoveryHistorySummary: Codable, Equatable, Sendable {
     var cancelled: Bool
     var sourceObservationUnchanged: Bool
     var issueDetailsOmitted: Bool
+    // Older summaries did not record successful or failed destination checks.
+    var destinationObservationUnchanged: Bool? = nil
 
     var enumerationEstablished: Bool { scanCompleted || candidateFiles > 0 || candidateBytes > 0 }
     var isValid: Bool {
         candidateFiles >= 0 && candidateFiles <= RecoveryLimits.maximumCandidateFiles &&
-            (candidateFiles != 0 || candidateBytes == 0) && (!scanCompleted || sourceObservationUnchanged)
+            (candidateFiles != 0 || candidateBytes == 0) && (!scanCompleted || sourceObservationUnchanged) &&
+            (destinationObservationUnchanged != false || (!scanCompleted && !cancelled && issueDetailsOmitted))
     }
 
     static func observed(_ receipt: RecoveryReceipt) -> Self {
         Self(candidateFiles: receipt.candidateFiles, candidateBytes: receipt.candidateBytes,
             scanCompleted: receipt.scanCompleted, cancelled: receipt.cancelled,
-            sourceObservationUnchanged: receipt.sourceObservationUnchanged, issueDetailsOmitted: receipt.issue != nil)
+            sourceObservationUnchanged: receipt.sourceObservationUnchanged, issueDetailsOmitted: receipt.issue != nil,
+            destinationObservationUnchanged: receipt.destinationObservationUnchanged)
     }
 }
 
@@ -106,8 +112,9 @@ struct RecoveryHistoryRecord: Codable, Equatable, Sendable, Identifiable {
         case .requested: .unknown
         case .failureObserved: failure == .cancelled ? .cancelled : .failed
         case .receiptObserved:
-            summary?.cancelled == true ? .cancelled :
-                summary?.scanCompleted == true && summary?.sourceObservationUnchanged == true && summary?.issueDetailsOmitted == false ? .candidatesRecovered : .partial
+            if let summary, summary.sourceObservationUnchanged, summary.destinationObservationUnchanged != false {
+                summary.cancelled ? .cancelled : summary.scanCompleted && !summary.issueDetailsOmitted ? .candidatesRecovered : .partial
+            } else { .partial }
         }
     }
 
@@ -130,6 +137,7 @@ struct RecoveryHistoryRecord: Codable, Equatable, Sendable, Identifiable {
 
 enum RecoveryHistoryIssue: String, Codable, Sendable, CaseIterable {
     case unavailable, unsafeEntry, corrupt, futureSchema, capacity, bounds, publicationUnknown
+    #if os(macOS)
     var message: LocalizedStringResource {
         switch self {
         case .unavailable: "Recovery history could not be read or saved. The recovery result is unchanged. Retry saving history only."
@@ -141,6 +149,7 @@ enum RecoveryHistoryIssue: String, Codable, Sendable, CaseIterable {
         case .publicationUnknown: "Recovery history was published, but durability or read-back is uncertain. The recovery outcome is unchanged."
         }
     }
+    #endif
 }
 
 struct RecoveryHistorySnapshot: Sendable { var records: [RecoveryHistoryRecord]; var issues: [RecoveryHistoryIssue]; var occupiedSlots: Int }

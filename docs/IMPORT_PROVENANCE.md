@@ -17,4 +17,6 @@ The review bundle contained both named branches and a complete reconstructable h
 
 No build caches, installers or recovery images are deliberately included in the import. The original source history retains the intentionally tracked app branding variants and dated qualification records. Some historical fixture records contain local-machine paths or device identifiers; keep the repository private and perform an additional disclosure review before any wider publication. Automated all-reachable-object inspection found no credential-like private keys or known provider token patterns; review confirmed the apparent password/token constants were fixtures or identifiers. This is not a comprehensive security audit.
 
-A repository landing-page update changes documentation only. The recovered native app, fixture packages and test sources remain bound to the exact review commit above. See [fixture validation](cloud-fixture-validation.md), [release and native gates](validation-plan.md), and [branding provenance](branding.md).
+The signed repository import at `00c1544380ccd9ced1e8e7fac9d2994c5696394b` added landing-page documentation and diagrams to that review. The native app, fixture packages and test sources at that commit matched the review commit above. The 606-test result describes that earlier suite.
+
+The subsequent native filesystem changes have a separate read-only fixture run. See [fixture validation](cloud-fixture-validation.md), [release and native gates](validation-plan.md), and [branding provenance](branding.md).

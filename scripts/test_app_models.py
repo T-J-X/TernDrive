@@ -20,9 +20,10 @@ let package = Package(
         .target(name: "WindowsSetupKit"),
         .target(name: "DiskDiscovery", dependencies: ["DiskDomain"]),
         .target(name: "DriveHealth", dependencies: ["DiskDomain"]),
-        .target(name: "RecoveryKit", dependencies: ["DiskDomain"]),
-        .target(name: "TernDrive", dependencies: ["DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "DriveHealth"]),
-        .testTarget(name: "AppModelChecks", dependencies: ["TernDrive", "DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "DriveHealth"])
+        .target(name: "TransferKit", dependencies: ["DiskDomain"]),
+        .target(name: "RecoveryKit", dependencies: ["DiskDomain", "TransferKit"]),
+        .target(name: "TernDrive", dependencies: ["DiskDomain", "DiskDiscovery", "TransferKit", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "DriveHealth"]),
+        .testTarget(name: "AppModelChecks", dependencies: ["TernDrive", "DiskDomain", "DiskDiscovery", "TransferKit", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "DriveHealth"])
     ],
     swiftLanguageModes: [.v6]
 )
@@ -32,36 +33,47 @@ let package = Package(
 def stage(folder):
     """Copy production and test files verbatim. No installed service or dependency fetch is needed."""
     (folder / "Package.swift").write_text(MANIFEST)
-    for module in ["DiskDomain", "DiskDiscovery", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "DriveHealth", "TernDrive"]:
+    for module in ["DiskDomain", "DiskDiscovery", "TransferKit", "RecoveryKit", "BootMediaKit", "WindowsSetupKit", "DriveHealth", "TernDrive"]:
         (folder / "Sources" / module).mkdir(parents=True)
     for module in ["DiskDomain", "DiskDiscovery", "WindowsSetupKit", "DriveHealth"]:
         for source in (CORE / "Sources" / module).glob("*.swift"):
             if source.name not in {"DiskArbitrationEjectBackend.swift", "HelperDiskArbitrationOperations.swift",
                                    "StorageBenchmarkEngine.swift"}:
                 shutil.copyfile(source, folder / "Sources" / module / source.name)
+    for name in ["TransferTypes.swift", "BackupTypes.swift", "BackupJobs.swift",
+                 "StorageAnalysisTypes.swift", "StorageDuplicateReview.swift"]:
+        shutil.copyfile(CORE / "Sources/TransferKit" / name, folder / "Sources/TransferKit" / name)
     for name in ["BootMediaValues.swift", "ISO9660Parser.swift"]:
         shutil.copyfile(CORE / "Sources/BootMediaKit" / name, folder / "Sources/BootMediaKit" / name)
     for name in [
         "PartitionDoctor.swift", "ParallelFileCarver.swift", "RecoveryTypes.swift",
         "RecoveryImageSource.swift", "RecoveryCandidateWriter.swift", "RecoveryGallery.swift",
+        "RecoveryScanGuard.swift",
     ]:
         shutil.copyfile(CORE / "Sources/RecoveryKit" / name, folder / "Sources/RecoveryKit" / name)
     for name in [
         "Composition/UpdateManager.swift",
         "Composition/FixtureLaunch.swift",
+        "Composition/VolumeActionRouting.swift",
+        "Features/Activity/ActivityHistory.swift",
+        "Features/Backups/BackupJobState.swift",
         "Features/BootMedia/BootSourceAssessment.swift",
         "Features/BootMedia/WindowsSetupOptionsModel.swift",
         "Features/Devices/DeviceDetailModel.swift",
         "Features/DriveHealth/DriveHealthModel.swift",
         "Features/Recovery/PartitionReviewModel.swift",
+        "Features/Recovery/RecoveryHistory.swift",
+        "Features/Recovery/RecoveryOutputRouting.swift",
         "Features/Recovery/RecoveryGalleryModel.swift",
+        "Features/StorageAnalysis/StorageAnalysisModel.swift",
     ]:
         shutil.copyfile(ROOT / "App" / name, folder / "Sources/TernDrive" / Path(name).name)
     tests = folder / "Tests/AppModelChecks"
     tests.mkdir(parents=True)
-    for name in ["UpdateStreamChecks.swift", "DeviceInspectionChecks.swift", "PartitionReviewChecks.swift",
-                 "RecoveryGalleryChecks.swift", "BootSourceChecks.swift", "FixtureLaunchChecks.swift",
-                 "DriveHealthModelChecks.swift"]:
+    for name in ["UpdateStreamChecks.swift", "DeviceInspectionChecks.swift", "VolumeActionRoutingChecks.swift", "PartitionReviewChecks.swift",
+                 "RecoveryGalleryChecks.swift", "RecoveryOutputRoutingChecks.swift", "BootSourceChecks.swift", "FixtureLaunchChecks.swift",
+                 "DriveHealthModelChecks.swift", "BackupJobStateChecks.swift", "StorageAnalysisModelChecks.swift",
+                 "PartitionReviewModelChecks.swift", "RecoveryHistoryObservationChecks.swift"]:
         shutil.copyfile(ROOT / "Tests/AppPresentationTests" / name, tests / name)
     shutil.copyfile(CORE / "Tests/RecoveryKitTests/SyntheticGPTFixture.swift", tests / "SyntheticGPTFixture.swift")
 
@@ -69,6 +81,8 @@ def stage(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--device-inspection-only", action="store_true",
+                        help="Run synthetic inspection and routing checks, including partition and storage review")
     parser.add_argument("--xunit-output", type=Path, help="Swift Testing inserts -swift-testing before the extension")
     args = parser.parse_args()
     if sys.platform != "linux":
@@ -89,6 +103,10 @@ def main():
         ]
         if args.xunit_output:
             command += ["--xunit-output", str(args.xunit_output.absolute())]
+        if args.device_inspection_only:
+            command += ["--filter", r"^AppModelChecks\.(DeviceInspectionChecks|VolumeActionRoutingChecks|"
+                        r"RecoveryOutputRoutingChecks|BackupJobStateChecks|DriveHealthModelChecks|"
+                        r"StorageAnalysisModelChecks|PartitionReviewModelChecks|RecoveryHistoryObservationChecks)/"]
         return subprocess.run(command, cwd=root, env={**os.environ, "TMPDIR": str(folder / "tmp")}).returncode
 
 

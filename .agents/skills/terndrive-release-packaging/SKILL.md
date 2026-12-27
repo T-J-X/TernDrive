@@ -1,54 +1,34 @@
 ---
 name: terndrive-release-packaging
-description: Build, sign, verify, and publish TernDrive release artifacts including the protected .pkg installer, styled .dmg disk image, Homebrew Cask (Casks/terndrive.rb), and Sparkle EdDSA update stream (appcast.xml). Use when working on packaging, installers, Homebrew distribution, or auto-updates.
+description: Review TernDrive's personal installer, package and disk image, Homebrew Cask, and Sparkle-compatible update metadata.
 ---
 
-# TernDrive Release Packaging, Homebrew Cask & Sparkle Update Stream
+# TernDrive packaging and updates
 
-Use this skill when building, modifying, or verifying TernDrive's installation packages (`.pkg` and `.dmg`), Homebrew Cask (`Casks/terndrive.rb`), or Sparkle auto-update pipeline (`appcast.xml` and `UpdaterService.swift`).
+Read [the setup and validation guide](../../../docs/cloud-fixture-validation.md#personal-setup-and-local-release-preparation) and apply [helper security](../mac-ntfs-helper-security/SKILL.md) when changing protected setup.
 
-## 1. Dual Artifact Architecture (`.pkg` + `.dmg`)
+## Safe review
 
-TernDrive ships two synchronized artifacts for every release (`v1.0.0`, build `N`):
+From the repository root, check the Finder entry point and metadata without building, signing or installing.
 
-1. **Protected macOS Installer Package (`TernDrive-<version>.pkg`)**:
-   - Built via `LocalSetup/prepare_protected_install.py` and/or `scripts/build-pkg.sh` (`pkgbuild` + `productbuild`).
-   - Installs the signed application to `/Library/Application Support/TernDrive/TernDrive.app`, creates the `/Applications/TernDrive.app` alias/link, and stages the verified privileged helper + provider payload (`/Library/Application Support/TernDrive/Providers/`).
-   - Enforces preinstall quiescence checks (refuses to overwrite an active NTFS/Linux/BitLocker mount worker or running `TernDrive` process).
-2. **Distributable Disk Image (`TernDrive-<version>.dmg`)**:
-   - Built via `scripts/package-release.sh` using `hdiutil create -volname "TernDrive" -srcfolder ... -ov -format UDZO`.
-   - Contains `TernDrive.app` (and `/Applications` symlink + optional `TernDrive-<version>.pkg` installer) for drag-and-drop or full-package installation.
-   - Generates `TernDrive-<version>.sha256` with the exact lowercase SHA-256 digest of both `.dmg` and `.pkg`.
+```sh
+./Install-TernDrive.command --help
+./Install-TernDrive.command --dry-run
+./Install-TernDrive.command --ad-hoc --dry-run
+python3 -IB scripts/release_preflight.py
+```
 
-## 2. Code Signing Modes
+Record preflight failures as release blockers. Dry runs show plans only. Leave signing, installation and native qualification to a separately authorized Mac session. Keep private keys with the owner.
 
-- **Dedicated Personal Identity (Default for Protected Install)**:
-  - Certificate SHA-1: `7294EFC385DC50FEABBD01A0253D99339B167F76` (`MacNTFS Personal Signing`) in `/Users/terry/Library/Keychains/MacNTFS-Personal.keychain-db`.
-  - If the keychain is locked (`errSecInternalComponent`), prompt unlock via macOS SecurityAgent (`security unlock-keychain -u`) or use `--ad-hoc` for CI/unattended verification builds.
-- **Ad-Hoc Mode (`--ad-hoc`)**:
-  - Supported by `scripts/package-release.sh --ad-hoc` and `scripts/publish-update.sh --ad-hoc` so unattended builds and release pipeline tests never block on GUI keychain dialogs.
+## Protected setup and package review
 
-## 3. Sparkle Update Stream (`appcast.xml` + `UpdaterService.swift`)
+- `Install-TernDrive.command` delegates through `scripts/install-local.sh` to `scripts/pkg/protected_release.py`. Preserve the ordinary user context and explicit approval in the signed installer. Ad hoc setup supports discovery only.
+- New personal packages require an existing protected app for the Finder alias. A first installation needs separate review. Preserve the ownership, alias, helper and active-process checks in `LocalSetup/prepare_protected_install.py`.
+- `scripts/build-pkg.sh` prepares a component PKG and a personally signed installer. The component has no independent product signature. Keep the installer bound to the reviewed app, embedded helper, package digest and receipt in `LocalSetup/Installer/build.py`.
+- `scripts/package-release.sh` adds a verified DMG containing the app and signed installer, plus a SHA-256 manifest covering the DMG and PKG. Preserve prior candidates and receipts. For retries, compare against independently retained digests.
 
-1. **In-App Updater (`App/Services/UpdaterService.swift`)**:
-   - Exposes `Check for Updates…` in the `TernDrive` application menu (`CommandGroup(after: .appInfo)`) and in the workspace/settings surface.
-   - Reads `SUFeedURL` (`https://raw.githubusercontent.com/terry/TernDrive/main/appcast.xml`) and `SUPublicEDKey` from `Info.plist`.
-2. **Feed Generation (`appcast.xml`)**:
-   - Must contain valid `<item>` entries with `<sparkle:version>` matching `CURRENT_PROJECT_VERSION` (e.g., `11`), `<sparkle:shortVersionString>` matching `MARKETING_VERSION` (e.g., `1.0.0`), `<enclosure url="..." length="..." type="application/octet-stream" sparkle:edSignature="..." />`, and `<sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>`.
+## Update metadata
 
-## 4. Homebrew Cask (`Casks/terndrive.rb`)
-
-- Version format: `version "<MARKETING_VERSION>,<CURRENT_PROJECT_VERSION>"` (e.g., `version "1.0.0,11"`).
-- `sha256` must match the exact SHA-256 of `TernDrive-<MARKETING_VERSION>.dmg`.
-- Includes `livecheck` against `appcast.xml`, `depends_on macos: ">= :tahoe"`, `app "TernDrive.app"`, and complete `uninstall` + `zap` stanzas covering `personal.macntfs.helper` and `~/Library/*/personal.macntfs.app`.
-
-## 5. Single-Command Update Publishing (`scripts/publish-update.sh`)
-
-Whenever bumping a build or posting an update:
-1. Update `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `Configuration/Base.xcconfig`.
-2. Run `scripts/publish-update.sh` to:
-   - Build `TernDrive.app` and `MacNTFSPrivilegedHelper`.
-   - Package `TernDrive-<version>.pkg` and `TernDrive-<version>.dmg`.
-   - Compute file byte lengths, SHA-256 digests, and EdDSA signatures.
-   - Automatically rewrite `appcast.xml`, `Casks/terndrive.rb`, and `.local/build-identity-build-<N>.json`.
-   - Print or execute the `gh release create v<version>` command to upload the artifacts to GitHub Releases.
+- Match version, build, architecture and minimum macOS to `Configuration/Base.xcconfig`. Check the feed URL and public key against `Configuration/App-Info.plist` and the built app. Confirm the intended distribution owner before changing URLs.
+- `scripts/publish-update.sh` delegates local preparation to `scripts/pkg/prepare_update.py`. It requires personal signing and a local Sparkle signer, then verifies the DMG signature with `scripts/verify-update.swift`. Review `appcast.xml` and `Casks/terndrive.rb` against the same DMG. Keep protected installation management out of the Cask.
+- The script never uploads a release. `App/Composition/UpdateManager.swift` provides an advisory check and opens the configured release page. It never installs an update.

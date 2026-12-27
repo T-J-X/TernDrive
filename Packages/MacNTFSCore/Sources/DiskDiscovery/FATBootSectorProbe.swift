@@ -75,6 +75,9 @@ public enum FATBootSectorProbe {
         public let volumeSerialNumber: UInt32
         public let filesystemRevision: UInt16
         public let volumeFlags: UInt16
+        /// Only the explicit two-region inspection sets this. Flags and usage
+        /// are excluded from both checksums and remain main-sector reports.
+        public fileprivate(set) var bootRegionsVerified = false
         /// exFAT 3.1.13. The active table selector does not describe volume health.
         public var activeFATIndex: UInt8 { UInt8(volumeFlags & 0x0001) }
         public var isDirty: Bool { volumeFlags & 0x0002 != 0 }
@@ -278,7 +281,10 @@ public enum FATBootSectorProbe {
             let tableEntries = (fat32Sectors * sector) / 4
             guard tableEntries >= clusters + 2 else { return nil }
 
-            // Extended FAT32 checks
+            // BPB_ExtFlags selects a zero-based table only when bit 7 disables mirroring.
+            let extFlags = u16(40)
+            guard extFlags & 0x0080 == 0 || (extFlags & 0x000f) < tables else { return nil }
+
             let fsVer = u16(42)
             guard fsVer == 0 else { return nil }
 
@@ -322,7 +328,7 @@ public enum FATBootSectorProbe {
         }
     }
 
-    /// Inspects an exFAT Volume Boot Record (VBR).
+    /// Provisional recognition only. A single sector has no checksum evidence.
     public static func inspectExFAT(_ bootSector: Data, partitionSizeBytes: UInt64 = 0) -> ExFATGeometry? {
         guard bootSector.count >= 512 else { return nil }
         return bootSector.withUnsafeBytes { raw -> ExFATGeometry? in
@@ -429,12 +435,54 @@ public enum FATBootSectorProbe {
         }
     }
 
+    /// exFAT §§3.1, 3.2 and 3.4. The sector size comes from the descriptor,
+    /// never from the bytes under inspection. No fallback to a lone good copy.
+    static func inspectExFATBootRegions(_ bytes: Data, sectorSize: UInt32, partitionSizeBytes: UInt64,
+                                       partitionStartBytes: UInt64) -> ExFATGeometry? {
+        guard [512, 1024, 2048, 4096].contains(sectorSize),
+              bytes.count == 24 * Int(sectorSize), UInt64(bytes.count) <= partitionSizeBytes else { return nil }
+        let sector = Int(sectorSize)
+        let backup = 12 * sector
+        let verified = bytes.withUnsafeBytes { raw -> Bool in
+            func word(_ offset: Int) -> UInt32 {
+                UInt32(littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+            }
+            for start in [0, backup] {
+                for number in 1...8 {
+                    guard word(start + (number + 1) * sector - 4) == 0xaa55_0000 else { return false }
+                }
+                var checksum: UInt32 = 0
+                for index in 0..<(11 * sector) where index != 106 && index != 107 && index != 112 {
+                    checksum = ((checksum >> 1) | (checksum << 31)) &+ UInt32(raw[start + index])
+                }
+                for index in stride(from: 11 * sector, to: 12 * sector, by: 4) {
+                    guard word(start + index) == checksum else { return false }
+                }
+            }
+            // Compare the protected boot parameters, including the serial and
+            // partition offset. Boot code and OEM data are checked per copy.
+            for range in [0..<106, 108..<112, 113..<120] {
+                guard raw[range].elementsEqual(raw[(backup + range.lowerBound)..<(backup + range.upperBound)])
+                else { return false }
+            }
+            let offset = UInt64(littleEndian: raw.loadUnaligned(fromByteOffset: 64, as: UInt64.self))
+            // A partition offset of zero is explicitly unspecified (§3.1.4).
+            return offset == 0 || (partitionStartBytes.isMultiple(of: UInt64(sectorSize)) &&
+                                   offset == partitionStartBytes / UInt64(sectorSize))
+        }
+        guard verified,
+              var main = inspectExFAT(bytes.prefix(512), partitionSizeBytes: partitionSizeBytes),
+              main.bytesPerSector == sectorSize,
+              inspectExFAT(bytes.dropFirst(backup).prefix(512), partitionSizeBytes: partitionSizeBytes) != nil
+        else { return nil }
+        main.bootRegionsVerified = true
+        return main
+    }
+
     /// Reads a local regular image or header fixture. Device access belongs to
     /// the catalog, which binds an open descriptor to an observed attachment.
     public static func inspect(fileURL: URL, partitionSizeBytes: UInt64 = 0) -> ProbedVolume? {
-        guard fileURL.isFileURL, ["", "localhost"].contains(fileURL.host ?? ""),
-              !fileURL.path.utf8.contains(0) else { return nil }
-        let path = fileURL.path
+        guard let path = try? LocalFileURLSyntax.absolutePath(of: fileURL, allowingLocalhost: true) else { return nil }
         var before = stat()
         guard lstat(path, &before) == 0, before.st_mode & S_IFMT == S_IFREG,
               before.st_size >= 512 else { return nil }

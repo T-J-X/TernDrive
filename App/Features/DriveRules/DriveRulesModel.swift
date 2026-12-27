@@ -75,12 +75,19 @@ final class DriveRulesModel: Equatable {
         backupJobID = rule?.backupJobID
     }
 
-    func save() async {
-        guard canSave, let selectedTarget else { return }
+    func save(jobs: BackupJobState) async {
+        guard canSave, let selectedTarget, jobs.permitsRule(jobID: backupJobID),
+              let session = client.sessionID else { return }
         let update = DriveRuleUpdate(ruleID: selectedRule?.id, target: selectedTarget,
             mountPreference: mountPreference, openFinderAfterMount: openFinderAfterMount, backupJobID: backupJobID)
         await change(message: "Rule saved. It applies to a future attachment while automatic mounting is enabled.") {
-            form in .saveDriveRule(update: update, authorization: form)
+            form in
+            guard self.client.sessionID == session, self.selectedTarget == selectedTarget,
+                  self.selectedRule?.id == update.ruleID, self.mountPreference == update.mountPreference,
+                  self.openFinderAfterMount == update.openFinderAfterMount,
+                  self.backupJobID == update.backupJobID, jobs.permitsRule(jobID: update.backupJobID)
+            else { throw HelperFailure.targetChanged }
+            return .saveDriveRule(update: update, authorization: form)
         }
     }
 
@@ -91,7 +98,7 @@ final class DriveRulesModel: Equatable {
         }
     }
 
-    private func change(message successMessage: LocalizedStringResource, _ request: (Data) -> HelperRequestBody) async {
+    private func change(message successMessage: LocalizedStringResource, _ request: (Data) throws -> HelperRequestBody) async {
         isBusy = true
         message = nil
         defer { isBusy = false }
@@ -99,7 +106,8 @@ final class DriveRulesModel: Equatable {
         do {
             lease = try await authorization.requestAutomaticMountPolicyRight()
             guard !stopped, !Task.isCancelled, let lease else { throw CancellationError() }
-            guard case .driveRules(let rules) = try await client.request(request(lease.externalForm)) else {
+            let command = try request(lease.externalForm)
+            guard case .driveRules(let rules) = try await client.request(command) else {
                 throw HelperFailure.incompatibleProtocol
             }
             status = rules

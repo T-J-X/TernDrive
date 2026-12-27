@@ -45,10 +45,15 @@ public actor TransferCoordinator {
         self.checkpoint = checkpoint
     }
 
+    /// Pin the selection before any asynchronous helper checks.
+    public nonisolated func registration(for mount: MountIdentity) -> TransferMountRegistration? {
+        mountRegistry.registration(for: mount)
+    }
+
     /// Captures both selected directory and actual filesystem identity without following symlinks.
     public func captureDestination(at directory: URL, mount: MountIdentity,
                                    policy: TransferDestinationPolicy = .native) async throws -> TransferDestination {
-        try await capture(at: directory, mount: mount, policy: policy, ntfsQualification: nil)
+        try await capture(at: directory, registration: registration(for: mount), policy: policy, ntfsQualification: nil)
     }
 
     /// Captures a current helper-owned fresh NTFS mount on the exact qualified local installation.
@@ -58,7 +63,8 @@ public actor TransferCoordinator {
     public func captureFreshNTFSDestination(at directory: URL, mount: MountIdentity,
                                           providerBuild: ProviderBuildIdentity,
                                           policy: TransferDestinationPolicy = .native) async throws -> TransferDestination {
-        try await capture(at: directory, mount: mount, policy: policy, ntfsQualification: .freshlyFormatted(providerBuild))
+        try await capture(at: directory, registration: registration(for: mount), policy: policy,
+                          ntfsQualification: .freshlyFormatted(providerBuild))
     }
 
     /// Pure presentation gate for the separately qualified existing-volume copy implementation.
@@ -76,30 +82,34 @@ public actor TransferCoordinator {
         guard Self.supportsExistingNTFS(providerBuild: providerBuild) else {
             throw TransferFailure.unqualifiedFilesystem("existing NTFS copy qualification")
         }
-        return try await capture(at: directory, mount: mount, policy: policy, ntfsQualification: .existingVolume(providerBuild))
+        return try await capture(at: directory, registration: registration(for: mount), policy: policy,
+                                 ntfsQualification: .existingVolume(providerBuild))
     }
 
-    private func capture(at directory: URL, mount: MountIdentity, policy: TransferDestinationPolicy,
+    private func capture(at directory: URL, registration: TransferMountRegistration?, policy: TransferDestinationPolicy,
                          ntfsQualification: NTFSCopyQualification?) async throws -> TransferDestination {
+        guard let registration else { throw TransferFailure.identityChanged }
+        let mount = registration.mount
         let registry = mountRegistry
-        return try await withCheckedThrowingContinuation { continuation in
+        let result: TransferDestination = try await withCheckedThrowingContinuation { continuation in
             Self.ioQueue.async {
                 continuation.resume(with: Result {
                     guard getuid() != 0, geteuid() == getuid() else { throw TransferFailure.privilegedProcess }
-                    guard registry.contains(mount) else { throw TransferFailure.identityChanged }
+                    guard registration.isCurrent(in: registry) else { throw TransferFailure.identityChanged }
                     guard mount.accessMode == .readWrite else { throw TransferFailure.readOnlyDestination }
+                    let mountDirectory = try TransferPath.mountDirectory(mount.mountPath)
                     let root = try TransferFS.directory(directory)
                     defer { close(root) }
-                    let mountRoot = try TransferFS.directory(URL(fileURLWithPath: mount.mountPath))
+                    let mountRoot = try TransferFS.directory(mountDirectory)
                     defer { close(mountRoot) }
                     let filesystem = try TransferFS.filesystem(root)
                     let identity = FilesystemIdentity(filesystem)
                     let observedMount = try TransferFS.filesystem(mountRoot)
                     guard identity == FilesystemIdentity(observedMount),
                           identity.discoveryID == mount.filesystemID,
-                          TransferFS.mountPath(observedMount) == mount.mountPath,
-                          TransferFS.mountPath(filesystem) == mount.mountPath,
-                          registry.contains(mount) else {
+                          TransferFS.mountPath(observedMount).utf8.elementsEqual(mount.mountPath.utf8),
+                          TransferFS.mountPath(filesystem).utf8.elementsEqual(mount.mountPath.utf8),
+                          registration.isCurrent(in: registry) else {
                         throw TransferFailure.identityChanged
                     }
                     guard filesystem.f_flags & UInt32(MNT_RDONLY) == 0 else { throw TransferFailure.readOnlyDestination }
@@ -127,19 +137,22 @@ public actor TransferCoordinator {
                         windowsCompatibleNames: portable || policy.windowsCompatibleNames,
                         caseSensitiveNames: policy.caseSensitiveNames && !portable,
                         maximumFileBytes: sizeLimit, maximumRelativePathBytes: policy.maximumRelativePathBytes)
-                    return TransferDestination(directory: directory, mount: mount, policy: effective,
+                    return TransferDestination(directory: directory, registration: registration, policy: effective,
                                                identity: FileIdentity(try TransferFS.info(root)), filesystem: identity,
                                                usesNativeCollisionLookup: publication == .exclusiveRename && (TransferFS.caseSensitiveNames(root) == false || effective.caseSensitiveNames),
                                                publication: publication)
                 })
             }
         }
+        guard registration.isCurrent(in: registry) else { throw TransferFailure.identityChanged }
+        return result
     }
 
     /// Runs a job and returns partial receipts on item failures or cancellation; admission errors throw.
     public func copy(_ plan: TransferPlan,
                      progress: @escaping @Sendable (TransferProgress) -> Void = { _ in }) async throws -> TransferReceipt {
         guard jobs[plan.id] == nil, !mountsInUse.contains(plan.destination.mount) else { throw TransferFailure.alreadyRunning }
+        guard plan.destination.registration.isCurrent(in: mountRegistry) else { throw TransferFailure.identityChanged }
         let cancellation = TransferCancellation()
         jobs[plan.id] = cancellation
         mountsInUse.insert(plan.destination.mount)
@@ -150,7 +163,7 @@ public actor TransferCoordinator {
         let registry = mountRegistry
         let receipts = receiptDirectory
         let checkpoint = checkpoint
-        return try await withTaskCancellationHandler {
+        let receipt: TransferReceipt = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 Self.ioQueue.async {
                     continuation.resume(with: Result {
@@ -162,6 +175,10 @@ public actor TransferCoordinator {
         } onCancel: {
             cancellation.cancel()
         }
+        guard receipt.matches(jobID: plan.id, destination: plan.destination.mount,
+                              selectionCurrent: plan.destination.registration.isCurrent(in: registry))
+        else { throw TransferFailure.identityChanged }
+        return receipt
     }
 
     /// Stops new items and abandons the current temporary file at a safe boundary.
@@ -172,7 +189,10 @@ public actor TransferCoordinator {
 }
 
 struct TransferCheckpoint: Sendable {
-    enum Kind: Sendable { case beforeRead, afterWrite, beforePublication, beforePublicationSystemCall, afterLink, beforeTemporaryCleanup, afterPublication }
+    enum Kind: Sendable {
+        case beforeRead, afterWrite, beforePublication, beforePublicationSystemCall
+        case afterLink, afterRename, beforeTemporaryCleanup, afterPublication
+    }
     let kind: Kind
     let relativePath: String
     let bytesCopied: UInt64

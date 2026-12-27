@@ -470,6 +470,66 @@ struct BackupRunBinding: Equatable, Sendable { let runID: UUID; let jobID: UUID 
             backupFixtureBoundary: { try await probe.run($0, $1, $2) }, backupProgressHandled: { log.progressHandled($0) })
     }
 
+    @MainActor static func suspendedDestinationChecks() async throws {
+        enum Reply: CaseIterable { case complete, partial, cancelled, labelOnly }
+        for kind in Reply.allCases {
+            let archive = BackupHistoryModel(isFixture: true)
+            let probe = BackupReplyProbe()
+            let session = session(archive, probe, BackupOwnerLog())
+            let model = session.backups
+            try await configure(model)
+            let choices = model.destinations
+            model.startBackup()
+            let binding = await probe.wait()
+            let reply: BackupReceipt
+            switch kind {
+            case .complete, .labelOnly:
+                reply = receipt(binding)
+            case .partial:
+                reply = receipt(binding, copied: 2, unchanged: 3, bytes: 1024,
+                    issues: [BackupIssue(path: "FAKE child", message: "FAKE issue")], issueCount: 2)
+            case .cancelled:
+                reply = receipt(binding, copied: 3, unchanged: 1, bytes: 1536, cancelled: true)
+            }
+            if kind == .labelOnly {
+                model.updateDestinations([TransferDestinationChoice(mount: mount, physicalDisk: disk,
+                    label: "FAKE new label", filesystem: .exfat)])
+            } else {
+                model.updateDestinations([])
+                model.updateDestinations(choices)
+            }
+            let cancelling = model.isCancelling
+            try require(probe.finish(.success(reply)), "one suspended backup reply")
+            await model.waitForCompletion()
+            guard let observed = model.receipt,
+                  let terminal = archive.records.first(where: { $0.id == binding.runID }) else {
+                throw BackupCheckFailure.assertion("lost returned backup facts for \(kind)")
+            }
+            let expected: ActivityOutcome = kind == .labelOnly ? .backupFinished : (reply.cancelled ? .cancelled : .partial)
+            try require(cancelling == (kind != .labelOnly) && model.selectedDestinationID == (kind == .labelOnly ? mount.mountID : nil) &&
+                !model.canShowInFinder && observed.registration == nil && probe.calls == 1 && probe.deliveries == 1,
+                "only label refresh preserves selection and no fixture grants Finder access")
+            try require(observed.runID == binding.runID && observed.jobID == binding.jobID &&
+                observed.copiedFiles == reply.copiedFiles && observed.verifiedUnchangedFiles == reply.verifiedUnchangedFiles &&
+                observed.bytesCopied == reply.bytesCopied && observed.cancelled == reply.cancelled,
+                "late reply preserves verified counts and actual cancellation")
+            if kind == .complete {
+                try require(!observed.complete && observed.issueCount == 1 &&
+                    observed.issues.first?.message.lowercased().contains("destination") == true,
+                    "restoring the same mount cannot turn a disconnected backup into a success")
+            } else {
+                try require(observed.complete == reply.complete && observed.issueCount == reply.issueCount &&
+                    observed.issues.map(\.id) == reply.issues.map(\.id), "preserve returned issues without duplication")
+            }
+            try require(terminal.phase == .receiptObserved && terminal.jobID == binding.jobID &&
+                terminal.summary == BackupHistorySummary.observed(observed) && terminal.outcome == expected &&
+                session.activity.records.contains { $0.key.runID == binding.runID && $0.outcome == expected },
+                "receipt, in-memory backup history and Activity agree for \(kind)")
+            await model.stop()
+        }
+        print("PASS suspended backup replies preserve partial facts after disconnect and tolerate label refresh")
+    }
+
     @MainActor static func ownerChecks() async throws {
         try await withRoot("real owner start/double-start/complete admission/late progress/old historical focus/quit archive barrier") { root in
             let barrier = BackupWriteBarrier(); var store = BackupHistoryStore(directory: root.url)
@@ -602,6 +662,7 @@ struct BackupRunBinding: Equatable, Sendable { let runID: UUID; let jobID: UUID 
         try await adaptersAndBounds()
         try await storeChecks()
         try await modelChecks()
+        try await suspendedDestinationChecks()
         try await ownerChecks()
         print("PASS all BackupHistory checks. Actual candidate modules/typed receipt constructors/private ordinary owned roots; no real backup/copy/manifest loader/Finder/XPC/panel/UI/media action. Simulated faults are not OS durability qualification. UI UNRUN.")
     }

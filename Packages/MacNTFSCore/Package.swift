@@ -16,7 +16,7 @@ let package = Package(
             "DiskArbitrationEjectBackend.swift", "HelperDiskArbitrationOperations.swift",
         ]),
         .target(name: "FilesystemProviders", dependencies: ["DiskDomain"], exclude: [
-            "Native/NativeDeviceLease.swift", "NTFS/NTFSInstallationInspection.swift",
+            "Native/NativeDeviceLease.swift",
         ]),
         .target(name: "DriveHealth", dependencies: ["DiskDomain"], exclude: ["StorageBenchmarkEngine.swift"]),
         .target(name: "BitLockerAccess", dependencies: ["DiskDomain"]),
@@ -25,10 +25,10 @@ let package = Package(
             "BootMediaIO.swift", "BootMediaService.swift",
         ]),
         .target(name: "RecoveryKit", dependencies: ["DiskDomain", "TransferKit"], exclude: ["RecoveryProvider.swift"]),
-        // Destination policy and mount admission only. No filesystem or transfer jobs.
+        // In-memory destination, registration, backup identity and receipt checks. No transfer jobs.
         .target(name: "TransferKit", dependencies: ["DiskDomain"], exclude: [
-            "BackupCoordinator.swift", "BackupTypes.swift", "BackupWorker.swift",
-            "StorageAnalysisService.swift", "StorageAnalysisTypes.swift", "StorageAnalysisWorker.swift",
+            "BackupCoordinator.swift", "BackupWorker.swift",
+            "StorageAnalysisService.swift", "StorageAnalysisWorker.swift",
             "TransferCoordinator.swift", "TransferExistingNTFSQualification.swift", "TransferFileSystem.swift",
             "TransferNTFSQualification.swift", "TransferWorker.swift",
         ]),

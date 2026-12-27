@@ -83,6 +83,41 @@ struct StorageAnalysisTests {
         #expect(included.fileCount == 2 && included.duplicateGroups.count == 1)
     }
 
+    @Test(arguments: [true, false])
+    func explicitlySelectedFolderBehindAHiddenAncestorIsStillMeasured(childFirst: Bool) async throws {
+        let fixture = try AnalysisFixture()
+        let child = fixture.directory.appendingPathComponent(".hidden/selected", isDirectory: true)
+        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
+        _ = try fixture.file(".hidden/selected/file", bytes: "visible")
+        _ = try fixture.file(".hidden/excluded", bytes: "private")
+        let roots = childFirst ? [child, fixture.directory] : [fixture.directory, child]
+        let report = try await StorageAnalysisService().analyze(.init(roots: roots, findDuplicates: false))
+        #expect(!report.partial && report.fileCount == 1 && report.totalBytes == 7)
+        #expect(report.roots == [fixture.directory, child] && report.overlappingRoots == 0)
+        #expect(report.largestFiles.first?.rootURL == child && report.examinedEntries == 2)
+        #expect(report.duplicateReview.status == .notRequested && report.duplicateReview.confirmedGroups == nil)
+    }
+
+    @Test func filteredNamesCannotBypassTheScanLimit() async throws {
+        let fixture = try AnalysisFixture()
+        _ = try fixture.file(".one", bytes: "hidden")
+        _ = try fixture.file(".two", bytes: "hidden")
+        let report = try await StorageAnalysisService().analyze(fixture.options(limit: 1))
+        #expect(report.partial && report.reachedEntryLimit && report.examinedEntries == 1)
+        #expect(report.fileCount == 0 && report.duplicateReview.confirmedGroups == nil)
+    }
+
+    @Test func finderRevalidationRefusesAFIFOInPlaceOfAMeasuredFile() async throws {
+        let fixture = try AnalysisFixture()
+        let source = try fixture.file("result", bytes: "review")
+        let service = StorageAnalysisService()
+        let report = try await service.analyze(fixture.options())
+        let file = try #require(report.largestFiles.first)
+        try FileManager.default.moveItem(at: source, to: fixture.directory.appendingPathComponent("retained"))
+        try #require(mkfifo(source.path, 0o600) == 0)
+        await #expect(throws: StorageAnalysisFailure.sourceChanged) { try await service.validatedURL(for: file) }
+    }
+
     @Test func `Changed file after hashing cannot become a confirmed duplicate`() async throws {
         let fixture = try AnalysisFixture()
         let source = try fixture.file("one", bytes: "same")

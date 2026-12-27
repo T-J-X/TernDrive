@@ -151,6 +151,7 @@ public enum RecoveryGallery {
             throw RecoveryFailure.privilegedProcess
         }
         guard receipt.scanCompleted, !receipt.cancelled, receipt.issue == nil, receipt.sourceObservationUnchanged,
+              receipt.destinationObservationUnchanged,
               receipt.destinationMount.accessMode == .readWrite,
               receipt.candidateStamps?.count == receipt.candidateFiles,
               receipt.directory.lastPathComponent == "TernDrive Recovery " + receipt.jobID.uuidString,

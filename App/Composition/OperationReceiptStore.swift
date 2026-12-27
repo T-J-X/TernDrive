@@ -22,7 +22,8 @@ enum HelperMountObservation {
     static func isCurrent(_ mount: MountIdentity) async -> Bool {
         await withCheckedContinuation { continuation in
             queue.async {
-                continuation.resume(returning: observeMount(mount))
+                let sameMedia = mount.disk.registryEntryID == nil || mediaIsCurrent(mount.disk)
+                continuation.resume(returning: sameMedia && observeMount(mount))
             }
         }
     }
@@ -51,20 +52,17 @@ enum HelperMountObservation {
         guard let pointer else { return false }
         defer { free(pointer) }
         guard count > 0, count <= 4096 else { return false }
-        let matches = UnsafeBufferPointer(start: pointer, count: Int(count)).filter { entry in
-            var observed = entry
-            let path = withUnsafeBytes(of: &observed.f_mntonname) { bytes in
-                String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
-            }
-            let type = withUnsafeBytes(of: &observed.f_fstypename) { bytes in
-                String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
-            }
-            let fsid = "\(entry.f_fsid.val.0):\(entry.f_fsid.val.1)"
-            return path == mount.mountPath && fsid == mount.filesystemID && entry.f_owner == mount.ownerUserID &&
-                (entry.f_flags & UInt32(MNT_RDONLY) == 0) == (mount.accessMode == .readWrite) &&
-                (filesystem == nil || type == filesystem)
+        var rows: [FinderMountRow] = []
+        for entry in UnsafeBufferPointer(start: pointer, count: Int(count)) {
+            guard let path = withUnsafeBytes(of: entry.f_mntonname, { FinderMountRow.field($0) }),
+                  path == mount.mountPath else { continue }
+            rows.append(FinderMountRow(path: path,
+                filesystemID: "\(entry.f_fsid.val.0):\(entry.f_fsid.val.1)", owner: entry.f_owner,
+                access: entry.f_flags & UInt32(MNT_RDONLY) == 0 ? .readWrite : .readOnly,
+                type: withUnsafeBytes(of: entry.f_fstypename) { FinderMountRow.field($0) },
+                source: withUnsafeBytes(of: entry.f_mntfromname) { FinderMountRow.field($0) }))
         }
-        return matches.count == 1
+        return FinderMountRow.confirms(mount, filesystem: filesystem, in: rows)
     }
 
     private static func mediaIsCurrent(_ identity: DiskIdentity) -> Bool {

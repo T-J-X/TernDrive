@@ -3,6 +3,7 @@ import Foundation
 enum ActivityFamily: String, Codable, CaseIterable, Sendable {
     case format, existingMount, boot, bitlocker, copy, backup, recovery, analysis
 
+    #if os(macOS)
     var title: LocalizedStringResource {
         switch self {
         case .format: "Disk Operations"
@@ -15,6 +16,7 @@ enum ActivityFamily: String, Codable, CaseIterable, Sendable {
         case .analysis: "Storage Analysis"
         }
     }
+    #endif
 }
 
 enum ActivityOutcome: String, Codable, Sendable {
@@ -29,6 +31,7 @@ enum ActivityOutcome: String, Codable, Sendable {
         }
     }
 
+    #if os(macOS)
     var title: LocalizedStringResource {
         switch self {
         case .requested: "Recorded request — outcome not yet known"
@@ -50,6 +53,7 @@ enum ActivityOutcome: String, Codable, Sendable {
         case .analysisFinished: "Selected-folder analysis finished — not whole-disk usage"
         }
     }
+    #endif
 }
 
 enum ActivityResources: String, Codable, Sendable { case unknown, held, released }
@@ -135,6 +139,7 @@ struct ActivityObservation: Sendable {
 enum ActivityHistoryIssue: String, Codable, Sendable {
     case capacityLimited, oversized, corruptRow, futureSchema, unreadableRow, overfullDirectory, storageUnavailable, publicationUnconfirmed
 
+    #if os(macOS)
     var message: LocalizedStringResource {
         switch self {
         case .capacityLimited: "Activity history is full of unresolved or protected records. The owning feature retains its result; no old recovery data was deleted."
@@ -147,6 +152,7 @@ enum ActivityHistoryIssue: String, Codable, Sendable {
         case .publicationUnconfirmed: "The Activity summary was published, but durable storage or the refreshed inventory could not be confirmed. No rollback or old-byte preservation is claimed. The operation result is unchanged."
         }
     }
+    #endif
 }
 
 struct ActivityHistoryNotice: Equatable, Sendable {

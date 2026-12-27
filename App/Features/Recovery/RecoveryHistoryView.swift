@@ -71,6 +71,10 @@ struct RecoveryHistoryView: View {
                     .accessibilityIdentifier("recovery-history.unknown-counts")
             }
             if !summary.sourceObservationUnchanged { Text("The source metadata observation did not match. Treat the candidates as incomplete.") }
+            if summary.destinationObservationUnchanged == false {
+                Text("The recovery destination changed or disconnected. Recorded counts do not confirm which files are still available.")
+                    .accessibilityIdentifier("recovery-history.destination-changed")
+            }
             if summary.issueDetailsOmitted { Text("An issue was recorded. Its free-form details were omitted; uncertainty remains.") }
             Text("Candidate names, types, digests and verification details are unavailable. Source observations are not an image checksum.")
         } else {

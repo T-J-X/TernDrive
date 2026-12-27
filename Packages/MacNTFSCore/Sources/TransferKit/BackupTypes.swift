@@ -13,6 +13,7 @@ public struct BackupJob: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+#if !os(Linux)
 /// A fresh destination capability is required for every manual run, including resume.
 public struct BackupPlan: Sendable {
     public let runID: UUID
@@ -29,6 +30,7 @@ public struct BackupPlan: Sendable {
         self.allowReconnection = allowReconnection
     }
 }
+#endif
 
 /// Remembered matching facts derived from a unique current catalog policy selector.
 /// These facts authorize neither a mount nor file access; every run also needs a fresh destination capability.
@@ -57,10 +59,20 @@ public struct BackupVolumeIdentity: Codable, Equatable, Sendable {
               Set(catalog.disks.map(\.id)).count == catalog.disks.count,
               catalog.disks.allSatisfy({ $0.identity.helperEpoch == mount.disk.helperEpoch }),
               let disk = catalog.disk(id: mount.disk.attachmentID), disk.identity == mount.disk,
+              mount.hasValidObservationSyntax(allowingRoot: true), mount.ownerUserID != nil,
               let observedMount = disk.volume?.mount, observedMount.disk == mount.disk,
-              observedMount.filesystemID == mount.filesystemID, observedMount.mountPath == mount.mountPath,
+              observedMount.hasValidObservationSyntax(allowingRoot: true),
+              observedMount.filesystemID == mount.filesystemID,
+              observedMount.mountPath.utf8.elementsEqual(mount.mountPath.utf8),
               observedMount.ownerUserID == mount.ownerUserID, observedMount.accessMode == mount.accessMode,
               mount.accessMode == .readWrite,
+              // Helper and catalog may independently mint IDs for the same
+              // observation. Neither ID may also identify a different row.
+              catalog.disks.count(where: {
+                  guard let other = $0.volume?.mount else { return false }
+                  return other.mountID == mount.mountID || other.mountID == observedMount.mountID ||
+                      other.mountPath == mount.mountPath || other.filesystemID == mount.filesystemID
+              }) == 1,
               disk.kind == .partition, disk.topologyComplete, disk.parentIDs.count == 1,
               let physical = catalog.disk(id: disk.parentIDs[0]), physical.kind == .physical,
               physical.parentIDs.isEmpty, physical.topologyComplete,
@@ -125,15 +137,32 @@ public struct BackupReceipt: Sendable {
     public let bytesCopied: UInt64
     public let examinedFiles: Int
     public let excludedPrivateDirectories: Int
-    public let issues: [BackupIssue]
-    public let issueCount: Int
+    public private(set) var issues: [BackupIssue]
+    public private(set) var issueCount: Int
     public let warnings: [String]
     public let warningCount: Int
     public let cancelled: Bool
     public let manifestURL: URL
     public let backupDirectory: URL
     let directoryIdentity: FileIdentity
+    // Live Finder authority belongs only to this process, never to a saved manifest or job.
+    public private(set) var registration: TransferMountRegistration? = nil
     public var complete: Bool { !cancelled && issueCount == 0 }
+
+    /// Preserve verified counts, existing issues and actual cancellation evidence.
+    /// A registration loss never authorizes Finder or a new success claim.
+    public mutating func invalidateDestination() {
+        registration = nil
+        guard complete else { return }
+        issueCount = 1
+        if issues.count < 200 {
+            issues.append(BackupIssue(path: "Backup", message: "The destination changed or disconnected."))
+        }
+    }
+
+    mutating func checkCompletion(in registry: TransferMountRegistry) {
+        if registration?.isCurrent(in: registry) != true { invalidateDestination() }
+    }
 }
 
 /// Backup admission failures preserve existing destination data.

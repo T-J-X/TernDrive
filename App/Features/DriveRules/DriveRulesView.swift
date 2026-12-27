@@ -59,16 +59,27 @@ private struct DriveRuleEditor: View {
             Toggle("Open Finder after mounting", isOn: $model.openFinderAfterMount)
             Picker("Start backup after mounting", selection: $model.backupJobID) {
                 Text("No backup").tag(UUID?.none)
-                ForEach(backups.jobs) { job in Text(job.name).tag(Optional(job.id)) }
+                if backups.jobState.ready {
+                    ForEach(backups.jobs) { job in Text(job.name).tag(Optional(job.id)) }
+                }
+                if let id = model.backupJobID, !backups.jobState.permitsRule(jobID: id) {
+                    Text("Unavailable job").tag(Optional(id)).disabled(true)
+                }
             }
-            .disabled(model.mountPreference == .never)
-            if let id = model.backupJobID, !backups.jobs.contains(where: { $0.id == id }) {
+            .disabled(model.isBusy || (model.mountPreference == .never && model.backupJobID == nil))
+            if !backups.jobState.permitsRule(jobID: model.backupJobID) {
                 Text("The saved backup job is unavailable. Choose a current job or No backup.").foregroundStyle(.secondary)
+            }
+            if backups.jobState.canRetryLoad {
+                Button("Reload Saved Jobs") { Task { await backups.load() } }
+                    .disabled(model.isBusy)
             }
             Text("Writable access still requires a qualified provider and a healthy volume. Linux volumes stay read-only. Backups start only when this exact mounted volume is an eligible writable destination; unavailable or busy jobs are skipped.")
                 .font(.caption).foregroundStyle(.secondary)
-            Button(model.selectedRule == nil ? "Save Rule…" : "Update Rule…") { Task { await model.save() } }
-                .disabled(!model.canSave)
+            Button(model.selectedRule == nil ? "Save Rule…" : "Update Rule…") {
+                Task { await model.save(jobs: backups.jobState) }
+            }
+                .disabled(!model.canSave || !backups.jobState.permitsRule(jobID: model.backupJobID))
                 .accessibilityIdentifier("driveRules.save")
             if model.targets.isEmpty {
                 Text("Connect a supported NTFS or Linux volume with a unique filesystem or partition identity to save a rule.")

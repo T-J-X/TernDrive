@@ -34,9 +34,7 @@ public enum ExistingProviderMountPolicy {
         switch volume.filesystem {
         case .ntfs:
             if let mount = volume.mount {
-                guard mount.disk == target, mount.accessMode == .readOnly, mount.generation > 0,
-                      MountObservationSyntax.validAbsolutePath(mount.mountPath),
-                      MountObservationSyntax.validFilesystemID(mount.filesystemID),
+                guard mount.disk == target, mount.accessMode == .readOnly, mount.hasValidObservationSyntax(),
                       snapshot.disks.count(where: { disk in
                           guard let other = disk.volume?.mount else { return false }
                           return other.mountID == mount.mountID || other.mountPath == mount.mountPath ||

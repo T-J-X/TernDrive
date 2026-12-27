@@ -12,7 +12,12 @@ final class ToolDeviceCatalog: Equatable {
     private(set) var isRefreshing = false
     private(set) var isInspectingHealth = false
     private(set) var message: LocalizedStringResource?
-    var selectedIdentity: DiskIdentity?
+    var selectedIdentity: DiskIdentity? {
+        didSet {
+            if selectedIdentity != oldValue { selectionID = UUID() }
+        }
+    }
+    @ObservationIgnored private var selectionID = UUID()
     @ObservationIgnored private let client = AuthenticatedHelperClient()
     @ObservationIgnored private var handshake: HelperHandshake?
     @ObservationIgnored var otherOperationPending: @MainActor () -> Bool = { false }
@@ -33,6 +38,10 @@ final class ToolDeviceCatalog: Equatable {
     nonisolated static func == (lhs: ToolDeviceCatalog, rhs: ToolDeviceCatalog) -> Bool { lhs === rhs }
 
     var selectedDevice: DiskSnapshot? { devices.first { $0.identity == selectedIdentity } }
+    private var healthSession: DriveHealthSession? {
+        DriveHealthSession(target: selectedDevice?.identity, selection: selectionID, client: client.sessionID,
+                           handshake: handshake?.sessionID, epoch: handshake?.helperEpoch)
+    }
     var unavailableReason: String? {
         if otherOperationPending() { return String(localized: "Wait for the USB operation to release the device before inspecting its health.") }
         if let message { return String(localized: message) }
@@ -42,15 +51,20 @@ final class ToolDeviceCatalog: Equatable {
     }
 
     func refresh() async {
-        guard !isFixture, !stopped, !isRefreshing else { return }
+        guard !isFixture, !stopped, !isRefreshing, !isInspectingHealth else { return }
         do {
             let snapshot = try await currentSnapshot()
             guard !stopped, !Task.isCancelled else { return }
+            let previous = selectedDevice
             devices = snapshot.disks.filter {
                 $0.kind == .physical && $0.isInternal == false &&
                 EligibilityPolicy.evaluateEject(target: $0.identity, in: snapshot).isEligible
             }
-            if selectedDevice == nil { selectedIdentity = nil }
+            if let previous, selectedDevice != nil {
+                // A stable registry entry can outlast the controller evidence behind a pass.
+                do { try DriveHealthPolicy.revalidate(previous, in: snapshot) }
+                catch { selectedIdentity = nil }
+            } else { selectedIdentity = nil }
             message = devices.isEmpty ? "No eligible external drives are available from the helper." : nil
         } catch {
             devices = []
@@ -66,7 +80,7 @@ final class ToolDeviceCatalog: Equatable {
         defer { isRefreshing = false }
         if client.sessionID == nil || handshake == nil { handshake = try await client.connect() }
         guard case .catalog(let snapshot) = try await client.request(.catalog),
-              !stopped, !Task.isCancelled, let handshake,
+              !stopped, !Task.isCancelled, let handshake, handshake.sessionID == client.sessionID,
               snapshot.observationsCurrent, snapshot.protectionComplete,
               snapshot.disks.allSatisfy({ $0.identity.helperEpoch == handshake.helperEpoch }) else {
             throw HelperFailure.targetChanged
@@ -75,8 +89,9 @@ final class ToolDeviceCatalog: Equatable {
     }
 
     func inspectHealth(_ identity: DiskIdentity) async throws -> DriveHealthReport {
-        guard !isFixture, !stopped, !isRefreshing, !isInspectingHealth, !otherOperationPending(), selectedDevice?.identity == identity,
-              client.sessionID != nil, let handshake, identity.helperEpoch == handshake.helperEpoch else {
+        guard !isFixture, !stopped, !isRefreshing, !isInspectingHealth, !otherOperationPending(),
+              let selected = selectedDevice, selected.identity == identity,
+              let session = healthSession else {
             throw HelperFailure.targetChanged
         }
         isInspectingHealth = true
@@ -84,7 +99,32 @@ final class ToolDeviceCatalog: Equatable {
         guard case .driveHealth(let report) = try await client.request(.driveHealth(target: identity)) else {
             throw HelperFailure.incompatibleProtocol
         }
-        return report
+        guard !stopped, !Task.isCancelled, healthSession == session else { throw HelperFailure.targetChanged }
+        return try await session.checked(report) {
+            _ = try await revalidatedSnapshot(selected, session: session)
+        }
+    }
+
+    func benchmarkSnapshot(for identity: DiskIdentity) async throws -> CatalogSnapshot {
+        guard !isInspectingHealth, let selected = selectedDevice, selected.identity == identity,
+              let session = healthSession else {
+            throw StorageBenchmarkError.targetChanged
+        }
+        return try await revalidatedSnapshot(selected, session: session)
+    }
+
+    private func revalidatedSnapshot(_ selected: DiskSnapshot, session: DriveHealthSession) async throws -> CatalogSnapshot {
+        guard !stopped, !Task.isCancelled, healthSession == session else { throw HelperFailure.targetChanged }
+        let snapshot = try await currentSnapshot()
+        guard !stopped, !Task.isCancelled, healthSession == session else {
+            throw HelperFailure.targetChanged
+        }
+        do { try DriveHealthPolicy.revalidate(selected, in: snapshot) }
+        catch {
+            selectedIdentity = nil
+            throw HelperFailure.targetChanged
+        }
+        return snapshot
     }
 
     func stop() {

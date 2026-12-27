@@ -3,55 +3,10 @@ import Darwin
 import DiskDomain
 import Foundation
 
-private struct BackupNode: Codable, Equatable {
-    let device: Int32
-    let inode: UInt64
-    let kind: UInt16
+private extension BackupNode {
     init(_ value: stat) {
-        device = value.st_dev
-        inode = value.st_ino
-        kind = value.st_mode & UInt16(S_IFMT)
+        self.init(device: value.st_dev, inode: value.st_ino, kind: value.st_mode & UInt16(S_IFMT))
     }
-    func samePersistentNode(as other: BackupNode) -> Bool { inode == other.inode && kind == other.kind }
-}
-
-private struct BackupSourceRoot: Codable, Equatable {
-    let path: String
-    let node: BackupNode
-}
-
-private struct BackupHeader: Codable, Equatable {
-    let jobID: UUID
-    let destinationPath: String
-    let destinationNode: BackupNode
-    let filesystemID: String
-    let backupNode: BackupNode
-    let sources: [BackupSourceRoot]
-    let mount: MountIdentity
-    let volumeIdentity: BackupVolumeIdentity?
-    let markerSHA256: String
-    let markerNode: BackupNode
-
-    func permitsReconnection(to other: BackupHeader) -> Bool {
-        jobID == other.jobID && sources == other.sources && volumeIdentity != nil && volumeIdentity == other.volumeIdentity
-            && markerSHA256 == other.markerSHA256 && markerNode.samePersistentNode(as: other.markerNode)
-            && destinationNode.samePersistentNode(as: other.destinationNode) && backupNode.samePersistentNode(as: other.backupNode)
-    }
-}
-
-private struct BackupEntry: Codable {
-    let key: String
-    let destination: String
-    let destinationNode: BackupNode
-    let sha256: String
-    let bytes: UInt64
-}
-
-private struct BackupManifestLine: Codable {
-    let schema: Int
-    let header: BackupHeader?
-    let entry: BackupEntry?
-    var rebound: BackupHeader? = nil
 }
 
 /// All handles, hashing, enumeration and manifests live on BackupCoordinator's blocking queue.
@@ -65,8 +20,8 @@ final class BackupWorker {
     private var destination: Int32 = -1
     private var backupRoot: Int32 = -1
     private var manifest: Int32 = -1
-    private var manifestBytes = 0
-    private var latest: [String: BackupEntry] = [:]
+    private var manifestObservation: stat?
+    private var journal = BackupManifest()
     private var copied = 0
     private var unchanged = 0
     private var bytes: UInt64 = 0
@@ -82,8 +37,6 @@ final class BackupWorker {
     private var header: BackupHeader?
     private let markerName = ".terndrive-backup-identity"
     private let maximumItems = 100_000
-    private let maximumManifestBytes = 32 * 1_024 * 1_024
-    private let manifestEncoder = JSONEncoder()
 
     init(plan: BackupPlan, receiptDirectory: URL, registry: TransferMountRegistry,
          cancellation: TransferCancellation, progress: @escaping @Sendable (BackupProgress) -> Void,
@@ -105,6 +58,7 @@ final class BackupWorker {
         guard getuid() != 0, geteuid() == getuid() else { throw TransferFailure.privilegedProcess }
         guard !plan.job.sources.isEmpty, plan.job.sources.count <= 32 else { throw BackupFailure.invalidJob }
         try cancellation.check()
+        try validateRegistration()
         destination = try TransferFS.directory(plan.destination.directory)
         defer { close(destination) }
         try validateDestination()
@@ -124,23 +78,23 @@ final class BackupWorker {
         let sourceIdentities = try zip(plan.job.sources, roots).map {
             BackupSourceRoot(path: $0.0.path, node: BackupNode(try TransferFS.info($0.1)))
         }
+        try validateRegistration()
         try openManifest()
         defer { close(manifest) }
         guard !sourceIdentities.contains(where: { $0.node == receiptNode }) else { throw BackupFailure.unsupportedSource }
-        let oldHeader = try readManifest()
-        if let oldHeader {
-            guard oldHeader.sources == sourceIdentities else { throw BackupFailure.changedSourceRoot }
-            guard oldHeader.jobID == plan.job.id else { throw BackupFailure.invalidManifest }
-        }
+        let oldHeader = try readManifest(expectedSources: sourceIdentities)
         if let identity = plan.volumeIdentity, !identity.hasDurableIdentity { throw BackupFailure.reconnectIdentityUnavailable }
+        try validateSources(sourceIdentities)
         try validateDestination()
         let common = try childDirectory(destination, name: "TernDrive Backups", create: oldHeader == nil)
         defer { close(common) }
         if oldHeader == nil {
             guard try TransferFS.entry(common, plan.job.id.uuidString) == nil else { throw BackupFailure.changedBackupRoot }
+            try cancellation.check()
         }
         backupRoot = try childDirectory(common, name: plan.job.id.uuidString, create: oldHeader == nil)
         defer { close(backupRoot) }
+        let directoryIdentity = FileIdentity(try TransferFS.info(backupRoot))
         let marker = try oldHeader == nil ? createMarker() : readMarker()
         let observed = BackupHeader(jobID: plan.job.id, destinationPath: plan.destination.directory.path,
                                     destinationNode: BackupNode(try TransferFS.info(destination)),
@@ -157,41 +111,80 @@ final class BackupWorker {
                 }
                 guard oldHeader.volumeIdentity == observed.volumeIdentity else { throw BackupFailure.reconnectIdentityMismatch }
                 guard oldHeader.permitsReconnection(to: observed) else { throw BackupFailure.changedBackupRoot }
+            }
+        }
+        // Bind the live root and marker before repairing a torn tail or committing a rebind.
+        header = observed
+        try validateSources()
+        // Once a new private marker exists, finish its initial binding even
+        // on late cancellation. A later run must never adopt an unbound root.
+        try validateDestination(checkCancellation: oldHeader != nil)
+        try repairManifestTail()
+        if let oldHeader {
+            if oldHeader != observed {
                 try append(.init(schema: 2, header: nil, entry: nil, rebound: observed))
             }
         } else {
-            for directory in [backupRoot, common, destination] where fsync(directory) != 0 {
-                warn("Directory flush was unavailable; hardware persistence is not established.")
+            for directory in [backupRoot, common, destination] {
+                try validateRegistration()
+                if fsync(directory) != 0 {
+                    warn("Directory flush was unavailable; hardware persistence is not established.")
+                }
             }
             try append(.init(schema: 2, header: observed, entry: nil))
         }
-        header = observed
 
+        var journalAvailable = true
         do {
             for (index, root) in roots.enumerated() {
                 try walk(root, root: root, sourceURL: plan.job.sources[index], relative: "",
                          keyPrefix: "source-\(index + 1)", depth: 0)
             }
+            try cancellation.check()
         } catch TransferFailure.cancelled {
             cancelled = true
+        } catch TransferFailure.identityChanged where !plan.destination.registration.isCurrent(in: registry) {
+            // The final destination check will record this loss exactly once.
+        } catch TransferFailure.receiptUnavailable {
+            journalAvailable = false
+            issue(path: "Backup", error: TransferFailure.receiptUnavailable)
         } catch {
             issue(path: "Backup", error: error)
         }
-        try validateDestination(checkCancellation: false)
-        guard fsync(manifest) == 0 else { throw TransferFailure.receiptUnavailable }
-        emit("Finished", path: "", force: true)
-        return BackupReceipt(runID: plan.runID, jobID: plan.job.id, copiedFiles: copied,
-                             verifiedUnchangedFiles: unchanged, bytesCopied: bytes, examinedFiles: examined,
-                             excludedPrivateDirectories: excludedPrivateDirectories,
-                             issues: issues, issueCount: issueCount, warnings: warnings.sorted(), warningCount: warningCount,
-                             cancelled: cancelled,
-                             manifestURL: manifestURL, backupDirectory: backupURL,
-                             directoryIdentity: FileIdentity(try TransferFS.info(backupRoot)))
+        if journalAvailable {
+            do {
+                try journal.finish(validate: {
+                    try validateSources()
+                    try validateDestination(checkCancellation: false)
+                    try validateManifest()
+                }, flush: {
+                    guard fsync(manifest) == 0 else { throw TransferFailure.receiptUnavailable }
+                }, notify: { emit("Finished", path: "", force: true) })
+            } catch {
+                // Keep previously verified counts and cancellation evidence
+                // even when the final sync or handoff observation fails.
+                issue(path: "Backup", error: error)
+                journalAvailable = false
+            }
+        }
+        var receipt = BackupReceipt(runID: plan.runID, jobID: plan.job.id, copiedFiles: copied,
+                                    verifiedUnchangedFiles: unchanged, bytesCopied: bytes, examinedFiles: examined,
+                                    excludedPrivateDirectories: excludedPrivateDirectories,
+                                    issues: issues, issueCount: issueCount, warnings: warnings.sorted(), warningCount: warningCount,
+                                    cancelled: cancelled, manifestURL: manifestURL, backupDirectory: backupURL,
+                                    directoryIdentity: directoryIdentity,
+                                    registration: journalAvailable ? plan.destination.registration : nil)
+        receipt.checkCompletion(in: registry)
+        return receipt
+    }
+
+    private func validateRegistration() throws {
+        guard plan.destination.registration.isCurrent(in: registry) else { throw TransferFailure.identityChanged }
     }
 
     private func validateDestination(checkCancellation: Bool = true) throws {
         if checkCancellation { try cancellation.check() }
-        guard registry.contains(plan.destination.mount) else { throw TransferFailure.identityChanged }
+        try validateRegistration()
         let fresh = try TransferFS.directory(plan.destination.directory)
         defer { close(fresh) }
         guard FileIdentity(try TransferFS.info(destination)) == plan.destination.identity,
@@ -215,22 +208,26 @@ final class BackupWorker {
                 throw BackupFailure.invalidBackupMarker
             }
         }
+        try validateRegistration()
     }
 
     private func createMarker() throws -> (digest: String, node: BackupNode) {
         let bytes = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+        try validateRegistration()
         let descriptor = openat(backupRoot, markerName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard descriptor >= 0 else { throw BackupFailure.invalidBackupMarker }
         defer { close(descriptor) }
         try bytes.withUnsafeBytes { raw in
             var offset = 0
             while offset < raw.count {
+                try validateRegistration()
                 let count = write(descriptor, raw.baseAddress!.advanced(by: offset), raw.count - offset)
                 if count < 0 { if errno == EINTR { continue }; throw TransferFS.failure("write backup identity") }
                 guard count > 0 else { throw TransferFailure.receiptUnavailable }
                 offset += count
             }
         }
+        try validateRegistration()
         guard fsync(descriptor) == 0 else { throw TransferFailure.receiptUnavailable }
         return try readMarker()
     }
@@ -256,6 +253,7 @@ final class BackupWorker {
 
     private func childDirectory(_ parent: Int32, name: String, create: Bool) throws -> Int32 {
         guard TransferPath.isComponent(name) else { throw BackupFailure.invalidManifest }
+        try validateRegistration()
         if create, mkdirat(parent, name, 0o700) != 0, errno != EEXIST { throw TransferFS.failure("create backup directory") }
         let child = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard child >= 0 else { throw TransferFS.failure("open backup directory") }
@@ -267,8 +265,8 @@ final class BackupWorker {
         } catch { close(child); throw error }
     }
 
-    private func directory(_ relative: String, create: Bool) throws -> Int32 {
-        try validateDestination()
+    private func directory(_ relative: String, create: Bool, checkCancellation: Bool = true) throws -> Int32 {
+        try validateDestination(checkCancellation: checkCancellation)
         var current = dup(backupRoot)
         guard current >= 0 else { throw TransferFS.failure("duplicate backup root") }
         do {
@@ -293,6 +291,7 @@ final class BackupWorker {
         emit("Examining files", path: relative, force: false)
         try TransferFS.eachName(parent) { name in
             try cancellation.check()
+            try validateRegistration()
             guard examined < maximumItems else { throw BackupFailure.tooManyItems }
             examined += 1
             let path = relative.isEmpty ? name : relative + "/" + name
@@ -337,33 +336,45 @@ final class BackupWorker {
             runID: plan.runID, key: key, leaf: name, byteCount: byteCount)
         emit("Checking source checksum", path: key, force: true)
         let digest = try hash(parent: parent, name: name, expected: observation)
-        if let previous = latest[key], previous.sha256 == digest,
+        var reusable = false
+        if let previous = journal.previous(for: key, sha256: digest, bytes: byteCount),
            let components = TransferPath.relativeComponents(previous.destination), let previousName = components.last {
             let relativeParent = components.dropLast().joined(separator: "/")
             do {
                 let oldParent = try directory(relativeParent, create: false)
                 defer { close(oldParent) }
-                guard let oldInfo = try TransferFS.entry(oldParent, previousName),
-                      BackupNode(oldInfo).samePersistentNode(as: previous.destinationNode) else { throw TransferFailure.identityChanged }
+                guard let oldInfo = try TransferFS.entry(oldParent, previousName), oldInfo.st_nlink == 1,
+                      previous.matchesFile(BackupNode(oldInfo), size: UInt64(exactly: oldInfo.st_size)) else {
+                    throw TransferFailure.identityChanged
+                }
                 emit("Verifying previous backup", path: key, force: true)
                 if try hash(parent: oldParent, name: previousName, expected: oldInfo) == digest {
-                    try validateSources()
-                    guard let sourceNow = try TransferFS.entry(parent, name),
-                          TransferFS.sameContentObservation(observation, sourceNow) else { throw TransferFailure.sourceChanged }
-                    unchanged += 1
-                    return
+                    try validateVersion(relativeParent, parent: oldParent, name: previousName, expected: oldInfo)
+                    reusable = true
                 }
             } catch TransferFailure.cancelled { throw TransferFailure.cancelled }
+            catch TransferFailure.receiptUnavailable { throw TransferFailure.receiptUnavailable }
             catch {
                 // A missing, changed or unreadable old version is never removed or trusted.
                 try validateDestination()
             }
         }
+        // Only an unavailable previous copy may trigger a fresh version.
+        // Replacement of the selected source must fail before dispatch.
+        try cancellation.check()
         try validateSources()
+        try validateManifest()
+        guard let sourceNow = try TransferFS.entry(parent, name), sourceNow.st_nlink == 1,
+              TransferFS.sameContentObservation(observation, sourceNow) else { throw TransferFailure.sourceChanged }
+        if reusable {
+            unchanged += 1
+            return
+        }
+        try journal.checkCapacity(key: key, destination: relative, sha256: digest, bytes: byteCount)
         let target = try directory(parentPath, create: true)
         defer { close(target) }
         let targetURL = backupURL.appendingPathComponent(parentPath)
-        let captured = TransferDestination(directory: targetURL, mount: plan.destination.mount,
+        let captured = TransferDestination(directory: targetURL, registration: plan.destination.registration,
                                            policy: plan.destination.policy, identity: FileIdentity(try TransferFS.info(target)),
                                            filesystem: plan.destination.filesystem,
                                            usesNativeCollisionLookup: plan.destination.usesNativeCollisionLookup,
@@ -376,30 +387,58 @@ final class BackupWorker {
             progress(BackupProgress(runID: runID, phase: value.phase.rawValue.capitalized, path: key,
                                     copiedFiles: copied, verifiedUnchangedFiles: unchanged,
                                     bytesCopied: bytes + value.bytesCopied))
-        }, checkpoint: checkpoint).run()
+        }, checkpoint: checkpoint, backupSource: .init(parent: FileIdentity(try TransferFS.info(parent)),
+                                                      file: observation, sha256: digest)).run()
         guard !receipt.cancelled else { throw TransferFailure.cancelled }
         guard receipt.copiedFiles == 1, receipt.failedItems == 0,
               receipt.recentItems.last(where: { $0.outcome == .copied })?.sha256 == digest else {
             throw receipt.recentItems.last?.failure ?? TransferFailure.verificationFailed
         }
         for warning in receipt.recentItems.flatMap(\.warnings) { warn(warning) }
-        try validateDestination()
-        try validateSources()
-        guard let final = try TransferFS.entry(target, name),
-              try hash(parent: target, name: name, expected: final) == digest,
-              let sourceNow = try TransferFS.entry(parent, name),
-              TransferFS.sameContentObservation(observation, sourceNow) else { throw TransferFailure.sourceChanged }
+        let final: stat
+        do {
+            try validateDestination()
+            try validateSources()
+            guard let observed = try TransferFS.entry(target, name), observed.st_nlink == 1,
+                  UInt64(exactly: observed.st_size) == byteCount,
+                  try hash(parent: target, name: name, expected: observed) == digest,
+                  let sourceNow = try TransferFS.entry(parent, name),
+                  TransferFS.sameContentObservation(observation, sourceNow) else { throw TransferFailure.sourceChanged }
+            final = observed
+        } catch TransferFailure.cancelled {
+            // The transfer has already published the file. Do not force a
+            // potentially long second read after cancellation or count a
+            // version for which no durable manifest entry exists.
+            issue(path: relative, message: "The file was copied before cancellation but was not verified in the backup manifest. The copy was kept.")
+            throw TransferFailure.cancelled
+        }
+        try validateVersion(parentPath, parent: target, name: name, expected: final)
         let entry = BackupEntry(key: key, destination: relative, destinationNode: BackupNode(final),
                                 sha256: digest, bytes: byteCount)
         try append(.init(schema: 2, header: nil, entry: entry))
-        latest[key] = entry
+        try validateVersion(parentPath, parent: target, name: name, expected: final)
         copied += 1
         bytes += entry.bytes
+        try cancellation.check()
+    }
+
+    /// An open parent can still reach a version after its path was moved out of the backup.
+    private func validateVersion(_ path: String, parent: Int32, name: String, expected: stat) throws {
+        // Finish observing an already verified publication even on late cancellation.
+        let current = try directory(path, create: false, checkCancellation: false)
+        defer { close(current) }
+        guard FileIdentity(try TransferFS.info(current)) == FileIdentity(try TransferFS.info(parent)),
+              let named = try TransferFS.entry(current, name), named.st_nlink == 1,
+              TransferFS.sameContentObservation(expected, named) else { throw TransferFailure.identityChanged }
     }
 
     private func validateSources() throws {
         guard let header else { throw BackupFailure.invalidManifest }
-        for source in header.sources {
+        try validateSources(header.sources)
+    }
+
+    private func validateSources(_ sources: [BackupSourceRoot]) throws {
+        for source in sources {
             let descriptor = try TransferFS.directory(URL(fileURLWithPath: source.path))
             defer { close(descriptor) }
             guard BackupNode(try TransferFS.info(descriptor)) == source.node else { throw BackupFailure.changedSourceRoot }
@@ -407,6 +446,7 @@ final class BackupWorker {
     }
 
     private func hash(parent: Int32, name: String, expected: stat) throws -> String {
+        try validateRegistration()
         let descriptor = openat(parent, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
         guard descriptor >= 0 else { throw TransferFS.failure("open checksum file") }
         defer { close(descriptor) }
@@ -447,10 +487,10 @@ final class BackupWorker {
         guard manifest >= 0 else { throw TransferFailure.receiptUnavailable }
         do {
             let info = try TransferFS.info(manifest)
-            guard info.st_mode & UInt16(S_IFMT) == UInt16(S_IFREG), info.st_uid == getuid(), info.st_nlink == 1,
-                  info.st_mode & 0o777 == 0o600, flock(manifest, LOCK_EX | LOCK_NB) == 0 else {
+            guard isPrivateManifest(info), flock(manifest, LOCK_EX | LOCK_NB) == 0 else {
                 throw TransferFailure.receiptUnavailable
             }
+            manifestObservation = info
             guard fsync(root) == 0 else { throw TransferFailure.receiptUnavailable }
         } catch {
             close(manifest)
@@ -459,57 +499,90 @@ final class BackupWorker {
         }
     }
 
-    private func readManifest() throws -> BackupHeader? {
-        let size = try TransferFS.info(manifest).st_size
-        guard size >= 0, size <= maximumManifestBytes else { throw BackupFailure.manifestTooLarge }
-        var data = Data(count: Int(size))
-        let readCount = data.withUnsafeMutableBytes { pread(manifest, $0.baseAddress, $0.count, 0) }
+    private func isPrivateManifest(_ info: stat) -> Bool {
+        info.st_mode & UInt16(S_IFMT) == UInt16(S_IFREG) && info.st_uid == getuid() &&
+            info.st_nlink == 1 && info.st_mode & 0o777 == 0o600
+    }
+
+    /// The advisory lock stays with the descriptor across renames. Resolve the name
+    /// afresh and advance the saved stamp only after our own writes or truncation.
+    @discardableResult
+    private func validateManifest(afterMutationTo size: off_t? = nil) throws -> stat {
+        do {
+            let root = try TransferFS.directory(receiptDirectory)
+            defer { close(root) }
+            let current = try TransferFS.info(manifest)
+            guard let prior = manifestObservation, FileIdentity(prior) == FileIdentity(current),
+                  BackupNode(try TransferFS.info(root)) == receiptNode,
+                  let named = try TransferFS.entry(root, manifestURL.lastPathComponent),
+                  isPrivateManifest(current), isPrivateManifest(named),
+                  TransferFS.sameContentObservation(current, named) else { throw TransferFailure.receiptUnavailable }
+            if let size {
+                guard current.st_size == size else { throw TransferFailure.receiptUnavailable }
+                manifestObservation = current
+            } else {
+                guard TransferFS.sameContentObservation(prior, current) else { throw TransferFailure.receiptUnavailable }
+            }
+            return current
+        } catch {
+            // Stop the whole scan on journal loss, including errors while resolving its parent.
+            throw TransferFailure.receiptUnavailable
+        }
+    }
+
+    private func readManifest(expectedSources: [BackupSourceRoot]) throws -> BackupHeader? {
+        let before = try validateManifest()
+        guard let size = Int(exactly: before.st_size), size >= 0, size <= BackupManifest.maximumBytes else {
+            throw BackupFailure.manifestTooLarge
+        }
+        var bytes = Data(count: size)
+        let readCount = bytes.withUnsafeMutableBytes { pread(manifest, $0.baseAddress, $0.count, 0) }
         guard readCount == size else { throw TransferFailure.receiptUnavailable }
-        // Only newline-terminated records are committed. Discard a torn last record in this locked local journal.
-        let validCount = data.lastIndex(of: 10).map { $0 + 1 } ?? 0
-        if validCount < data.count {
-            guard ftruncate(manifest, off_t(validCount)) == 0, fsync(manifest) == 0 else { throw TransferFailure.receiptUnavailable }
-            data = data.prefix(validCount)
+        let parsed = try BackupManifest.decode(bytes)
+        if let header = parsed.header {
+            guard header.sources == expectedSources else { throw BackupFailure.changedSourceRoot }
+            guard header.jobID == plan.job.id else { throw BackupFailure.invalidManifest }
         }
-        manifestBytes = validCount
-        var result: BackupHeader?
-        for line in data.split(separator: 10) {
-            let record = try JSONDecoder().decode(BackupManifestLine.self, from: Data(line))
-            guard record.schema == 2 else { throw BackupFailure.invalidManifest }
-            if let value = record.header {
-                guard result == nil, latest.isEmpty, record.entry == nil, record.rebound == nil else { throw BackupFailure.invalidManifest }
-                result = value
-            } else if let value = record.rebound {
-                guard let previous = result, record.entry == nil, previous.permitsReconnection(to: value) else {
-                    throw BackupFailure.invalidManifest
-                }
-                result = value
-            } else if let value = record.entry {
-                guard result != nil, value.key.utf8.count <= 1_023, value.destination.utf8.count <= 1_023,
-                      TransferPath.relativeComponents(value.destination) != nil,
-                      value.sha256.count == 64,
-                      latest.count < maximumItems || latest[value.key] != nil else { throw BackupFailure.invalidManifest }
-                latest[value.key] = value
-            } else { throw BackupFailure.invalidManifest }
-        }
-        return result
+        try cancellation.check()
+        try validateRegistration()
+        try validateManifest()
+        journal = parsed
+        return parsed.header
+    }
+
+    private func repairManifestTail() throws {
+        let end = off_t(journal.committedBytes)
+        let current = try validateManifest()
+        guard current.st_size > end else { return }
+        try validateRegistration()
+        guard ftruncate(manifest, end) == 0 else { throw TransferFailure.receiptUnavailable }
+        try validateManifest(afterMutationTo: end)
+        guard fsync(manifest) == 0 else { throw TransferFailure.receiptUnavailable }
+        try validateManifest()
     }
 
     private func append(_ line: BackupManifestLine) throws {
-        var data = try manifestEncoder.encode(line)
-        data.append(10)
-        guard manifestBytes + data.count <= maximumManifestBytes else { throw BackupFailure.manifestTooLarge }
-        try data.withUnsafeBytes { raw in
-            var offset = 0
-            while offset < raw.count {
-                let count = write(manifest, raw.baseAddress!.advanced(by: offset), raw.count - offset)
-                if count < 0 { if errno == EINTR { continue }; throw TransferFailure.receiptUnavailable }
-                guard count > 0 else { throw TransferFailure.receiptUnavailable }
-                offset += count
+        let descriptor = manifest
+        let start = journal.committedBytes
+        try journal.append(line) { data in
+            try validateDestination(checkCancellation: false)
+            try data.withUnsafeBytes { raw in
+                var offset = 0
+                while offset < raw.count {
+                    try validateRegistration()
+                    guard try validateManifest().st_size == off_t(start + offset) else {
+                        throw TransferFailure.receiptUnavailable
+                    }
+                    let count = write(descriptor, raw.baseAddress!.advanced(by: offset), raw.count - offset)
+                    if count < 0 { if errno == EINTR { continue }; throw TransferFailure.receiptUnavailable }
+                    guard count > 0 else { throw TransferFailure.receiptUnavailable }
+                    offset += count
+                    try validateManifest(afterMutationTo: off_t(start + offset))
+                }
             }
+            guard fsync(descriptor) == 0 else { throw TransferFailure.receiptUnavailable }
+            try validateManifest()
         }
-        guard fsync(manifest) == 0 else { throw TransferFailure.receiptUnavailable }
-        manifestBytes += data.count
     }
 
     private func issue(path: String, error: any Error) {

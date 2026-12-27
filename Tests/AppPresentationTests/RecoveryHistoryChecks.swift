@@ -172,7 +172,7 @@ actor RecoveryLoadBarrier {
         guard let owned = reply else { return false }
         reply = nil; deliveries += 1; owned.resume(with: result); return true
     }
-    func emit(_ id: UUID) { progress?(RecoveryProgress(jobID: id, imageBytes: 512, bytesRead: 1024, phase: "FAKE secret phase")) }
+    func emit(_ id: UUID) { progress?(RecoveryProgress(jobID: id, imageBytes: 512, bytesRead: 256, phase: "FAKE secret phase")) }
 }
 @MainActor final class RecoveryOwnerLog {
     var records: [ActivityRecord] = []
@@ -194,14 +194,14 @@ actor RecoveryLoadBarrier {
     static let disk = DiskIdentity(helperEpoch: UUID(), attachmentID: UUID(), generation: 7, bsdName: "FAKE disk", registryEntryID: 42)
     static let mount = MountIdentity(mountID: UUID(), generation: 8, disk: disk, filesystemID: "FAKE FSID",
         mountPath: "/fixture-only/FAKE-not-a-device", accessMode: .readWrite, ownerUserID: getuid())
-    static let output = RecoveryOutputFolder(id: UUID(), directory: URL(fileURLWithPath: "/fixture-only/FAKE-output"), mount: mount)
+    static let output = RecoveryOutputFolder(id: UUID(), directory: URL(fileURLWithPath: "/fixture-only/FAKE-output", isDirectory: true), mount: mount)
     static func require(_ condition: Bool, _ message: String) throws {
         if !condition { throw RecoveryCheckFailure.assertion(message) }
     }
     static func receipt(_ id: UUID, files: Int = 2, bytes: UInt64 = 512, complete: Bool = true,
                         cancelled: Bool = false, unchanged: Bool = true, issue: String? = nil) -> RecoveryReceipt {
         RecoveryReceipt(jobID: id, destinationMount: mount,
-            directory: URL(fileURLWithPath: "/fixture-only/" + sensitive),
+            directory: URL(fileURLWithPath: "/fixture-only/" + sensitive, isDirectory: true),
             candidateFiles: files, candidateBytes: bytes, scanCompleted: complete, cancelled: cancelled,
             sourceObservationUnchanged: unchanged, issue: issue, directoryDevice: 1, directoryInode: 2, requiresDiscoveryRegistry: true)
     }
@@ -232,6 +232,20 @@ actor RecoveryLoadBarrier {
             try require(decoded.isValid && decoded.outcome == .cancelled && decoded.summary?.scanCompleted == true &&
                 decoded.summary?.issueDetailsOmitted == (issue != nil), "producer-valid late cancellation preserves completion/issue")
         }
+        let lost = try await roundtrip(stub.returned(receipt(stub.id, cancelled: true).recordingDestinationChange()))
+        try require(lost.isValid && lost.outcome == .partial && lost.summary?.destinationObservationUnchanged == false &&
+            lost.summary?.candidateFiles == 2 && lost.summary?.candidateBytes == 512 && lost.summary?.cancelled == false,
+            "changed destination preserves counts and overrides cancellation")
+        var invalid = lost
+        invalid.summary?.scanCompleted = true
+        try require(!invalid.isValid, "lost destination cannot establish completion")
+        invalid = lost; invalid.summary?.cancelled = true
+        try require(!invalid.isValid, "lost destination cannot be reduced to cancellation")
+        var legacy = stub.returned(receipt(stub.id))
+        legacy.summary?.destinationObservationUnchanged = nil
+        let decodedLegacy = try await roundtrip(legacy)
+        try require(decodedLegacy == legacy && decodedLegacy.isValid && decodedLegacy.outcome == .candidatesRecovered,
+                    "schema 1 summaries read without a destination observation")
         let completedZero = try await roundtrip(stub.returned(receipt(stub.id, files: 0, bytes: 0, cancelled: true)))
         try require(completedZero.isValid && completedZero.summary?.enumerationEstablished == true &&
             completedZero.outcome == .cancelled, "completed zero cancellation enumeration independent")
@@ -424,6 +438,97 @@ actor RecoveryLoadBarrier {
         model.updateDestinations([TransferDestinationChoice(mount: mount, physicalDisk: disk, label: "FAKE choice", filesystem: .apfs)])
         try require(model.canStart, "full admitted fake selection")
     }
+    /// Only injected observations and in-memory history. No provider, disk, store or Finder calls.
+    @MainActor static func destinationChecks() async throws {
+        enum Case: CaseIterable {
+            case beforeStart, automaticStop, typedStop, lateComplete, bothChanged, workerLoss, userCancel, afterAdoption
+            case unsupported, readOnly
+        }
+        let choice = TransferDestinationChoice(mount: mount, physicalDisk: disk, label: "FAKE choice", filesystem: .apfs)
+        for scenario in Case.allCases {
+            let probe = RecoveryReplyProbe(), log = RecoveryOwnerLog()
+            let history = RecoveryHistoryModel(isFixture: true)
+            let model = RecoveryModel(registry: TransferMountRegistry(), isFixture: true,
+                fixtureName: "recoveryHistoryComplete", history: history,
+                fixtureSelection: { (URL(fileURLWithPath: "/fixture-only/FAKE.img", isDirectory: false), output) },
+                fixtureResult: { try await probe.run($0, $1) }, fixtureProgressHandled: { log.handled($0) })
+            model.activityObserver = { log.records.append($0) }
+            try await configure(model)
+            model.start()
+            guard let id = log.records.first?.key.runID else { throw RecoveryCheckFailure.assertion("missing request") }
+            if scenario == .beforeStart {
+                model.updateDestinations([])
+            } else {
+                try require(await probe.wait() == id, "one admitted callback")
+                switch scenario {
+                case .beforeStart: break
+                case .automaticStop, .typedStop:
+                    model.updateDestinations([])
+                    probe.emit(id)
+                    try require(await log.next(after: 0) == false, "progress after removal is rejected")
+                    if scenario == .typedStop { probe.finish(.failure(RecoveryFailure.cancelled)) }
+                    else { probe.finish(.failure(CancellationError())) }
+                case .lateComplete:
+                    // The reply is queued, but the main actor has not adopted it.
+                    probe.finish(.success(receipt(id)))
+                    model.updateDestinations([])
+                    model.updateDestinations([choice])
+                case .bothChanged:
+                    model.cancel()
+                    model.updateDestinations([])
+                    probe.finish(.success(receipt(id, complete: false, cancelled: true, unchanged: false)))
+                case .workerLoss:
+                    probe.finish(.success(receipt(id).recordingDestinationChange()))
+                case .unsupported:
+                    probe.finish(.failure(RecoveryFailure.unsupportedDestination))
+                case .readOnly:
+                    probe.finish(.failure(RecoveryFailure.readOnlyDestination))
+                case .userCancel:
+                    model.cancel()
+                    probe.finish(.success(receipt(id, complete: false, cancelled: true)))
+                case .afterAdoption:
+                    probe.finish(.success(receipt(id)))
+                }
+            }
+            await model.waitForCompletion()
+            guard let record = history.records.first, let activity = log.records.last else {
+                throw RecoveryCheckFailure.assertion("missing owner observations")
+            }
+            try require(!model.isRunning && log.records.count == 2 && history.records.count == 1 &&
+                record.id == id && activity.key.runID == id && record.outcome == activity.outcome, "one matching settlement")
+            switch scenario {
+            case .beforeStart, .automaticStop, .typedStop:
+                try require(model.receipt == nil && record.summary == nil && record.failure == .destinationChanged &&
+                    activity.outcome == .failed && probe.calls == (scenario == .beforeStart ? 0 : 1),
+                    "automatic cancellation without receipt identifies destination loss")
+            case .userCancel:
+                try require(record.outcome == .cancelled && model.receipt?.cancelled == true && model.canStart,
+                            "ordinary cancellation on a current destination remains cancellation")
+            case .unsupported, .readOnly:
+                let expected: RecoveryHistoryFailure = scenario == .unsupported ? .unsupportedDestination : .readOnlyDestination
+                try require(model.receipt == nil && record.summary == nil && record.failure == expected &&
+                    activity.outcome == .failed, "a withdrawn output capability requires another selection")
+            case .afterAdoption:
+                model.updateDestinations([])
+                try require(record.outcome == .candidatesRecovered && history.records.first == record && log.records.count == 2,
+                            "later unplug cannot rewrite an earlier observation")
+            case .lateComplete, .bothChanged, .workerLoss:
+                try require(record.outcome == .partial && record.summary?.destinationObservationUnchanged == false &&
+                    record.summary?.candidateFiles == 2 && record.summary?.candidateBytes == 512 &&
+                    record.summary?.sourceObservationUnchanged == (scenario != .bothChanged) &&
+                    activity.metric(.candidateBytes) == 512 && activity.failures.contains { $0.code == .identityChanged },
+                    "partial counts and independent source status survive destination loss")
+            }
+            if scenario != .userCancel {
+                try require(!model.canStart && !model.canRevealResults && model.gallery.previewURL == nil &&
+                    model.receipt?.destinationObservationUnchanged != true && model.receipt?.scanCompleted != true,
+                    "a lost selection cannot authorize reuse or live display")
+            }
+            await model.stop()
+        }
+        print("PASS injected destination loss, late adoption, progress refusal, observed counts and user cancellation")
+    }
+
     @MainActor static func ownerChecks() async throws {
         let production = RecoveryModel(registry: TransferMountRegistry())
         try require(production.canChooseImage && production.canChooseOutput, "production idle picker admission without service calls")
@@ -633,8 +738,15 @@ actor RecoveryLoadBarrier {
     }
 
     @MainActor static func main() async throws {
+        if CommandLine.arguments.count > 1 {
+            try require(Array(CommandLine.arguments.dropFirst()) == ["--destination-checks-only"],
+                        "unrecognized test selection")
+            try await destinationChecks()
+            return
+        }
         try await launchObservationChecks()
         try await adapters()
+        try await destinationChecks()
         try await storeChecks()
         try await modelChecks()
         try await ownerChecks()

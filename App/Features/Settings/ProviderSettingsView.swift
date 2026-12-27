@@ -21,8 +21,16 @@ final class ProviderReadinessModel: Equatable {
         refreshHelper()
         let result = await NTFSInstallationInspector.inspect()
         guard !Task.isCancelled else { return }
-        engineStatus = result.engineCandidatePaths.isEmpty ? "Not installed in a known location" : "Installation found; the helper must validate its exact build"
-        bridgeStatus = result.bridgeCandidatePaths.isEmpty ? "Not installed in a known location" : "Installation found; system approval is checked separately"
+        if result.hasTernDriveEngineCandidate {
+            engineStatus = "Found in a TernDrive location. Helper verification required."
+        } else {
+            engineStatus = result.engineCandidatePaths.isEmpty ? "No known path found" : "Only an external NTFS-3G path was found"
+        }
+        if result.hasMacFUSECandidate {
+            bridgeStatus = "macFUSE path found. System approval checked separately."
+        } else {
+            bridgeStatus = result.bridgeCandidatePaths.isEmpty ? "No known path found" : "Only a legacy OSXFUSE path was found"
+        }
         hasCompetingProvider = !result.competingProviderPaths.isEmpty
     }
 
@@ -109,12 +117,14 @@ struct ProviderSettingsView: View {
                     .accessibilityIdentifier("providers.format-readiness")
                 Text(existingMounts.capabilitySummary).foregroundStyle(.secondary)
                     .accessibilityIdentifier("providers.existing-readiness")
-                ProviderStatusRow(title: "NTFS Copying", status: "Fresh and existing mounts checked separately", symbol: "externaldrive", explanation: "A current verified freshly formatted helper-owned destination is captured through Disk Operations. An existing NTFS mount additionally requires its separate exact transfer qualification in Existing Volumes. Neither an installed tool, a saved receipt nor a writable-looking path enables copying.")
+                Text("TernDrive is free to use, including its NTFS features. If macOS mounts an NTFS drive read-only, you can use Finder to copy readable files from it without formatting.")
+                    .accessibilityIdentifier("providers.ntfs-access")
+                ProviderStatusRow(title: "Copying to NTFS", status: "Requires verification", symbol: "externaldrive", explanation: "Use Existing Volumes for drives that already contain files. Disk Operations manages newly formatted drives. Writing requires an authenticated helper, compatible NTFS-3G and macFUSE versions, and drive checks. TernDrive checks copying separately.")
                 if !isFixture {
                     LabeledContent("NTFS-3G engine") { Text(readiness.engineStatus) }
                     LabeledContent("macFUSE bridge") { Text(readiness.bridgeStatus) }
                     if readiness.hasCompetingProvider {
-                        Text("Another NTFS provider installation was found. Its mount ownership must be resolved before this app can provide write access.")
+                        Text("Another NTFS provider may be installed. Check which provider manages this volume before requesting write access.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -141,16 +151,15 @@ struct ProviderSettingsView: View {
                 LabeledContent("Version", value: "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"))")
                     .accessibilityIdentifier("providers.build-version")
                 LabeledContent("Mode", value: String(localized: isFixture ? "Fixture preview" : "Helper-owned disk operations and native file copying"))
-                Text("TernDrive is a personal-use utility. NTFS-3G is open source; macFUSE has separate terms. No disk operation is enabled by the presence of an installed tool alone.")
+                Text("NTFS-3G is open source. macFUSE has separate terms. Finding an installed tool never enables writing on its own.")
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Providers")
         .accessibilityIdentifier("providers.screen")
-        .task { if !isFixture { await readiness.inspect() } }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active && !isFixture { readiness.refreshHelper() }
+        .task(id: scenePhase) {
+            if scenePhase == .active && !isFixture { await readiness.inspect() }
         }
     }
 }

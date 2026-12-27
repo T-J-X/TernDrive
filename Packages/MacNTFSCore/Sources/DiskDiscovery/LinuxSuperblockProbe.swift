@@ -5,6 +5,10 @@ import Foundation
 /// Callers read these fixed ranges from an independently pinned partition, not a label or partition type.
 enum LinuxSuperblockProbe {
     static func ext(_ data: Data, partitionSize: UInt64) -> FilesystemKind? {
+        inspectExt(data, partitionSize: partitionSize)?.kind
+    }
+
+    static func inspectExt(_ data: Data, partitionSize: UInt64) -> (kind: FilesystemKind, blockSize: UInt32)? {
         guard data.count == 1024 else { return nil }
         return data.withUnsafeBytes { raw in
             guard let ptr = raw.bindMemory(to: UInt8.self).baseAddress else { return nil }
@@ -26,12 +30,17 @@ enum LinuxSuperblockProbe {
                 guard ptr[373] == 1, UInt64(crc32c(ptr, count: 1020)) == u32(1020) else { return nil }
             }
             // ext4-specific extents, 64-bit, flex_bg or metadata checksums distinguish modern ext4.
-            if incompat & (0x40 | 0x80 | 0x200) != 0 || readOnly & 0x400 != 0 { return .ext4 }
-            return u32(92) & 0x4 != 0 ? .ext3 : .ext2
+            let modern = incompat & (0x40 | 0x80 | 0x200) != 0 || readOnly & 0x400 != 0
+            let kind: FilesystemKind = modern ? .ext4 : u32(92) & 0x4 != 0 ? .ext3 : .ext2
+            return (kind, UInt32(blockSize))
         }
     }
 
     static func btrfs(_ data: Data, partitionSize: UInt64) -> FilesystemKind? {
+        btrfsSectorSize(data, partitionSize: partitionSize) == nil ? nil : .btrfs
+    }
+
+    static func btrfsSectorSize(_ data: Data, partitionSize: UInt64) -> UInt32? {
         guard data.count == 4096 else { return nil }
         return data.withUnsafeBytes { raw in
             guard let ptr = raw.bindMemory(to: UInt8.self).baseAddress else { return nil }
@@ -49,7 +58,7 @@ enum LinuxSuperblockProbe {
                   u16(196) == 0, raw[4..<32].allSatisfy({ $0 == 0 }),
                   UInt64(~crc32c(ptr.advanced(by: 32), count: 4064)) == u32(0),
                   raw[32..<48].contains(where: { $0 != 0 }) else { return nil }
-            return .btrfs
+            return UInt32(sector)
         }
     }
 

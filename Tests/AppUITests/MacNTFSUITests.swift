@@ -393,6 +393,27 @@ final class MacNTFSUITests: XCTestCase {
         }
     }
 
+    func testFinderReadOnlyNTFSCanOpenWithoutEnablingDestinationCopies() {
+        let app = launch("finderReadOnlyNTFS")
+        assertCopyReadiness(app, enabled: false, containing: "copy readable files from it in Finder")
+        let finder = app.buttons["device.open-finder"]
+        XCTAssertTrue(finder.isEnabled)
+        finder.click()
+        let count = app.staticTexts["fixture.finder-opens"]
+        let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "opens: 1"), object: count)
+        XCTAssertEqual(XCTWaiter.wait(for: [opened], timeout: 5), .completed)
+        XCTAssertFalse(app.staticTexts["workspace.finder-error"].exists)
+        XCTAssertFalse(app.buttons["device.copy-to-volume"].isEnabled)
+        let preview = app.staticTexts["device.ntfs-preview"]
+        for _ in 0..<5 where !preview.exists {
+            app.scrollViews["device.details"].scroll(byDeltaX: 0, deltaY: -350)
+        }
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertTrue(textValue(preview).contains("never opens a device"))
+        XCTAssertFalse(app.descendants(matching: .any)["device.ntfs-inspect"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["device.ntfs-geometry"].exists)
+    }
+
     func testFinderFreshSuccessAndBusyLateReplacementUseExactRecheckWithoutIO() {
         let success = launch("finderSuccess")
         XCTAssertTrue(success.buttons["device.open-finder"].waitForExistence(timeout: 10))
@@ -796,6 +817,10 @@ final class MacNTFSUITests: XCTestCase {
                 let app = launch(fixture)
                 assertCopyReadiness(app, enabled: false, containing: phrase)
                 let reason = textValue(app.staticTexts["device.copy-readiness"])
+                if fixture == "readinessNTFSReadOnly" {
+                    XCTAssertTrue(reason.contains("copy readable files from it in Finder"))
+                    XCTAssertTrue(reason.contains("Existing Volumes"))
+                }
                 app.typeKey("3", modifierFlags: .command)
                 XCTAssertTrue(app.buttons["transfer.copy"].waitForExistence(timeout: 5))
                 XCTAssertFalse(app.buttons["transfer.copy"].isEnabled)
@@ -932,6 +957,10 @@ final class MacNTFSUITests: XCTestCase {
             app.buttons["sidebar.providers"].click()
             XCTAssertTrue(app.staticTexts["providers.existing-readiness"].waitForExistence(timeout: 5))
             XCTAssertEqual(textValue(app.staticTexts["providers.existing-readiness"]), summary)
+            let access = app.staticTexts["providers.ntfs-access"]
+            XCTAssertTrue(access.waitForExistence(timeout: 5))
+            XCTAssertTrue(textValue(access).contains("free to use, including its NTFS features"))
+            XCTAssertTrue(textValue(access).contains("without formatting"))
             let format = textValue(app.staticTexts["providers.format-readiness"])
             XCTAssertTrue(format.contains(fixture == "readinessUnqualified" ? "No qualified format provider" : "Matching authenticated helper unavailable"))
             attachReadiness(app, name: fixture)

@@ -120,23 +120,87 @@ struct MediaObservation: Sendable {
     var deviceModel: String?
     var probedFilesystem: FilesystemKind?
     var hasConflictingFilesystemSignatures = false
+    // Retain an unconfirmed signature for encryption and contradiction checks only.
+    var unconfirmedFilesystem: FilesystemKind?
+    var descriptorLogicalSectorSize: UInt32?
+    var observedSignature: FilesystemKind? { probedFilesystem ?? unconfirmedFilesystem }
+
+    mutating func record(_ evidence: BoundedFilesystemProbe.Evidence) {
+        probedFilesystem = evidence.filesystem
+        hasConflictingFilesystemSignatures = evidence.conflicting
+        unconfirmedFilesystem = evidence.unconfirmed
+        descriptorLogicalSectorSize = evidence.logicalSectorSize
+    }
 }
 
 /// Fixed-range signature composition. Conflicting recognizable headers never choose a filesystem.
 enum BoundedFilesystemProbe {
+    struct Evidence: Sendable {
+        var filesystem: FilesystemKind?
+        var conflicting = false
+        var unconfirmed: FilesystemKind?
+        var logicalSectorSize: UInt32?
+    }
+
+    /// A byte-only classification. Descriptor observations must also check geometry and complete samples.
     static func recognize(prefix: Data?, btrfsSuperblock: Data?, partitionSize: UInt64) -> (filesystem: FilesystemKind?, conflicting: Bool) {
-        var matches: [FilesystemKind] = []
+        let matches = signatures(prefix: prefix, btrfsSuperblock: btrfsSuperblock, partitionSize: partitionSize)
+        return (matches.count == 1 ? matches[0].kind : nil, matches.count > 1)
+    }
+
+    /// Only observed layout, never evidence of volume health, mount eligibility or write access.
+    static func observe(prefix: Data?, btrfsSuperblock: Data?, partitionSize: UInt64, logicalSectorSize: UInt32) -> Evidence {
+        let matches = signatures(prefix: prefix, btrfsSuperblock: btrfsSuperblock, partitionSize: partitionSize)
+        // A sector mismatch cannot turn a collision into a single trusted signature.
+        if matches.count > 1 {
+            return Evidence(conflicting: true, unconfirmed: matches.contains { $0.kind == .bitlocker } ? .bitlocker : nil,
+                            logicalSectorSize: logicalSectorSize)
+        }
+        guard let match = matches.first else { return Evidence(logicalSectorSize: logicalSectorSize) }
+        guard [512, 1024, 2048, 4096].contains(logicalSectorSize),
+              partitionSize >= 4096, partitionSize.isMultiple(of: UInt64(logicalSectorSize)),
+              prefix?.count == 4096, partitionSize < 65536 + 4096 || btrfsSuperblock?.count == 4096,
+              match.unit.accepts(logicalSectorSize) else {
+            return Evidence(unconfirmed: match.kind, logicalSectorSize: logicalSectorSize)
+        }
+        return Evidence(filesystem: match.kind, logicalSectorSize: logicalSectorSize)
+    }
+
+    private enum AddressUnit {
+        case sector(UInt32), block(UInt32)
+
+        func accepts(_ logical: UInt32) -> Bool {
+            switch self {
+            case .sector(let bytes): bytes == logical
+            case .block(let bytes): bytes.isMultiple(of: logical)
+            }
+        }
+    }
+
+    private static func signatures(prefix: Data?, btrfsSuperblock: Data?, partitionSize: UInt64)
+        -> [(kind: FilesystemKind, unit: AddressUnit)] {
+        guard partitionSize > 0 else { return [] }
+        var matches: [(FilesystemKind, AddressUnit)] = []
         if let prefix, prefix.count == 4096 {
-            let bytes = Array(prefix)
-            if let fat = FATBootSectorProbe.recognize(Data(bytes.prefix(512)), partitionSizeBytes: partitionSize) { matches.append(fat) }
-            if let ext = LinuxSuperblockProbe.ext(Data(bytes[1024..<2048]), partitionSize: partitionSize) { matches.append(ext) }
-            if let bitlocker = BitLockerBootSectorProbe.recognize(prefix, partitionSize: partitionSize) { matches.append(bitlocker) }
-            if let ntfs = NTFSBootSectorProbe.recognize(Data(bytes.prefix(512)), partitionSizeBytes: partitionSize) { matches.append(ntfs) }
+            let boot = prefix.prefix(512)
+            if let fat = FATBootSectorProbe.inspect(boot, partitionSizeBytes: partitionSize) {
+                matches.append((fat.filesystemKind, .sector(fat.bytesPerSector)))
+            }
+            if let ext = LinuxSuperblockProbe.inspectExt(prefix.dropFirst(1024).prefix(1024), partitionSize: partitionSize) {
+                matches.append((ext.kind, .block(ext.blockSize)))
+            }
+            if let sector = BitLockerBootSectorProbe.sectorSizeIfRecognized(prefix, partitionSize: partitionSize) {
+                matches.append((.bitlocker, .sector(sector)))
+            }
+            if let ntfs = NTFSBootSectorProbe.inspect(boot, partitionSizeBytes: partitionSize) {
+                matches.append((.ntfs, .sector(UInt32(ntfs.bytesPerSector))))
+            }
         }
-        if let btrfsSuperblock, let btrfs = LinuxSuperblockProbe.btrfs(btrfsSuperblock, partitionSize: partitionSize) {
-            matches.append(btrfs)
+        if let btrfsSuperblock,
+           let sector = LinuxSuperblockProbe.btrfsSectorSize(btrfsSuperblock, partitionSize: partitionSize) {
+            matches.append((.btrfs, .block(sector)))
         }
-        return (matches.count == 1 ? matches[0] : nil, matches.count > 1)
+        return matches
     }
 }
 
@@ -152,6 +216,24 @@ struct ObservedMount: Sendable, Equatable {
     var readOnly: Bool
     var owner: UInt32
     var freeBytes: UInt64?
+
+    /// Treat an incomplete local observation as unavailable. Substituting a
+    /// replacement character or dropping a mounted device could select a
+    /// different path or misrepresent a mounted partition as unmounted.
+    static func absolutePath(_ bytes: some Collection<UInt8>) throws -> String {
+        guard bytes.first == UInt8(ascii: "/"), let end = bytes.firstIndex(of: 0),
+              let path = String(validating: bytes[..<end], as: UTF8.self) else { throw ProbeError.unavailable }
+        return path
+    }
+
+    static func deviceName(_ bytes: some Collection<UInt8>) throws -> String? {
+        guard bytes.starts(with: "/dev/".utf8) else { return nil }
+        let source = try absolutePath(bytes)
+        let name = String(source.unicodeScalars.dropFirst(5))
+        guard name.utf8.starts(with: "disk".utf8) else { return nil }
+        guard DiscoveryParser.isBSDName(name) else { throw ProbeError.unavailable }
+        return name
+    }
 }
 
 struct ProbeResult: Sendable {
@@ -167,11 +249,11 @@ struct ProbeResult: Sendable {
 
 protocol CatalogProbe: Sendable {
     func read() async -> ProbeResult
-    func readFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume?
+    func readHeader(_ request: BootInspectionRequest) async -> InspectedBootHeader?
 }
 
 extension CatalogProbe {
-    func readFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? { nil }
+    func readHeader(_ request: BootInspectionRequest) async -> InspectedBootHeader? { nil }
 }
 
 #if os(macOS)
@@ -199,8 +281,7 @@ actor ReadOnlyProbe: CatalogProbe {
                         probeFilesystem: (info["FilesystemType"] == nil ||
                             (info["FilesystemType"] as? String)?.lowercased() == "bitlocker") &&
                             info["PartitionMapPartition"] as? Bool == true)
-                    media[name]?.probedFilesystem = block.filesystem
-                    media[name]?.hasConflictingFilesystemSignatures = block.conflicting
+                    media[name]?.record(block.signatures)
                     if let physical = block.physicalSector { media[name]?.physicalBlockSize = physical }
                 }
             }
@@ -216,7 +297,7 @@ actor ReadOnlyProbe: CatalogProbe {
                 backupDestinations: backupDestinations,
                 backupStatus: backupStatus,
                 media: media,
-                mounts: mounts(),
+                mounts: try mounts(),
                 imageBackings: images.flatMap {
                     imageBackings($0, internalBSDNames: Set(details.compactMap { name, data in
                         (try? DiscoveryParser.plist(data)["Internal"] as? Bool) == true ? name : nil
@@ -229,7 +310,7 @@ actor ReadOnlyProbe: CatalogProbe {
         }
     }
 
-    func readFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? {
+    func readHeader(_ request: BootInspectionRequest) async -> InspectedBootHeader? {
         guard !Task.isCancelled, let session = DASessionCreate(kCFAllocatorDefault) else { return nil }
         let name = request.partition.bsdName
         return observeBlockMetadata(name, media: observeMedia(name, session: session), session: session,
@@ -237,17 +318,16 @@ actor ReadOnlyProbe: CatalogProbe {
     }
 
     private struct BlockMetadata {
-        var filesystem: FilesystemKind?
+        var signatures = BoundedFilesystemProbe.Evidence()
         var physicalSector: UInt32?
-        var conflicting = false
-        var header: FATBootSectorProbe.ProbedVolume?
+        var header: InspectedBootHeader?
     }
 
     /// Automatic probing stays root-only. For a selected partition an ordinary user
     /// may read only if the OS permits it and current registry observations agree.
     /// Holding the character-device fd pins the kernel minor during the observation.
     private func observeBlockMetadata(_ name: String, media: MediaObservation, session: DASession,
-                                      probeFilesystem: Bool, inspection: FATInspectionRequest? = nil) -> BlockMetadata {
+                                      probeFilesystem: Bool, inspection: BootInspectionRequest? = nil) -> BlockMetadata {
         let absent = BlockMetadata()
         func matchesSelection(_ observed: MediaObservation) -> Bool {
             guard let inspection else { return geteuid() == 0 }
@@ -275,6 +355,8 @@ actor ReadOnlyProbe: CatalogProbe {
             && [512, 1024, 2048, 4096].contains(logical) && [512, 1024, 2048, 4096].contains(physical)
             && physical >= logical && physical % logical == 0 ? physical : nil
         var result = BlockMetadata(physicalSector: qualifiedPhysical)
+        // A named filesystem or a whole disk still has independent descriptor geometry.
+        if qualifiedPhysical != nil { result.signatures.logicalSectorSize = logical }
         if let inspection {
             guard qualifiedPhysical != nil, inspection.accepts(logical: logical, physical: physical)
             else { return absent }
@@ -282,28 +364,19 @@ actor ReadOnlyProbe: CatalogProbe {
         if probeFilesystem, media.isWhole == false, qualifiedPhysical != nil {
             // Raw-device reads obey the actual logical-sector alignment. Only fixed bounded
             // ranges are read; malformed metadata never controls an offset or allocation.
-            let prefixCount = max(Int(logical), 4096)
-            var prefixData: Data?
-            var btrfsData: Data?
-            if size >= UInt64(prefixCount) {
-                var prefix = [UInt8](repeating: 0, count: prefixCount)
-                if pread(descriptor, &prefix, prefix.count, 0) == prefix.count {
-                    prefixData = Data(prefix)
-                }
-            }
-            if size >= 65536 + 4096 {
-                var superblock = [UInt8](repeating: 0, count: 4096)
-                if pread(descriptor, &superblock, superblock.count, 65536) == superblock.count {
-                    btrfsData = Data(superblock)
-                }
+            func sample(_ offset: Int, _ count: Int) -> Data? {
+                guard !Task.isCancelled, offset >= 0, count > 0, UInt64(offset) <= size,
+                      UInt64(count) <= size - UInt64(offset) else { return nil }
+                var buffer = [UInt8](repeating: 0, count: count)
+                guard pread(descriptor, &buffer, count, off_t(offset)) == count else { return nil }
+                return Data(buffer)
             }
             if let inspection {
-                result.header = inspection.inspect(prefix: prefixData, btrfsSuperblock: btrfsData)
+                result.header = inspection.inspect(read: sample)
             } else {
-                let recognized = BoundedFilesystemProbe.recognize(
-                    prefix: prefixData, btrfsSuperblock: btrfsData, partitionSize: size)
-                result.filesystem = recognized.filesystem
-                result.conflicting = recognized.conflicting
+                result.signatures = BoundedFilesystemProbe.observe(
+                    prefix: sample(0, 4096), btrfsSuperblock: sample(65536, 4096),
+                    partitionSize: size, logicalSectorSize: logical)
             }
         }
         let after = observeMedia(name, session: session)
@@ -366,9 +439,7 @@ actor ReadOnlyProbe: CatalogProbe {
         }
         var observation = statfs()
         guard fstatfs(descriptor, &observation) == 0 else { return nil }
-        let source = fixedString(observation.f_mntfromname)
-        guard source.hasPrefix("/dev/"), DiscoveryParser.isBSDName(String(source.dropFirst(5))) else { return nil }
-        return String(source.dropFirst(5))
+        return try? withUnsafeBytes(of: observation.f_mntfromname) { try ObservedMount.deviceName($0) }
     }
 
     private func protectedMetadata(_ descriptor: Int32, directory: Bool, assetOwner: uid_t? = nil) -> Bool {
@@ -446,27 +517,22 @@ actor ReadOnlyProbe: CatalogProbe {
                      deviceModel: description?[kDADiskDescriptionDeviceModelKey as String] as? String)
     }
 
-    private func mounts() -> [ObservedMount] {
+    private func mounts() throws -> [ObservedMount] {
         var pointer: UnsafeMutablePointer<statfs>?
         let count = getmntinfo_r_np(&pointer, MNT_NOWAIT)
-        guard let pointer else { return [] }
+        guard let pointer else { throw ProbeError.unavailable }
         defer { free(pointer) }
-        guard count > 0, count <= 4_096 else { return [] }
-        return UnsafeBufferPointer(start: pointer, count: Int(count)).compactMap { mount in
-            let source = fixedString(mount.f_mntfromname)
-            guard source.hasPrefix("/dev/") else { return nil }
-            let name = String(source.dropFirst(5))
-            guard DiscoveryParser.isBSDName(name) else { return nil }
+        guard count > 0, count <= 4_096 else { throw ProbeError.unavailable }
+        return try UnsafeBufferPointer(start: pointer, count: Int(count)).compactMap { mount in
+            guard let name = try withUnsafeBytes(of: mount.f_mntfromname, { try ObservedMount.deviceName($0) })
+            else { return nil }
+            let path = try withUnsafeBytes(of: mount.f_mntonname) { try ObservedMount.absolutePath($0) }
             let (bytes, overflow) = mount.f_bavail.multipliedReportingOverflow(by: UInt64(mount.f_bsize))
-            return ObservedMount(bsdName: name, path: fixedString(mount.f_mntonname),
+            return ObservedMount(bsdName: name, path: path,
                 filesystemID: "\(mount.f_fsid.val.0):\(mount.f_fsid.val.1)",
                 readOnly: mount.f_flags & UInt32(MNT_RDONLY) != 0, owner: mount.f_owner,
                 freeBytes: overflow ? nil : bytes)
         }
-    }
-
-    private func fixedString<T>(_ value: T) -> String {
-        withUnsafeBytes(of: value) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 }
 #endif

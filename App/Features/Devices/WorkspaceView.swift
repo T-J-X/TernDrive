@@ -329,7 +329,7 @@ private struct WorkspaceDetail: View {
                     let existingTarget = session.selectedVolume.flatMap { session.existingMountTarget(for: $0.id) }
                     let canMountExisting = existingTarget.map { session.existingMounts.canMount($0) } ?? false
                     DeviceDetailView(device: device, volume: session.selectedVolume, isFixture: session.isFixture,
-                                     inspection: session.selectedFATInspection, readHeader: session.inspectFAT,
+                                     inspection: session.selectedBootInspection, readHeader: session.inspectBoot,
                                      openRecovery: { session.selection = .recovery },
                                      canEject: session.canEjectSelectedDevice, canReviewFormat: session.canReviewSelectedDevice,
                                      reviewFormat: session.reviewSelectedDevice,

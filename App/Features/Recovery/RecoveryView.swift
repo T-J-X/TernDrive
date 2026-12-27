@@ -356,7 +356,8 @@ private struct PartitionDoctorCard: View {
         if review.isAnalyzing { return "Inspecting…" }
         if review.isRepairing { return "Repair in progress" }
         if review.hasError { return "Check image" }
-        guard let result = review.analysis else { return "No review" }
+        guard let result = review.analysis else { return model.reviewedScanSource == nil ? "No review" : "Scan only" }
+        if result.conflictingCopies { return "Conflicting copies" }
         if result.isRepairable { return "Repair available" }
         if result.isSynchronized && result.mbrStatus == .validProtective { return "Copies match" }
         return "Review required"
@@ -397,7 +398,7 @@ private struct PartitionDoctorCard: View {
                             .accessibilityIdentifier("recovery.partition-repair")
                         }
                     } else if !result.isSynchronized || result.mbrStatus != .validProtective {
-                        Text(review.selectedSource == nil
+                        Text(model.reviewedScanSource == nil
                              ? "These records do not establish a safe repair."
                              : "These records do not establish a safe repair. You can still scan the image for files.")
                             .font(.callout)
@@ -442,8 +443,8 @@ private struct PartitionDoctorCard: View {
             LabeledContent("MBR", value: result.mbrStatus.rawValue)
             LabeledContent("Primary GPT", value: result.primaryValid ? "Valid" : "Not verified")
             LabeledContent("Backup GPT", value: result.backupValid ? "Valid" : "Not verified")
-            if result.primaryValid && result.backupValid && !result.isSynchronized {
-                Text("Both GPT copies are readable, but their contents differ.")
+            if result.conflictingCopies {
+                Text("The GPT copies disagree. TernDrive cannot confirm a single partition layout.")
                     .foregroundStyle(.orange)
             }
         }
@@ -458,15 +459,24 @@ private struct PartitionDoctorCard: View {
                     LabeledContent("Backup header", value: "LBA \(backup.currentLBA)")
                     LabeledContent("Backup table", value: "LBA \(backup.partitionEntriesLBA)")
                 }
-                LabeledContent("Partition records", value: result.entries.count.formatted())
-                ForEach(Array(result.entries.enumerated()), id: \.offset) { index, entry in
-                    LabeledContent {
-                        Text("LBA \(entry.startingLBA)–\(entry.endingLBA)").monospacedDigit()
-                    } label: {
-                        Text(entry.name.isEmpty ? "Partition \(index + 1)" : entry.name)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                if let count = result.verifiedRecordCount {
+                    LabeledContent("Partition records", value: count.formatted())
+                    ForEach(result.entries.prefix(100), id: \.uniqueGUID) { entry in
+                        LabeledContent {
+                            Text("LBA \(entry.startingLBA)–\(entry.endingLBA)").monospacedDigit()
+                        } label: {
+                            Text(entry.name.isEmpty ? String(localized: "Unnamed partition") : entry.name)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
                     }
+                    if count > 100 {
+                        Text("Showing the first 100 partition records.")
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    LabeledContent("Partition records", value: result.conflictingCopies
+                                   ? String(localized: "Conflicting copies") : String(localized: "Not verified"))
                 }
             }
             .font(.caption)
@@ -490,18 +500,20 @@ private struct RecoveryProgressPanel: View {
         ) {
             VStack(alignment: .leading, spacing: 12) {
                 if let progress {
+                    let scanned = min(progress.bytesRead, progress.imageBytes)
+                    let candidates = min(RecoveryLimits.maximumCandidateFiles, max(0, progress.candidatesFound))
                     HStack {
                         Text(progress.phase)
                             .font(.headline)
                         Spacer()
-                        Text("\(Int64(clamping: progress.bytesRead), format: .byteCount(style: .file)) / \(Int64(clamping: progress.imageBytes), format: .byteCount(style: .file))")
+                        Text("\(Int64(clamping: scanned), format: .byteCount(style: .file)) / \(Int64(clamping: progress.imageBytes), format: .byteCount(style: .file))")
                             .font(.subheadline)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
 
                     // Visual Sector Scan Progress Bar
-                    let fraction = progress.imageBytes > 0 ? min(1.0, Double(progress.bytesRead) / Double(progress.imageBytes)) : 0.0
+                    let fraction = progress.imageBytes > 0 ? min(1.0, Double(scanned) / Double(progress.imageBytes)) : 0.0
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.primary.opacity(0.08))
@@ -517,7 +529,7 @@ private struct RecoveryProgressPanel: View {
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Text("Candidates Found: \(progress.candidatesFound)")
+                        Text("Candidates Found: \(candidates)")
                             .font(.caption2)
                             .fontWeight(.semibold)
                             .foregroundStyle(.blue)
@@ -551,7 +563,8 @@ private struct RecoveryResultPanel: View {
 
     private var gallery: RecoveryGalleryModel { model.gallery }
     private var complete: Bool {
-        receipt.scanCompleted && !receipt.cancelled && receipt.sourceObservationUnchanged && receipt.issue == nil
+        receipt.scanCompleted && !receipt.cancelled && receipt.sourceObservationUnchanged &&
+            receipt.destinationObservationUnchanged && receipt.issue == nil
     }
 
     private var previewURL: Binding<URL?> {
@@ -574,13 +587,23 @@ private struct RecoveryResultPanel: View {
                 badgeStyle: complete ? .emerald : .amber
             ) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("\(Int64(clamping: receipt.candidateBytes), format: .byteCount(style: .file)) extracted")
-                        .font(.headline)
+                    if complete, let bytes = Int64(exactly: receipt.candidateBytes) {
+                        Text("\(bytes, format: .byteCount(style: .file)) extracted")
+                            .font(.headline)
+                    } else {
+                        Text("Recorded candidate bytes: \(receipt.candidateBytes.formatted())")
+                            .font(.headline)
+                    }
                     Text("Check each file before use. The scan can miss fragments and cannot recover the original file names or folders.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     if !receipt.sourceObservationUnchanged {
                         Text("The source could not be confirmed unchanged. Treat these results as incomplete.")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                    if !receipt.destinationObservationUnchanged {
+                        Text("The recorded counts do not confirm which candidates are still available. Choose a destination again before a new scan.")
                             .font(.caption)
                             .foregroundStyle(.red)
                     }

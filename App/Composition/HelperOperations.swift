@@ -132,10 +132,12 @@ final class HelperOperations: Equatable {
     @ObservationIgnored private var startupFinderExpirationTask: Task<Void, Never>?
     @ObservationIgnored private var copyObservationTask: Task<Void, Never>?
     @ObservationIgnored private var copyAdmissionGeneration = UUID()
+    @ObservationIgnored private let receiptUpdates = ReceiptUpdateQueue()
     @ObservationIgnored private var fixtureCopyVerification: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var fixtureCopyDestination: TransferDestinationChoice?
     @ObservationIgnored private var fixtureCopyStopTask: Task<Void, Never>?
     @ObservationIgnored var nativeOperationPending: @MainActor () -> Bool = { false }
+    @ObservationIgnored var finderMountOpener = FinderMountOpener.disabled
     @ObservationIgnored var otherFileJobRunning: @MainActor () -> Bool = { false }
     private var mutationAdmissionBlocked: Bool {
         nativeOperationPending() || otherFileJobRunning() || journeyCompetingOperationPending
@@ -571,10 +573,7 @@ final class HelperOperations: Equatable {
                         .commit(planID: receipt.plan.id, digest: receipt.plan.digest, authorization: lease.externalForm),
                         requestID: receipt.commitRequestID)
                 } catch let failure as HelperFailure where Self.isConfirmedPreAdmissionRefusal(failure) {
-                    var rejected = receipt
-                    rejected.rejectedBeforeAdmission = failure
-                    try await OperationReceiptStore.save(rejected)
-                    if let index = self.receipts.firstIndex(where: { $0.id == receipt.id }) { self.receipts[index] = rejected }
+                    try await self.recordRefusal(failure, for: receipt)
                     throw failure
                 }
                 guard case .status(let status) = response else { throw HelperFailure.incompatibleProtocol }
@@ -763,27 +762,32 @@ final class HelperOperations: Equatable {
     func validateCopyDestination(_ destination: TransferDestinationChoice) async throws {
         let generation = copyAdmissionGeneration
         guard !isFixture, !isBusy, !shuttingDown, !nativeOperationPending(),
-              destination == copyDestination, let binding = destination.freshNTFS,
+              destination.hasSameBinding(as: copyDestination), let binding = destination.freshNTFS,
               let receipt = receipts.first(where: { $0.id == binding.planID }) else {
             throw TransferFailure.identityChanged
         }
         do {
             let current = try await checkedCopyDestination(for: receipt)
             guard !isBusy, !shuttingDown, !nativeOperationPending(),
-                  generation == copyAdmissionGeneration, current == destination,
-                  copyDestination == destination else { throw TransferFailure.identityChanged }
+                  generation == copyAdmissionGeneration, current.hasSameBinding(as: destination),
+                  destination.hasSameBinding(as: copyDestination) else { throw TransferFailure.identityChanged }
         } catch {
-            revokeCopyDestination()
+            if generation == copyAdmissionGeneration && destination.hasSameBinding(as: copyDestination) {
+                revokeCopyDestination()
+            }
             throw TransferFailure.identityChanged
         }
     }
 
     private func checkedCopyDestination(for receipt: SavedHelperOperation) async throws -> TransferDestinationChoice {
+        guard let prior = receipt.status, prior.phase == .mountedWritable else { throw TransferFailure.identityChanged }
         if isFixture {
             try Task.checkCancellation()
             guard !shuttingDown else { throw CancellationError() }
             guard usesFixtureCopyVerifier, let destination = fixtureCopyDestination,
-                  destination.freshNTFS?.planID == receipt.id else { throw TransferFailure.identityChanged }
+                  destination.freshNTFS?.planID == receipt.id,
+                  TransferSelection.reviewedMount(prior.mount, observed: destination.mount,
+                      epoch: receipt.plan.helperEpoch, owner: getuid()) != nil else { throw TransferFailure.identityChanged }
             if isJourneyFixture {
                 journeyCaptureCount += 1
                 await Task.yield()
@@ -808,22 +812,22 @@ final class HelperOperations: Equatable {
         guard !isFixture, !shuttingDown, !recoveryUncertain,
               let sessionID = client.sessionID, sessionID == handshake?.sessionID,
               handshake?.helperEpoch == receipt.plan.helperEpoch,
-              verifiedPlanIDs.contains(receipt.id), let prior = receipt.status,
-              prior.phase == .mountedWritable else { throw TransferFailure.identityChanged }
+              verifiedPlanIDs.contains(receipt.id) else { throw TransferFailure.identityChanged }
         guard case .status(let fresh) = try await client.request(
             .status(operationID: prior.operationID, afterSequence: prior.latestSequence)) else {
             throw HelperFailure.incompatibleProtocol
         }
         try await accept(fresh, for: receipt.id)
         guard fresh.operationID == prior.operationID, fresh.planDigest == receipt.plan.digest,
-              fresh.phase == .mountedWritable, let mount = fresh.mount,
-              mount.disk.helperEpoch == receipt.plan.helperEpoch,
-              mount.accessMode == .readWrite, mount.ownerUserID == getuid(),
+              fresh.phase == .mountedWritable,
+              let mount = TransferSelection.reviewedMount(prior.mount, observed: fresh.mount,
+                  epoch: receipt.plan.helperEpoch, owner: getuid()),
               TransferDestinationPolicy.isManagedNTFSMountPath(mount.mountPath),
               await HelperMountObservation.isCurrentFreshNTFS(mount, physicalDisk: receipt.plan.draft.target),
               !Task.isCancelled, !shuttingDown,
               client.sessionID == sessionID, handshake?.sessionID == sessionID,
               handshake?.helperEpoch == receipt.plan.helperEpoch,
+              verifiedPlanIDs.contains(receipt.id),
               let current = receipts.first(where: { $0.id == receipt.id })?.status,
               current.operationID == fresh.operationID, current.latestSequence == fresh.latestSequence,
               current.phase == .mountedWritable, current.mount == mount else {
@@ -853,7 +857,7 @@ final class HelperOperations: Equatable {
             }
         }
         let live = await HelperMountObservation.isCurrentFreshNTFS(destination.mount, physicalDisk: destination.physicalDisk)
-        guard generation == copyAdmissionGeneration, copyDestination == destination else { return }
+        guard generation == copyAdmissionGeneration, destination.hasSameBinding(as: copyDestination) else { return }
         if !live || client.sessionID != binding.sessionID || handshake?.helperEpoch != binding.helperEpoch {
             revokeCopyDestination()
         }
@@ -919,7 +923,7 @@ final class HelperOperations: Equatable {
         run {
             let destination = try await self.checkedCopyDestination(for: receipt)
             guard destination.mount == receipt.status?.mount else { throw HelperFailure.targetChanged }
-            if !NSWorkspace.shared.open(URL(fileURLWithPath: destination.mount.mountPath, isDirectory: true)) {
+            if !self.finderMountOpener.openVerified(destination.mount) {
                 // Finder failure says nothing about the just-verified device.
                 self.message = "Finder could not open this volume. Check that it is still connected."
             }
@@ -1136,12 +1140,7 @@ final class HelperOperations: Equatable {
         case .rejected(let failure):
             // The typed read-only lookup itself proves rejection before admission;
             // its reason need not be safe to infer from a generic request failure.
-            guard receipt.status == nil,
-                  let index = receipts.firstIndex(where: { $0.id == receipt.id }) else { throw HelperFailure.planMismatch }
-            var rejected = receipt
-            rejected.rejectedBeforeAdmission = failure
-            if !isFixture { try await OperationReceiptStore.save(rejected) }
-            receipts[index] = rejected
+            try await recordRefusal(failure, for: receipt)
         case .inFlight:
             message = "The helper is still admitting the original erase request. Refresh status again; no duplicate request will be sent."
         case .unknown:
@@ -1149,16 +1148,40 @@ final class HelperOperations: Equatable {
         }
     }
 
+    private func recordRefusal(_ failure: HelperFailure, for receipt: SavedHelperOperation) async throws {
+        try await receiptUpdates.update(receipt.id) {
+            guard receipt.status == nil, var saved = receipts.first(where: { $0.id == receipt.id }),
+                  saved.status == nil, saved.plan == receipt.plan, saved.commitRequestID == receipt.commitRequestID,
+                  saved.rejectedBeforeAdmission == nil || saved.rejectedBeforeAdmission == failure else {
+                throw HelperFailure.planMismatch
+            }
+            saved.rejectedBeforeAdmission = failure
+            if !isFixture { try await OperationReceiptStore.save(saved) }
+            guard let index = receipts.firstIndex(where: { $0.id == receipt.id }),
+                  receipts[index].status == nil, receipts[index].commitRequestID == receipt.commitRequestID,
+                  receipts[index].plan == receipt.plan else { throw HelperFailure.planMismatch }
+            receipts[index] = saved
+        }
+    }
+
     private func accept(_ status: HelperOperationStatus, for id: UUID) async throws {
-        guard let index = receipts.firstIndex(where: { $0.id == id }) else { throw HelperFailure.operationNotFound }
-        var receipt = receipts[index]
-        try Self.validate(receipt)
-        guard status.planDigest == receipt.plan.digest,
-              receipt.status == nil || receipt.status?.operationID == status.operationID,
-              status.latestSequence >= (receipt.status?.latestSequence ?? 0) else { throw HelperFailure.planMismatch }
         if copyDestination?.freshNTFS?.planID == id,
            status.phase != .mountedWritable || status.mount != copyDestination?.mount {
             revokeCopyDestination()
+        }
+        try await receiptUpdates.update(id) {
+            try await saveStatus(status, for: id)
+        }
+    }
+
+    private func saveStatus(_ status: HelperOperationStatus, for id: UUID) async throws {
+        guard var receipt = receipts.first(where: { $0.id == id }) else { throw HelperFailure.operationNotFound }
+        try Self.validate(receipt)
+        guard receipt.rejectedBeforeAdmission == nil, status.planDigest == receipt.plan.digest,
+              receipt.status.map({ status.isConsistentUpdate(of: $0) }) ?? true else {
+            verifiedPlanIDs.remove(id)
+            if copyDestination?.freshNTFS?.planID == id { revokeCopyDestination() }
+            throw HelperFailure.planMismatch
         }
         if status.phase == .mountedWritable {
             guard status.mount?.accessMode == .readWrite, status.mount?.ownerUserID == getuid() else { throw HelperFailure.targetChanged }
@@ -1166,15 +1189,19 @@ final class HelperOperations: Equatable {
         if status.phase.isTerminal || [.readyToMutate, .mutating, .verifying].contains(status.phase) {
             resolveAuthorizationBoundary()
         }
-        if let previous = receipt.status, previous.latestSequence == status.latestSequence,
-           previous.phase == status.phase, previous.mount == status.mount,
-           previous.mutationMayHaveBegun == status.mutationMayHaveBegun {
+        if receipt.status?.latestSequence == status.latestSequence {
             if handshake?.helperEpoch == receipt.plan.helperEpoch { verifiedPlanIDs.insert(id) }
             return
         }
         receipt.status = status
         // Replace the status snapshot, including on eventGap; never append an unbounded event log.
         if !isFixture { try await OperationReceiptStore.save(receipt) }
+        guard let index = receipts.firstIndex(where: { $0.id == id }),
+              receipts[index].commitRequestID == receipt.commitRequestID, receipts[index].plan == receipt.plan,
+              receipts[index].rejectedBeforeAdmission == nil,
+              receipts[index].status.map({ status.isConsistentUpdate(of: $0) }) ?? true else {
+            throw HelperFailure.planMismatch
+        }
         receipts[index] = receipt
         if handshake?.helperEpoch == receipt.plan.helperEpoch { verifiedPlanIDs.insert(id) }
         else { verifiedPlanIDs.remove(id) }

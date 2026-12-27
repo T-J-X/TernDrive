@@ -3,6 +3,33 @@ import DriveHealth
 import Foundation
 import Observation
 
+/// Bind one selected drive to a particular authenticated connection. The same
+/// helper can accept a new session without changing its epoch or attachment IDs.
+struct DriveHealthSession: Equatable, Sendable {
+    let target: DiskIdentity
+    private let selection: UUID
+    private let connection: UUID
+
+    init?(target: DiskIdentity?, selection: UUID, client: UUID?, handshake: UUID?, epoch: UUID?) {
+        guard let target, let client, client == handshake, target.helperEpoch == epoch else { return nil }
+        self.target = target
+        self.selection = selection
+        connection = client
+    }
+
+    /// The helper already checked the drive around its read. A new snapshot is
+    /// required for a potential benchmark, never to retain a warning.
+    @MainActor func checked(_ report: DriveHealthReport,
+                            revalidate: () async throws -> Void) async throws -> DriveHealthReport {
+        try Task.checkCancellation()
+        guard report.target == target else { throw DriveHealthError.targetChanged }
+        try report.validate()
+        if report.permitsBenchmarkReview { try await revalidate() }
+        try Task.checkCancellation()
+        return report
+    }
+}
+
 /// Controller inspection is read-only. Scratch sampling requires its own selection,
 /// one-use approval and ordinary-user operation against a current mounted volume.
 @MainActor @Observable
@@ -40,7 +67,7 @@ final class DriveHealthModel: Equatable {
     @ObservationIgnored private var benchmarkTask: Task<Void, Never>?
     @ObservationIgnored private var selection: DiskIdentity?
     @ObservationIgnored private var requestID = UUID()
-    @ObservationIgnored private var operationID = UUID()
+    @ObservationIgnored private var operationID: UUID?
     private var stopped = false
 
     init(query: @escaping @Sendable (DiskIdentity) async throws -> DriveHealthReport,
@@ -83,9 +110,7 @@ final class DriveHealthModel: Equatable {
 
     var canReviewBenchmark: Bool {
         guard !stopped, !isInspecting, !blocksDiskOperations, let report, report.target == selection,
-              report.outcome == .reported, report.assessment == .passed,
-              report.criticalWarningBits ?? 0 == 0,
-              report.warnings.allSatisfy({ $0 == .vendorSpecificAttributes }),
+              report.permitsBenchmarkReview,
               snapshot != nil, benchmark != nil else { return false }
         return benchmarkPermitted(report.target)
     }
@@ -106,7 +131,7 @@ final class DriveHealthModel: Equatable {
                 guard self.benchmarkPermitted(target) else { throw StorageBenchmarkError.targetChanged }
                 self.approvals = choices.map { Approval(target: $0) }
                 if choices.isEmpty {
-                    self.benchmarkMessage = "Choose a writable APFS or journaled HFS+ volume mounted by your account with 64 MiB available."
+                    self.benchmarkMessage = "Choose a writable APFS or journaled HFS+ volume mounted by your account with 64 MiB available. TernDrive must confirm it is unencrypted."
                 }
             } catch {
                 guard !Task.isCancelled, let self, self.operationID == id else { return }
@@ -117,7 +142,13 @@ final class DriveHealthModel: Equatable {
 
     func startBenchmark(_ approval: Approval) {
         let target = approval.target
-        guard canReviewBenchmark, selection == target.physical, approvals.contains(approval), let benchmark else { return }
+        // A late tap from an older review must leave the current choices alone.
+        guard approvals.contains(approval) else { return }
+        guard canReviewBenchmark, selection == target.physical, let benchmark else {
+            // All choices in this review share the selected physical drive's permission.
+            approvals.removeAll()
+            return
+        }
         clearMeasurement()
         isBenchmarking = true
         let id = UUID()
@@ -154,7 +185,9 @@ final class DriveHealthModel: Equatable {
     private func currentCatalog(for target: DiskIdentity, operation: UUID) async throws -> CatalogSnapshot {
         func validate() throws {
             try Task.checkCancellation()
-            guard !stopped, operationID == operation, selection == target, benchmarkPermitted(target) else {
+            // A retained refresh can be called from an uncancelled task during shutdown.
+            guard !stopped, blocksDiskOperations, !isCancellingBenchmark,
+                  operationID == operation, selection == target, benchmarkPermitted(target) else {
                 throw StorageBenchmarkError.targetChanged
             }
         }
@@ -183,6 +216,7 @@ final class DriveHealthModel: Equatable {
 
     private func finish(_ id: UUID) {
         guard operationID == id else { return }
+        operationID = nil
         isBenchmarking = false
         isReviewingBenchmark = false
         isCancellingBenchmark = false

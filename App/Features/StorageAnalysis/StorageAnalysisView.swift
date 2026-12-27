@@ -2,6 +2,13 @@ import SwiftUI
 import TransferKit
 import UniformTypeIdentifiers
 
+private func storageByteCount(_ value: UInt64) -> String {
+    guard let signed = Int64(exactly: value) else {
+        return String(localized: "\(value.formatted()) bytes")
+    }
+    return ByteCountFormatter.string(fromByteCount: signed, countStyle: .file)
+}
+
 struct StorageAnalysisView: View {
     @Bindable var model: StorageAnalysisModel
     var historicalKey: ActivityRecordKey?
@@ -38,7 +45,7 @@ struct StorageAnalysisView: View {
                     StorageScanProgress(progress: model.progress, cancelling: model.isCancelling, cancel: model.cancel)
                 }
 
-                if let report = model.report {
+                if let report = model.report, let runID = model.reportRunID {
                     // Upgraded Summary Metrics Card
                     StorageScanSummary(report: report)
 
@@ -51,7 +58,7 @@ struct StorageAnalysisView: View {
                         totalBytes: report.totalBytes,
                         filter: filterQuery,
                         canReveal: model.canReveal,
-                        reveal: model.reveal
+                        reveal: { model.reveal($0, from: runID) }
                     )
 
                     // Largest Folders with Proportional Bars
@@ -61,14 +68,17 @@ struct StorageAnalysisView: View {
                         filter: filterQuery
                     )
 
-                    // Duplicate Groups
-                    StorageDuplicateResults(
-                        groups: report.duplicateGroups,
-                        omittedGroups: report.omittedDuplicateGroups,
-                        filter: filterQuery,
-                        canReveal: model.canReveal,
-                        reveal: model.reveal
-                    )
+                    if report.duplicateReview.status != .notRequested {
+                        StorageDuplicateResults(
+                            review: report.duplicateReview,
+                            totalBytes: report.totalBytes,
+                            groups: report.duplicateGroups,
+                            omittedGroups: report.omittedDuplicateGroups,
+                            filter: filterQuery,
+                            canReveal: model.canReveal,
+                            reveal: { model.reveal($0, from: runID) }
+                        )
+                    }
 
                     if report.issueCount > 0 {
                         StorageScanIssues(issues: report.issues, count: report.issueCount)
@@ -128,13 +138,13 @@ private struct StorageAnalysisIntroduction: View {
                         Text("Visual Storage Analyzer")
                             .font(.title2)
                             .fontWeight(.bold)
-                        Text("Inspect storage capacity breakdown across directory trees, calculate proportional consumption, and identify duplicate files via SHA-256 byte comparison.")
+                        Text("See which files and folders use the most space. TernDrive compares files byte by byte when their sizes and SHA-256 hashes match.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
 
-                Text("Symbolic links are skipped; hard-linked files count once. Scans remain strictly confined to the chosen filesystem and never delete or modify files.")
+                Text("TernDrive skips symbolic links and counts hard-linked files once. Each scan stays on the selected filesystem and leaves files unchanged.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -197,9 +207,10 @@ private struct StorageAnalysisControls: View {
                     Toggle("Include hidden files and folders", isOn: $model.includeHidden)
                     Toggle("Check for duplicate files (SHA-256)", isOn: $model.findDuplicates)
                 }
+                .disabled(model.isRunning || model.isClosing)
                 .font(.subheadline)
 
-                Text("Scans halt at 100,000 entries or 128 folder levels. Permission failures are listed; elevated access is never requested.")
+                Text("Scans check up to 100,000 entries, including hidden names, and up to 128 folder levels. TernDrive lists access problems without requesting elevated access.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -228,7 +239,7 @@ private struct StorageScanProgress: View {
                             Text(progress.phase)
                                 .font(.headline)
                             Spacer()
-                            Text("\(progress.uniqueFiles) files · \(Int64(clamping: progress.bytes), format: .byteCount(style: .file))")
+                            Text("\(progress.uniqueFiles) files · \(storageByteCount(progress.bytes))")
                                 .font(.subheadline)
                                 .fontWeight(.semibold)
                         }
@@ -243,9 +254,11 @@ private struct StorageScanProgress: View {
                         ProgressView()
                             .tint(.purple)
 
-                        Text("\(progress.hashedFiles) checksum comparisons evaluated")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                        if progress.hashedFiles > 0 {
+                            Text("\(progress.hashedFiles) files hashed")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 } else {
                     ProgressView(cancelling ? "Finishing current read…" : "Analyzing…")
@@ -310,6 +323,14 @@ private struct StorageAnalysisSearchBar: View {
 private struct StorageScanSummary: View {
     let report: StorageAnalysisReport
 
+    private var duplicateSubtitle: String {
+        switch report.duplicateReview.status {
+        case .notRequested: String(localized: "Check turned off for this scan")
+        case .incomplete: String(localized: "Partial check")
+        case .complete: String(localized: "Confirmed groups")
+        }
+    }
+
     var body: some View {
         BentoCard(
             title: report.partial ? "Partial Scan Results" : "Storage Analysis Summary",
@@ -323,29 +344,35 @@ private struct StorageScanSummary: View {
                 HStack(spacing: 16) {
                     MetricBox(
                         title: "Logical Size",
-                        value: ByteCountFormatter.string(fromByteCount: Int64(clamping: report.totalBytes), countStyle: .file),
+                        value: storageByteCount(report.totalBytes),
                         subtitle: "\(report.fileCount) items"
                     )
                     MetricBox(
                         title: "Allocated Space",
-                        value: ByteCountFormatter.string(fromByteCount: Int64(clamping: report.allocatedBytes), countStyle: .file),
-                        subtitle: "On-disk extents"
+                        value: storageByteCount(report.allocatedBytes),
+                        subtitle: "Reported blocks"
                     )
                     MetricBox(
                         title: "Duplicate Groups",
-                        value: "\(report.duplicateGroups.count)",
-                        subtitle: "Identical files"
+                        value: report.duplicateReview.confirmedGroups.map { String($0) } ?? "—",
+                        subtitle: duplicateSubtitle
                     )
                 }
 
                 if report.cancelled {
-                    Text("The scan was cancelled; these are the files inspected up to cancellation.")
+                    Text("The scan was cancelled. Results include only files inspected before it stopped.")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
 
                 if report.reachedEntryLimit {
-                    Text("The 100,000 entry limit was reached. Choose a smaller subdirectory for exhaustive results.")
+                    Text("The scan reached its entry limit. Choose a smaller folder to check the remaining files.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+
+                if report.duplicatePathLimitReached {
+                    Text("Paths for duplicate checks reached 32 MiB. Space totals still include all measured files. Choose a smaller folder to compare more files.")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
@@ -469,7 +496,7 @@ private struct StorageFileRow: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(Int64(clamping: file.bytes), format: .byteCount(style: .file))
+                    Text(storageByteCount(file.bytes))
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .monospacedDigit()
@@ -565,7 +592,7 @@ private struct StorageFolderRow: View {
                 Spacer()
 
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(Int64(clamping: folder.bytes), format: .byteCount(style: .file))
+                    Text(storageByteCount(folder.bytes))
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .monospacedDigit()
@@ -593,6 +620,8 @@ private struct StorageFolderRow: View {
 // MARK: - Duplicate Results
 
 private struct StorageDuplicateResults: View {
+    let review: StorageDuplicateReview
+    let totalBytes: UInt64
     let groups: [StorageDuplicateGroup]
     let omittedGroups: Int
     let filter: String
@@ -600,30 +629,42 @@ private struct StorageDuplicateResults: View {
     let reveal: (StorageFile) -> Void
 
     var body: some View {
+        // Keep the comparison set visible when any retained path matches.
+        let matches = filter.isEmpty ? groups : groups.filter { group in
+            group.files.contains { $0.url.path.localizedCaseInsensitiveContains(filter) }
+        }
         BentoCard(
             title: "Duplicate Files for Review",
-            subtitle: "\(groups.count) verified duplicate clusters",
             systemImage: "doc.on.doc"
         ) {
             LazyVStack(alignment: .leading, spacing: 14) {
-                if groups.isEmpty {
+                if review.status == .incomplete {
+                    Text("The duplicate check is incomplete. Other files may match.")
+                        .font(.callout)
+                        .foregroundStyle(.orange)
+                }
+                if review.confirmedGroups == 0 {
                     Text("No duplicate file groups detected in scanned directories.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                } else if matches.isEmpty && !groups.isEmpty {
+                    Text("No retained duplicate paths match this filter.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 } else {
-                    ForEach(groups) { group in
-                        DisclosureGroup("\(group.files.count + group.omittedFiles) identical copies · \(Int64(clamping: group.bytesPerFile), format: .byteCount(style: .file)) each") {
+                    ForEach(matches) { group in
+                        DisclosureGroup("\(group.files.count + group.omittedFiles) identical copies · \(storageByteCount(group.bytesPerFile)) each") {
                             VStack(alignment: .leading, spacing: 10) {
                                 ForEach(group.files) { file in
                                     StorageFileRow(
                                         file: file,
-                                        totalBytes: group.bytesPerFile,
+                                        totalBytes: totalBytes,
                                         canReveal: canReveal,
                                         reveal: reveal
                                     )
                                 }
                                 if group.omittedFiles > 0 {
-                                    Text("\(group.omittedFiles) additional copies omitted; scan a narrower folder to inspect all paths.")
+                                    Text("\(group.omittedFiles) additional copies omitted. Scan a smaller folder to inspect more paths.")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -639,9 +680,11 @@ private struct StorageDuplicateResults: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Text("Review candidate paths before manually removing files in Finder. TernDrive never deletes files automatically.")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                if !matches.isEmpty {
+                    Text("Files can change after a scan. Review each copy in Finder before deciding what to keep.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }

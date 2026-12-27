@@ -184,7 +184,8 @@ private struct DriveHealthSummaryCard: View {
         case .reported:
             switch report.assessment {
             case .passed:
-                return ("Self-Assessment Passed", .emerald)
+                if !report.hasHealthWarnings { return ("Self-Assessment Passed", .emerald) }
+                return (String(localized: "Passed with Warnings"), .amber)
             case .failing:
                 return ("Health Warning", .red)
             case .unknown:
@@ -223,8 +224,8 @@ private struct DriveHealthSummaryCard: View {
                     switch report.assessment {
                     case .passed:
                         HStack(spacing: 8) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(Color.green)
+                            Image(systemName: report.hasHealthWarnings ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                                .foregroundStyle(report.hasHealthWarnings ? Color.orange : Color.green)
                             Text("The controller reported a passing self-assessment at the last check. Keep your backups current.")
                                 .font(.callout)
                         }
@@ -248,10 +249,11 @@ private struct DriveHealthSummaryCard: View {
                     }
                 }
 
-                if !report.warnings.isEmpty {
+                let warnings = report.displayWarnings
+                if !warnings.isEmpty {
                     Divider().padding(.vertical, 2)
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(report.warnings, id: \.self) { warning in
+                        ForEach(warnings, id: \.self) { warning in
                             HStack(alignment: .top, spacing: 6) {
                                 Image(systemName: "exclamationmark.circle")
                                     .font(.caption)
@@ -687,7 +689,7 @@ private extension DriveHealthWarning {
         case .providerUnavailable: "The reviewed health provider is not installed or ready."
         case .bridgeUnsupported: "This drive or connection does not expose a supported SMART interface."
         case .deviceChanged: "The device changed during inspection. Refresh the drive and inspect it again."
-        case .partialData: "Some health commands failed. Available readings may be incomplete."
+        case .partialData: "Some health readings are incomplete or inconsistent."
         case .smartDisabled: "The drive reports SMART as disabled. TernDrive has not enabled it."
         case .noHealthData: "The drive did not provide health measurements."
         case .vendorSpecificAttributes: "ATA raw attributes require the drive vendor’s interpretation."

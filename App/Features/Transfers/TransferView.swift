@@ -5,32 +5,6 @@ import SwiftUI
 import TransferKit
 import UniformTypeIdentifiers
 
-struct TransferDestinationChoice: Identifiable, Equatable, Sendable {
-    let mount: MountIdentity
-    let physicalDisk: DiskIdentity
-    let label: String
-    let filesystem: FilesystemKind
-    var freshNTFS: FreshNTFSTransferBinding? = nil
-    var existingNTFS: ExistingNTFSTransferBinding? = nil
-    var id: UUID { mount.mountID }
-}
-
-struct FreshNTFSTransferBinding: Equatable, Sendable {
-    let planID: UUID
-    let operationID: UUID
-    let sessionID: UUID
-    let helperEpoch: UUID
-    let providerBuild: ProviderBuildIdentity
-}
-
-struct ExistingNTFSTransferBinding: Equatable, Sendable {
-    let operationID: UUID
-    let requestID: UUID
-    let sessionID: UUID
-    let helperEpoch: UUID
-    let providerBuild: ProviderBuildIdentity
-}
-
 enum CopyReadiness: Hashable {
     case native, freshNTFS, existingNTFS
     case chooseVolume, notMounted, readOnly, protectedStorage, staleMount
@@ -50,7 +24,7 @@ enum CopyReadiness: Hashable {
         case .existingNTFS: "Ready to copy to this current helper-owned existing NTFS mount with its separately qualified transfer provider."
         case .chooseVolume: "Choose a current mounted volume to check copy readiness."
         case .notMounted: "This volume is not mounted. Mount it using Finder, or check qualified providers in Existing Volumes."
-        case .readOnly: "This mount is read-only and cannot receive file copies. Choose a writable native volume. NTFS write access, where qualified, is reviewed separately in Existing Volumes."
+        case .readOnly: "This mount is read-only. You can copy readable files from it in Finder. To copy to an NTFS drive, check write access in Existing Volumes."
         case .protectedStorage: "This volume has protected or ambiguous physical storage, or its backing identity is incomplete. Choose another external data volume."
         case .staleMount: "The mount changed or its observation is no longer current. Refresh the drive and select its current volume again."
         case .unsupported: "This filesystem is not admitted for in-app copying. Choose a supported writable native volume or a verified helper-owned NTFS destination."
@@ -258,8 +232,10 @@ final class TransferModel: Equatable {
     private(set) var history: [TransferReceipt] = []
     private(set) var isRunning = false
     private(set) var isCancelling = false
-    private(set) var activeMount: MountIdentity?
-    private(set) var activePhysicalDisk: DiskIdentity?
+    private var activeDestination: TransferDestinationChoice?
+    private var activeDestinationRevoked = false
+    var activeMount: MountIdentity? { activeDestination?.mount }
+    var activePhysicalDisk: DiskIdentity? { activeDestination?.physicalDisk }
     private(set) var errorMessage: LocalizedStringResource?
     var selectedDestinationID: UUID? {
         didSet { if selectedDestinationID != nil { destinationWasRevoked = false } }
@@ -333,11 +309,24 @@ final class TransferModel: Equatable {
     func updateDestinations(_ values: [TransferDestinationChoice]) {
         let previous = destinations.first { $0.id == selectedDestinationID }
         destinations = values
-        if selectedDestinationID != nil, previous == nil || !values.contains(where: { $0 == previous }) {
+        if selectedDestinationID != nil, !values.contains(where: { $0.hasSameBinding(as: previous) }) {
             destinationWasRevoked = true
             self.selectedDestinationID = nil
         }
-        if let activeMount, !values.contains(where: { $0.mount == activeMount }) { cancel() }
+        if let activeDestination, !values.contains(where: { $0.hasSameBinding(as: activeDestination) }) {
+            activeDestinationRevoked = true
+            cancel()
+        }
+    }
+
+    private func selection(for id: UUID) -> TransferSelection? {
+        TransferSelection.resolve(id, in: destinations, simulated: fixtureCopyResultBoundary != nil,
+                                  registration: coordinator.registration(for:))
+    }
+
+    private func owns(_ selection: TransferSelection, jobID: UUID) -> Bool {
+        activeJobID == jobID && !activeDestinationRevoked &&
+            selection.matches(self.selection(for: selection.choice.id))
     }
 
     func acceptSources(_ result: Result<[URL], any Error>) {
@@ -382,10 +371,14 @@ final class TransferModel: Equatable {
             errorMessage = "Fixture preview: no files were opened or copied and no helper request was sent."
             return
         }
+        guard let target = selection(for: choice.id) else {
+            errorMessage = Self.message(for: TransferFailure.identityChanged)
+            return
+        }
         let jobID = UUID()
         activeJobID = jobID
-        activeMount = choice.mount
-        activePhysicalDisk = choice.physicalDisk
+        activeDestination = choice
+        activeDestinationRevoked = false
         let selectedSources = sources
         let conflicts = conflictPolicy
         let verify = verifyBytes
@@ -408,6 +401,8 @@ final class TransferModel: Equatable {
                 if let fixtureBoundary {
                     result = try await fixtureBoundary(jobID)
                 } else {
+                    try Task.checkCancellation()
+                    guard self?.owns(target, jobID: jobID) == true else { throw TransferFailure.identityChanged }
                     let policy = TransferDestinationPolicy(
                         windowsCompatibleNames: [.fat32, .exfat, .ntfs].contains(choice.filesystem),
                         caseSensitiveNames: choice.filesystem == .apfsCaseSensitive || choice.filesystem == .hfsPlusCaseSensitive,
@@ -432,16 +427,22 @@ final class TransferModel: Equatable {
                             at: URL(fileURLWithPath: choice.mount.mountPath), mount: choice.mount, policy: policy)
                     }
                     try Task.checkCancellation()
+                    guard destination.registration == target.registration, self?.owns(target, jobID: jobID) == true
+                    else { throw TransferFailure.identityChanged }
                     let plan = TransferPlan(id: jobID, sources: selectedSources, destination: destination,
                                             conflicts: conflicts, verifyBytes: verify)
                     result = try await coordinator.copy(plan) { [weak self] value in
                         Task { @MainActor [weak self] in
-                            guard self?.activeJobID == value.jobID else { return }
+                            guard self?.owns(target, jobID: value.jobID) == true, !Task.isCancelled,
+                                  self?.isCancelling == false else { return }
                             self?.progress = value
                         }
                     }
                 }
-                guard result.jobID == jobID else { throw TransferFailure.identityChanged }
+                guard self?.activeJobID == jobID,
+                      result.matches(jobID: jobID, destination: choice.mount,
+                                     selectionCurrent: self?.owns(target, jobID: jobID) == true)
+                else { throw TransferFailure.identityChanged }
                 self?.receipt = result
                 var summary = TransferResultSummary(receipt: result, sourceRoots: selectedSources.map(\.lastPathComponent))
                 summary.isSimulation = fixtureBoundary != nil
@@ -460,8 +461,7 @@ final class TransferModel: Equatable {
                 historyResult = requestedHistory.failed(error)
             }
             self?.activeJobID = nil
-            self?.activeMount = nil
-            self?.activePhysicalDisk = nil
+            self?.activeDestination = nil
             self?.isRunning = false
             self?.isCancelling = false
             self?.runningTask = nil
@@ -489,8 +489,7 @@ final class TransferModel: Equatable {
         let verificationRequested = verifyBytes
         fixtureCopyRequestCount += 1
         activeJobID = jobID
-        activeMount = choice.mount
-        activePhysicalDisk = choice.physicalDisk
+        activeDestination = choice
         isRunning = true
         errorMessage = nil
         fixtureCopyReceipt = nil
@@ -511,7 +510,8 @@ final class TransferModel: Equatable {
                     physicalDisk: choice.physicalDisk, freshNTFS: choice.freshNTFS, copiedFiles: 0,
                     verified: false, failure: failure, remainingTemporaryName: "fixture-job.pending")
                 errorMessage = "Fixture publication is uncertain. Destination authority was revoked; temporary cleanup is deferred to the original attachment. No stale-path cleanup, automatic retry or file I/O occurred."
-            } else if !Task.isCancelled, acceptingCopies, activeJobID == jobID, destinations.contains(choice) {
+            } else if !Task.isCancelled, acceptingCopies, activeJobID == jobID,
+                      destinations.contains(where: { $0.hasSameBinding(as: choice) }) {
                 fixtureCopyReceipt = FixtureCopyReceipt(jobID: jobID, destination: choice.mount,
                     physicalDisk: choice.physicalDisk, freshNTFS: choice.freshNTFS,
                     copiedFiles: sourceCount, verified: verificationRequested)
@@ -520,8 +520,7 @@ final class TransferModel: Equatable {
                 errorMessage = "Fixture journey: copy cancelled or destination revoked. No files were opened or copied."
             }
             activeJobID = nil
-            activeMount = nil
-            activePhysicalDisk = nil
+            activeDestination = nil
             isRunning = false
             isCancelling = false
             runningTask = nil
@@ -733,12 +732,6 @@ struct TransferRouteHeaderCard: View {
                             .fontWeight(.semibold)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        HStack(spacing: 4) {
-                            FilesystemBadgeView(kind: .apfs)
-                            Text("Local Filesystem")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
                     }
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)

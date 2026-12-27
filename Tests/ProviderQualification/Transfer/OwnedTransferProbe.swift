@@ -111,7 +111,12 @@ private struct OwnedTransferProbe {
                                  filesystemID: filesystem.discoveryID, mountPath: mountURL.path,
                                  accessMode: .readWrite, ownerUserID: getuid())
         let registry = TransferMountRegistry()
-        registry.update([mount])
+        func registerMount() throws -> TransferMountRegistration {
+            registry.update([mount])
+            guard let registration = registry.registration(for: mount) else { throw TransferFailure.identityChanged }
+            return registration
+        }
+        _ = try registerMount()
         let receipts = fixture.appendingPathComponent("receipts")
         var cases: [CaseResult] = []
         var readback: [String: String] = [:]
@@ -130,11 +135,11 @@ private struct OwnedTransferProbe {
                          "cancel-stream", "cancel-after-publication", "revoke-mount", "replace-directory",
                          "invalid-windows-name", "late-casefold", "late-unicode", "replace-source",
                          "replace-temp", "replace-temp-at-link", "replace-final", "replace-temp-cleanup",
-                         "revoke-after-link", "cancel-after-link", "casefold-at-link"]
+                         "revoke-after-link", "cancel-after-link", "casefold-at-link", "casefold-at-publication"]
         for name in caseNames {
             var receipt: TransferReceipt?
             do {
-                registry.update([mount])
+                let registration = try registerMount()
                 let sourceDirectory = fixture.appendingPathComponent("source-" + name)
                 let destinationDirectory = mountURL.appendingPathComponent(name)
                 try FileManager.default.createDirectory(at: sourceDirectory, withIntermediateDirectories: false)
@@ -156,6 +161,7 @@ private struct OwnedTransferProbe {
                 let lateTarget = destinationDirectory.appendingPathComponent(name == "late-casefold" ? "CORPUS.BIN" : (name == "late-unicode" ? "Cafe\u{301}.bin" : filename))
                 let movedDirectory = mountURL.appendingPathComponent(name + "-retained")
                 let intervening = Data("intervening writer must survive".utf8)
+                let lateCancellationRequested = Mutex(false)
                 let coordinator = TransferCoordinator(receiptDirectory: receipts, mountRegistry: registry) { event in
                     if name == "metadata-staging", event.kind == .beforePublication {
                         let partials = try FileManager.default.contentsOfDirectory(at: destinationDirectory, includingPropertiesForKeys: nil)
@@ -182,7 +188,8 @@ private struct OwnedTransferProbe {
                     if name.hasPrefix("late-"), event.kind == .beforePublication {
                         try intervening.write(to: lateTarget, options: .withoutOverwriting)
                     }
-                    if name == "casefold-at-link", event.kind == .beforePublicationSystemCall {
+                    if (name == "casefold-at-link" && event.kind == .beforePublicationSystemCall)
+                        || (name == "casefold-at-publication" && event.kind == .afterPublication) {
                         try intervening.write(to: destinationDirectory.appendingPathComponent("CORPUS.BIN"), options: .withoutOverwriting)
                     }
                     if name == "replace-source", event.kind == .beforePublication {
@@ -201,9 +208,12 @@ private struct OwnedTransferProbe {
                         try intervening.write(to: target, options: .withoutOverwriting)
                     }
                     if name == "revoke-after-link", event.kind == .afterLink { registry.update([]) }
-                    if name == "cancel-after-link", event.kind == .afterLink { throw TransferFailure.cancelled }
+                    if (name == "cancel-after-link" && event.kind == .afterLink)
+                        || (name == "cancel-after-publication" && event.kind == .afterPublication) {
+                        lateCancellationRequested.withLock { $0 = true }
+                        throw TransferFailure.cancelled
+                    }
                     if name == "cancel-stream", event.kind == .afterWrite { throw TransferFailure.cancelled }
-                    if name == "cancel-after-publication", event.kind == .afterPublication { throw TransferFailure.cancelled }
                     if name == "revoke-mount", event.kind == .afterWrite { registry.update([]) }
                     if name == "replace-directory", event.kind == .afterWrite {
                         try FileManager.default.moveItem(at: destinationDirectory, to: movedDirectory)
@@ -214,7 +224,7 @@ private struct OwnedTransferProbe {
                 let destinationFD = try TransferFS.directory(destinationDirectory)
                 defer { close(destinationFD) }
                 // No production switch: only this standalone probe constructs the internal destination.
-                let captured = TransferDestination(directory: destinationDirectory, mount: mount,
+                let captured = TransferDestination(directory: destinationDirectory, registration: registration,
                     policy: .init(windowsCompatibleNames: true), identity: FileIdentity(try TransferFS.info(destinationFD)),
                     filesystem: filesystem, usesNativeCollisionLookup: false,
                     publication: .exclusiveHardLink)
@@ -228,8 +238,10 @@ private struct OwnedTransferProbe {
                     try require(try Data(contentsOf: lateTarget) == intervening, "Late publication changed intervening bytes")
                     readback["/\(name)/\(lateTarget.lastPathComponent)"] = sha256(intervening)
                 }
-                if name == "casefold-at-link" {
-                    try require(result.copiedFiles == 0 && result.recentItems.last?.failure == .publicationUncertain(path: filename), "Casefold publication race was falsely successful")
+                if name == "casefold-at-link" || name == "casefold-at-publication" {
+                    try require(result.copiedFiles == 0 && result.failedItems == 1 && result.cleanupDeferred.isEmpty &&
+                                result.recentItems.last?.failure == .publicationUncertain(path: filename),
+                                "Casefold publication race was falsely successful or left staging behind")
                     try require(try Data(contentsOf: target) == payload && Data(contentsOf: destinationDirectory.appendingPathComponent("CORPUS.BIN")) == intervening, "Casefold race changed either writer's bytes")
                     readback["/\(name)/corpus.bin"] = sha256(payload)
                     readback["/\(name)/CORPUS.BIN"] = sha256(intervening)
@@ -277,7 +289,11 @@ private struct OwnedTransferProbe {
                     try require(try Data(contentsOf: output) == payload && result.recentItems.first?.sha256 == sha256(payload), "Published bytes/hash differ")
                     try require(!names.contains { $0.hasSuffix(".partial") }, "Staging file remains after publication")
                     if name == "late-keepBoth" { try require(try Data(contentsOf: target) == intervening, "Keep-both replaced the intervening writer") }
-                    if name == "cancel-after-publication" || name == "cancel-after-link" { try require(result.cancelled, "Post-publication cancellation was not recorded") }
+                    if name == "cancel-after-publication" || name == "cancel-after-link" {
+                        try require(lateCancellationRequested.withLock { $0 }, "Late cancellation hook was not reached")
+                        try require(!result.cancelled && result.itemCount == 1 && result.recentItems.first?.outcome == .copied,
+                                    "Late cancellation changed the completed file's receipt")
+                    }
                     readback["/\(name)/\(publishedName)"] = sha256(payload)
                     if name == "publication-metadata" {
                         let outputFD = open(output.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
@@ -305,7 +321,7 @@ private struct OwnedTransferProbe {
         }
         do {
             let name = "directory-metadata"
-            registry.update([mount])
+            let registration = try registerMount()
             let controls = mountURL.appendingPathComponent("directory-metadata-controls")
             try FileManager.default.createDirectory(at: controls, withIntermediateDirectories: false)
             let controlSidecar = controls.appendingPathComponent("._manual")
@@ -347,7 +363,7 @@ private struct OwnedTransferProbe {
             } == 0, "Cannot create source directory metadata")
             let outputFD = try TransferFS.directory(output)
             defer { close(outputFD) }
-            let destination = TransferDestination(directory: output, mount: mount,
+            let destination = TransferDestination(directory: output, registration: registration,
                 policy: .init(windowsCompatibleNames: true), identity: FileIdentity(try TransferFS.info(outputFD)),
                 filesystem: filesystem, usesNativeCollisionLookup: false, publication: .exclusiveHardLink)
             let coordinator = TransferCoordinator(receiptDirectory: receipts, mountRegistry: registry) { event in
@@ -396,7 +412,7 @@ private struct OwnedTransferProbe {
                 let name = large ? "large-file" : "many-files"
                 var receipt: TransferReceipt?
                 do {
-                    registry.update([mount])
+                    let registration = try registerMount()
                     let input = fixture.appendingPathComponent("source-" + name)
                     let output = mountURL.appendingPathComponent(name)
                     try FileManager.default.createDirectory(at: input, withIntermediateDirectories: false)
@@ -416,7 +432,7 @@ private struct OwnedTransferProbe {
                     }
                     let outputFD = try TransferFS.directory(output)
                     defer { close(outputFD) }
-                    let destination = TransferDestination(directory: output, mount: mount,
+                    let destination = TransferDestination(directory: output, registration: registration,
                         policy: .init(windowsCompatibleNames: true), identity: FileIdentity(try TransferFS.info(outputFD)),
                         filesystem: filesystem, usesNativeCollisionLookup: false, publication: .exclusiveHardLink)
                     let coordinator = TransferCoordinator(receiptDirectory: receipts, mountRegistry: registry)

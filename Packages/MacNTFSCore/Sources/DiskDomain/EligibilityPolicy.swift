@@ -17,7 +17,7 @@ public enum CopyDestinationPolicy {
     /// Explicit protection and ambiguity on its physical ancestry still deny copying. The transfer
     /// service must anchor to handles and recheck this mount identity at every publication boundary.
     public static func evaluate(mount: MountIdentity, in catalog: CatalogSnapshot) -> EligibilityDecision {
-        let physical = EligibilityPolicy.evaluateMount(target: mount.disk, access: .readWrite, in: catalog)
+        let physical = EligibilityPolicy.evaluateVolume(target: mount.disk, in: catalog, action: .copy)
         var reasons = physical.reasons
         reasons.remove(.incompleteProtection)
         if !catalog.observationsCurrent { reasons.insert(.staleObservation) }
@@ -25,8 +25,14 @@ public enum CopyDestinationPolicy {
             return EligibilityDecision(reasons: reasons.union([.mountChanged]), protectionReasons: physical.protectionReasons,
                                        physicalDiskID: physical.physicalDiskID, affectedIdentities: physical.affectedIdentities)
         }
-        if volume.mount != mount || mount.generation == 0 || mount.filesystemID.isEmpty ||
-            !mount.mountPath.hasPrefix("/") || mount.mountPath == "/" {
+        // Even a read-only or unsupported mount can shadow a destination. Count equivalent
+        // visible paths across the full catalog, then require the exact selected mount bytes.
+        if volume.mount != mount || !mount.hasValidObservationSyntax() ||
+            catalog.disks.count(where: { disk in
+                guard let other = disk.volume?.mount else { return false }
+                return other.mountID == mount.mountID || other.mountPath == mount.mountPath ||
+                    other.filesystemID == mount.filesystemID
+            }) != 1 {
             reasons.insert(.mountChanged)
         }
         if mount.accessMode != .readWrite { reasons.insert(.readOnlyMount) }
@@ -84,22 +90,24 @@ public enum EligibilityPolicy {
 
     /// Existing-volume admission; each provider independently checks supported filesystems and health.
     public static func evaluateMount(target: DiskIdentity, access: MountAccessMode, in catalog: CatalogSnapshot) -> EligibilityDecision {
-        evaluateVolume(target: target, in: catalog, requiresWritableMedia: access == .readWrite, requiresCurrentMount: false)
+        evaluateVolume(target: target, in: catalog, action: .mount(access))
     }
 
     /// Normal unmount may release a read-only volume, while preserving physical protection rules.
     public static func evaluateUnmount(target: DiskIdentity, in catalog: CatalogSnapshot) -> EligibilityDecision {
-        evaluateVolume(target: target, in: catalog, requiresWritableMedia: false, requiresCurrentMount: true)
+        evaluateVolume(target: target, in: catalog, action: .unmount)
     }
 
-    private static func evaluateVolume(target: DiskIdentity, in catalog: CatalogSnapshot, requiresWritableMedia: Bool,
-                                       requiresCurrentMount: Bool) -> EligibilityDecision {
-        let decision = evaluate(target: target, formatScope: nil, in: catalog, requiresWritableMedia: requiresWritableMedia,
-                                affectsWholePhysicalDevice: false)
+    fileprivate enum VolumeAction: Equatable { case mount(MountAccessMode), unmount, copy }
+
+    fileprivate static func evaluateVolume(target: DiskIdentity, in catalog: CatalogSnapshot,
+                                           action: VolumeAction) -> EligibilityDecision {
+        let decision = evaluate(target: target, formatScope: nil, in: catalog,
+                                requiresWritableMedia: action == .copy || action == .mount(.readWrite), volumeAction: action)
         guard let selected = catalog.disk(id: target.attachmentID),
               selected.kind == .partition || selected.kind == .apfsVolume,
               let volume = selected.volume, volume.filesystem != .unknown, volume.filesystem != .other,
-              !requiresCurrentMount || volume.mount != nil else {
+              action != .unmount || volume.mount != nil else {
             return EligibilityDecision(reasons: decision.reasons.union([.invalidScope]), protectionReasons: decision.protectionReasons,
                                        physicalDiskID: decision.physicalDiskID, affectedIdentities: decision.affectedIdentities)
         }
@@ -107,7 +115,7 @@ public enum EligibilityPolicy {
     }
 
     private static func evaluate(target: DiskIdentity, formatScope: FormatScope?, in catalog: CatalogSnapshot,
-                                 requiresWritableMedia: Bool = true, affectsWholePhysicalDevice: Bool = true) -> EligibilityDecision {
+                                 requiresWritableMedia: Bool = true, volumeAction: VolumeAction? = nil) -> EligibilityDecision {
         var reasons = Set<EligibilityReason>()
         if !catalog.protectionComplete { reasons.insert(.incompleteProtection) }
         let ids = catalog.disks.map(\.id)
@@ -147,7 +155,7 @@ public enum EligibilityPolicy {
         }
         for identity in [selected.identity, physical.identity] {
             if identity.registryEntryID == nil || identity.registryEntryID == 0 || identity.generation == 0 ||
-                identity.bsdName.utf8.count > 64 || identity.bsdName.range(of: "^disk[0-9]+(s[0-9]+)*$", options: .regularExpression) == nil {
+                identity.bsdName.utf8.count > 64 || identity.bsdName.range(of: #"^disk[0-9]+(s[0-9]+)*\z"#, options: .regularExpression) == nil {
                 reasons.insert(.unknownIdentity)
             }
         }
@@ -172,8 +180,16 @@ public enum EligibilityPolicy {
             default: break
             }
         }
+        if volumeAction == .copy {
+            // The physical drive must pass its own checks above. A writable mount cannot
+            // override a contrary observation on its partition or APFS backing chain.
+            for id in ancestors[selected.id, default: []] {
+                if nodes[id]?.isInternal == true { reasons.insert(.internalMedia) }
+                if nodes[id]?.isWritable == false { reasons.insert(.readOnlyMedia) }
+            }
+        }
         let affected = related.filter { node in
-            (formatScope != .existingPartition && affectsWholePhysicalDevice) || ancestors[node.id, default: []].contains(selected.id)
+            (formatScope != .existingPartition && volumeAction == nil) || ancestors[node.id, default: []].contains(selected.id)
         }
         switch formatScope {
         case .wholeDisk:

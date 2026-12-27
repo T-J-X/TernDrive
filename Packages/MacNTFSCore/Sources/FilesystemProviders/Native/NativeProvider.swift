@@ -252,7 +252,7 @@ public enum NativeMountPlanner {
 
     private static func validate(_ target: DiskIdentity) throws {
         guard target.bsdName.utf8.count <= 64,
-              target.bsdName.range(of: #"^disk[0-9]+(?:s[0-9]+)*$"#, options: .regularExpression) != nil else {
+              target.bsdName.range(of: #"^disk[0-9]+(?:s[0-9]+)*\z"#, options: .regularExpression) != nil else {
             throw NativePlanError.invalidLocator
         }
     }

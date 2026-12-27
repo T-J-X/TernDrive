@@ -30,6 +30,41 @@ private func qualified(
 
 @Suite("NTFS provider qualification and fixed commands")
 struct NTFSProviderPolicyTests {
+@Test func protectedNTFSPathHintsNeverQualifyWriting() {
+    let macFUSE = "/Library/Filesystems/macfuse.fs"
+    for enginePath in [
+        "/Library/Application Support/TernDrive/Providers/ntfs-3g-2026.9.18-local8/bin/ntfs-3g",
+        "/Library/Application Support/TernDrive/Providers/NTFS/2026.9.18-existing1/bin/ntfs-3g"
+    ] {
+        let fixture = Set([enginePath, macFUSE])
+        let inspection = NTFSInstallationInspector.inspect(exists: fixture.contains)
+        #expect(inspection.engineCandidatePaths == [enginePath])
+        #expect(inspection.hasTernDriveEngineCandidate)
+        #expect(inspection.hasMacFUSECandidate)
+        let state = inspection.providerState
+        #expect(state.engine == .untrusted && state.bridge == .untrusted)
+        #expect(state.approval == .unknown && state.stack == nil && state.qualification == nil)
+        #expect(!state.competingMount)
+        #expect(NTFSReadinessPolicy.evaluate(.mountReadWrite, state: state,
+                    geometry: geometry, health: .cleanSupported) == .unavailable(.untrustedInstallation))
+    }
+}
+
+@Test func missingExternalAndLegacyNTFSPathHintsRemainDistinct() {
+    let missing = NTFSInstallationInspector.inspect { _ in false }
+    #expect(missing.providerState.engine == .missing && missing.providerState.bridge == .missing)
+    #expect(!missing.hasTernDriveEngineCandidate && !missing.hasMacFUSECandidate)
+
+    let paths = Set(["/opt/homebrew/bin/ntfs-3g", "/Library/Filesystems/osxfuse.fs",
+                     "/Library/Filesystems/tuxera_ntfs.fs"])
+    let external = NTFSInstallationInspector.inspect(exists: paths.contains)
+    #expect(!external.hasTernDriveEngineCandidate && !external.hasMacFUSECandidate)
+    #expect(external.providerState.engine == .untrusted && external.providerState.bridge == .untrusted)
+    #expect(external.providerState.competingMount)
+    #expect(NTFSReadinessPolicy.evaluate(.mountReadWrite, state: external.providerState,
+                geometry: geometry, health: .cleanSupported) == .unavailable(.untrustedInstallation))
+}
+
 @Test func missingStackNeverEnablesWriting() {
     #expect(NTFSReadinessPolicy.evaluate(.mountReadWrite, state: .unavailable,
                 geometry: geometry, health: .cleanSupported) == .unavailable(.engineMissing))

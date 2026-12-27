@@ -120,13 +120,17 @@ public actor DiskCatalog {
     /// A stale selection, device change, or incomplete read yields no header.
     /// This call never elevates privileges or requests a helper operation.
     public func inspectFAT(_ request: FATInspectionRequest) async -> FATBootSectorProbe.ProbedVolume? {
+        guard case .fat(let header) = await inspectBoot(request.boot) else { return nil }
+        return header
+    }
+
+    /// Only the explicitly selected partition is re-read. No mount or helper is requested.
+    public func inspectBoot(_ request: BootInspectionRequest) async -> InspectedBootHeader? {
         func current() -> Bool {
             running && !stopped && !Task.isCancelled &&
-            FATInspectionRequest(target: request.partition, in: latest) == request
+            BootInspectionRequest(target: request.partition, in: latest) == request
         }
-        guard current(), let result = await probe.readFAT(request), current(),
-              result.filesystemKind == request.filesystem,
-              result.bytesPerSector == request.geometry.logicalSectorSize else { return nil }
+        guard current(), let result = await probe.readHeader(request), current(), request.accepts(result) else { return nil }
         return result
     }
 
@@ -287,7 +291,7 @@ public actor DiskCatalog {
         guard let observation else { mounts[disk.bsdName] = nil; return nil }
         if let prior = mounts[disk.bsdName], prior.identity.disk == disk,
            prior.observation.filesystemID == observation.filesystemID,
-           prior.observation.path == observation.path,
+           prior.observation.path.utf8.elementsEqual(observation.path.utf8),
            prior.observation.readOnly == observation.readOnly,
            prior.observation.owner == observation.owner { return prior.identity }
         let mount = MountIdentity(mountID: UUID(), generation: (mounts[disk.bsdName]?.identity.generation ?? 0) + 1,

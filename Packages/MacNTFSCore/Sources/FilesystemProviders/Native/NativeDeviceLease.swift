@@ -209,7 +209,7 @@ public final class NativeDeviceLease {
     }
 
     private static func isDeviceName(_ value: String, whole: Bool) -> Bool {
-        let pattern = whole ? "^disk[0-9]+$" : "^disk[0-9]+s[0-9]+$"
+        let pattern = whole ? #"^disk[0-9]+\z"# : #"^disk[0-9]+s[0-9]+\z"#
         return value.utf8.count <= 32 && value.range(of: pattern, options: .regularExpression) != nil
     }
 

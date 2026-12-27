@@ -37,7 +37,19 @@ struct DriveHealthModelChecks {
         }
     }
 
+    @MainActor private final class SnapshotProbe {
+        private(set) var count = 0
+        weak var cancelDuringRefresh: DriveHealthModel?
+
+        func version() -> UInt64 {
+            count += 1
+            cancelDuringRefresh?.cancelBenchmark()
+            return 1
+        }
+    }
+
     private actor Sampler {
+        private(set) var retainedRefresh: (@Sendable () async throws -> CatalogSnapshot)?
         private(set) var calls = 0
         private(set) var admitted = 0
         private let hold: Bool
@@ -46,9 +58,10 @@ struct DriveHealthModelChecks {
 
         init(hold: Bool = false) { self.hold = hold }
 
-        func sample(_ target: StorageBenchmarkTarget, refresh: @Sendable () async throws -> CatalogSnapshot,
+        func sample(_ target: StorageBenchmarkTarget, refresh: @escaping @Sendable () async throws -> CatalogSnapshot,
                     update: @Sendable (StorageBenchmarkProgress) -> Void) async throws -> StorageBenchmarkResult {
             calls += 1
+            retainedRefresh = refresh
             try target.revalidate(in: await refresh(), userID: getuid())
             admitted += 1
             if hold {
@@ -89,14 +102,68 @@ struct DriveHealthModelChecks {
         return try #require(model.approvals.first)
     }
 
+    @Test func helperReconnectOrReselectionCannotInheritAnInspection() throws {
+        let f = Fixture(), selected = UUID(), session = UUID()
+        func binding(_ selection: UUID, _ client: UUID?, _ handshake: UUID?, _ epoch: UUID?) -> DriveHealthSession? {
+            DriveHealthSession(target: f.target, selection: selection, client: client, handshake: handshake, epoch: epoch)
+        }
+        let current = try #require(binding(selected, session, session, f.target.helperEpoch))
+        #expect(binding(selected, session, session, f.target.helperEpoch) == current)
+        #expect(binding(selected, session, UUID(), f.target.helperEpoch) == nil)
+        #expect(binding(selected, session, session, UUID()) == nil)
+        #expect(binding(selected, nil, nil, f.target.helperEpoch) == nil)
+        let reconnected = UUID()
+        #expect(binding(selected, reconnected, reconnected, f.target.helperEpoch) != current)
+        #expect(binding(UUID(), session, session, f.target.helperEpoch) != current)
+    }
+
+    @Test func aFollowUpFailureCannotDiscardWarningsOrAuthorizeAPass() async throws {
+        let f = Fixture(), session = UUID()
+        let current = try #require(DriveHealthSession(target: f.target, selection: UUID(), client: session,
+                                                       handshake: session, epoch: f.target.helperEpoch))
+        var checks = 0
+        func receive(_ report: DriveHealthReport) async throws -> DriveHealthReport {
+            try await current.checked(report) {
+                checks += 1
+                throw DriveHealthError.targetChanged
+            }
+        }
+        let unsupported = try DriveHealthReport(target: f.target, providerVersion: "fixture", outcome: .unsupported,
+                                                warnings: [.bridgeUnsupported])
+        for report in [try f.report(.failing), try f.report(.unknown), try f.report(warnings: [.enduranceExceeded]),
+                       unsupported] {
+            let validated = try await receive(report)
+            #expect(validated == report)
+        }
+        #expect(checks == 0)
+        let wrongDevice = try Fixture().report()
+        do {
+            _ = try await receive(wrongDevice)
+            Issue.record("A report about a different drive was accepted")
+        } catch { #expect(error as? DriveHealthError == .targetChanged) }
+        #expect(checks == 0)
+        do {
+            _ = try await receive(f.report())
+            Issue.record("A passing report survived a failed follow-up")
+        } catch { #expect(error as? DriveHealthError == .targetChanged) }
+        #expect(checks == 1)
+        let valid = try await current.checked(f.report()) { checks += 1 }
+        #expect(checks == 2 && valid.permitsBenchmarkReview)
+    }
+
     @Test func reviewDoesNoWorkUntilExplicitOneUseConsent() async throws {
         let f = Fixture(), sampler = Sampler()
         let model = try await configured(f, sampler: sampler)
         let old = try await review(model, target: f.target)
         model.cancelBenchmark()
         let current = try await review(model, target: f.target)
+        model.benchmarkPermitted = { _ in false }
         model.startBenchmark(old)
+        #expect(model.approvals == [current])
         #expect(await sampler.calls == 0)
+        model.benchmarkPermitted = { $0 == f.target }
+        model.startBenchmark(old)
+        #expect(model.approvals == [current])
         model.startBenchmark(current)
         #expect(model.approvals.isEmpty)
         #expect(model.blocksDiskOperations)
@@ -115,8 +182,15 @@ struct DriveHealthModelChecks {
         unconfigured.inspect(f.target)
         await unconfigured.waitForCompletion()
         #expect(!unconfigured.canReviewBenchmark)
-        for report in [try f.report(.failing), try f.report(.unknown), try f.report(warnings: [.partialData]),
-                       try f.report(warnings: [.criticalWarning]), try f.report(warnings: [.enduranceExceeded])] {
+        // Warning labels may be missing from a transported report. The readings still matter.
+        let worn = try DriveHealthReport(target: f.target, providerVersion: "fixture", outcome: .reported,
+                                         assessment: .passed, percentageUsed: 100)
+        let history = try DriveHealthReport(target: f.target, providerVersion: "fixture", outcome: .reported,
+            assessment: .passed, attributes: [.init(identifier: 5, name: "Fixture", failure: .historical)],
+            warnings: [.vendorSpecificAttributes])
+        for report in [try f.report(.failing), try f.report(.unknown), try f.report(.unknown, warnings: [.partialData]),
+                       try f.report(.failing, warnings: [.criticalWarning]), try f.report(warnings: [.enduranceExceeded]),
+                       worn, history] {
             let model = try await configured(f, sampler: sampler, report: report)
             model.reviewBenchmark(for: f.target)
             await model.waitForCompletion()
@@ -143,13 +217,52 @@ struct DriveHealthModelChecks {
         let original = try await review(model, target: f.target)
         model.benchmarkPermitted = { _ in false }
         model.startBenchmark(original)
-        #expect(!model.isBenchmarking)
+        #expect(!model.isBenchmarking && model.approvals.isEmpty)
         model.benchmarkPermitted = { $0 == f.target }
-        model.inspect(f.target)
-        await model.waitForCompletion()
         model.startBenchmark(original)
         await model.waitForCompletion()
         #expect(await sampler.calls == 0)
+
+        let current = try await review(model, target: f.target)
+        model.inspect(f.target)
+        await model.waitForCompletion()
+        model.startBenchmark(current)
+        await model.waitForCompletion()
+        #expect(await sampler.calls == 0)
+    }
+
+    @Test func completedSampleCannotRefreshWithRetainedCallback() async throws {
+        let f = Fixture(), sampler = Sampler(), probe = SnapshotProbe()
+        let model = try await configured(f, sampler: sampler, version: probe.version)
+        let approval = try await review(model, target: f.target)
+        model.startBenchmark(approval)
+        await model.waitForCompletion()
+        let refresh = await sampler.retainedRefresh
+        let before = probe.count
+        await #expect(throws: StorageBenchmarkError.targetChanged) { try await refresh?() }
+        #expect(probe.count == before)
+        #expect(model.benchmarkResult != nil && !model.blocksDiskOperations)
+    }
+
+    @Test func cancellationRevokesRefreshBeforeAndAfterSnapshotWhileWorkerDrains() async throws {
+        let f = Fixture(), sampler = Sampler(hold: true), probe = SnapshotProbe()
+        let model = try await configured(f, sampler: sampler, version: probe.version)
+        let approval = try await review(model, target: f.target)
+        model.startBenchmark(approval)
+        await sampler.waitUntilBlocked()
+        let refresh = await sampler.retainedRefresh
+        let before = probe.count
+        // The test task remains live while the sample task is cancelled inside the snapshot.
+        probe.cancelDuringRefresh = model
+        await #expect(throws: StorageBenchmarkError.targetChanged) { try await refresh?() }
+        #expect(model.isCancellingBenchmark && model.blocksDiskOperations)
+        #expect(probe.count == before + 1)
+        probe.cancelDuringRefresh = nil
+        await #expect(throws: StorageBenchmarkError.targetChanged) { try await refresh?() }
+        #expect(probe.count == before + 1)
+        await sampler.release()
+        await model.waitForCompletion()
+        #expect(!model.blocksDiskOperations && model.benchmarkResult == nil)
     }
 
     @Test func lossOfPermissionBetweenConfirmationAndRefreshStopsTheSample() async throws {
