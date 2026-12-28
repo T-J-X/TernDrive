@@ -69,7 +69,7 @@ The ad hoc path is for discovery only. Creating a personal signed package requir
 
 | Reviewed here | Still needs a Mac |
 | --- | --- |
-| **500** read-only checks passed on Linux, with no skips. | Build and run the app and helper, then check the UI at both supported fixture sizes. |
+| **657** read-only checks passed on Linux, with no failures or skips (492 core, 27 installer, 106 app-model, 29 update-contract and 3 bundle-metadata). | Build and run the app and helper, then check the UI at both supported fixture sizes. |
 | Finder help and both dry-run plans passed. Apple-target Swift syntax and the Xcode project graph were checked. | Verify signed setup, helper authentication, APFS topology and NTFS access on the intended macOS build. |
 
 <details>
