@@ -71,7 +71,11 @@ final class HelperOperations: Equatable {
     }
     var label = "Untitled" { didSet { if oldValue != label { invalidateReview() } } }
     var confirmation = ""
-    var ejectConfirmation: UUID?
+    struct EjectConfirmation {
+        let id: UUID
+        let action: HelperReceiptAction
+    }
+    private(set) var ejectConfirmation: EjectConfirmation?
     var automaticallyMountAfterFormatting = true {
         didSet {
             if !isFixture { UserDefaults.standard.set(automaticallyMountAfterFormatting, forKey: "mountAfterFormatting") }
@@ -119,6 +123,7 @@ final class HelperOperations: Equatable {
     @ObservationIgnored private var handshake: HelperHandshake?
     @ObservationIgnored private var sidebarRequest: WholeDeviceSelectionRequest?
     @ObservationIgnored private var selectionGeneration = UUID()
+    @ObservationIgnored private var discoveryGeneration = UUID()
     @ObservationIgnored private var selectionExpirationTask: Task<Void, Never>?
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var expirationTask: Task<Void, Never>?
@@ -160,6 +165,7 @@ final class HelperOperations: Equatable {
             guard let self else { return }
             self.clearFormatSelection()
             self.verifiedPlanIDs.removeAll()
+            self.ejectConfirmation = nil
             self.safeToRemovePlanID = nil
             self.mutationAvailable = false
             self.revokeCopyDestination()
@@ -536,6 +542,15 @@ final class HelperOperations: Equatable {
         confirmation = ""
     }
 
+    private func refusalBeforeCommit(_ plan: PreparedOperation,
+                                     generation: (discovery: UUID, selection: UUID)) -> HelperFailure? {
+        HelperReceiptAction.refusalBeforeCommit(plan, handshake: handshake, sessionID: client.sessionID,
+            observationCurrent: discoveryGeneration == generation.discovery && selectionGeneration == generation.selection,
+            permitsOperation: !Task.isCancelled && !shuttingDown && !mutationAdmissionBlocked &&
+                !transfers.isRunning && !hasUnresolvedOperation && mutationAvailable,
+            now: Date())
+    }
+
     func commitReviewedPlan() {
         guard canCommit, let reviewed = review else { return }
         if isJourneyFixture {
@@ -555,18 +570,25 @@ final class HelperOperations: Equatable {
         confirmation = ""
         transfers.diskOperationBlocksCopy = true
         authorizationBoundaryPending = true
+        let generation = (discovery: discoveryGeneration, selection: selectionGeneration)
         run {
+            if let refusal = self.refusalBeforeCommit(reviewed.plan, generation: generation) { throw refusal }
             let broker = FormatAuthorization()
             let lease = try await broker.requestFormatRight()
             do {
-                guard reviewed.plan.expiresAt > Date(), self.client.sessionID == reviewed.plan.clientSessionID else {
-                    throw HelperFailure.planExpired
-                }
+                if let refusal = self.refusalBeforeCommit(reviewed.plan, generation: generation) { throw refusal }
                 let receipt = SavedHelperOperation(plan: reviewed.plan, target: reviewed.target, affected: reviewed.affected,
                                                    commitRequestID: UUID(), status: nil)
                 // Once this exclusive durable intent exists, no path automatically commits it again.
                 try await OperationReceiptStore.save(receipt, createOnly: true)
+                // Check before inserting this unresolved intent into hasUnresolvedOperation.
+                // Only a known local stop before the first send is a pre-admission refusal.
+                let refusal = self.refusalBeforeCommit(reviewed.plan, generation: generation)
                 self.receipts.insert(receipt, at: 0)
+                if let refusal {
+                    try await self.recordRefusal(refusal, for: receipt)
+                    throw refusal
+                }
                 let response: HelperResponseBody
                 do {
                     response = try await self.client.request(
@@ -584,7 +606,8 @@ final class HelperOperations: Equatable {
                 if let completed = self.receipts.first(where: { $0.id == receipt.id })?.status,
                    automaticMount.consume(status: completed, sessionID: self.client.sessionID,
                        helperEpoch: self.handshake?.helperEpoch,
-                       permitsOperation: !self.shuttingDown && !self.mutationAdmissionBlocked && self.verifiedPlanIDs.contains(receipt.id)) {
+                       permitsOperation: !Task.isCancelled && !self.shuttingDown && !self.mutationAdmissionBlocked &&
+                           !self.transfers.isRunning && self.verifiedPlanIDs.contains(receipt.id)) {
                     // This continuation belongs only to the live confirmed format request.
                     // Status recovery and application restart never enter this path.
                     self.authorizationBoundaryPending = true
@@ -630,15 +653,18 @@ final class HelperOperations: Equatable {
     }
 
     func canReconcile(_ receipt: SavedHelperOperation) -> Bool {
-        (!isFixture || journeyFixture == .externalRemoval) && canEject(receipt) &&
+        !transfers.isRunning && (!isFixture || journeyFixture == .externalRemoval) && canEject(receipt) &&
         receipt.status.map { [.outcomeUnknown, .failedAfterMutation, .unmountedOwned].contains($0.phase) } == true
     }
 
-    func reconcile(_ id: UUID) {
-        guard let receipt = receipts.first(where: { $0.id == id }), canReconcile(receipt), let status = receipt.status else { return }
+    func reconcile(_ receipt: SavedHelperOperation) {
+        let id = receipt.id
+        guard canReconcile(receipt), let status = receipt.status,
+              let action = receiptAction(id, matching: receipt) else { return }
         safeToRemovePlanID = nil
         if journeyFixture == .externalRemoval {
             run {
+                try self.recheck(action, for: id)
                 try await self.acceptJourneyPhase(id, phase: .externallyRemoved, mount: nil)
                 self.journeyWorkerExitCount += 1
                 self.message = "Fixture reconciliation: original device, mount and worker are gone. Removed externally is not a confirmed clean eject. No media action occurred."
@@ -646,6 +672,7 @@ final class HelperOperations: Equatable {
             return
         }
         run {
+            try self.recheck(action, for: id)
             guard case .status(let update) = try await self.client.request(.reconcileFreshlyFormatted(operationID: status.operationID)) else {
                 throw HelperFailure.incompatibleProtocol
             }
@@ -654,38 +681,54 @@ final class HelperOperations: Equatable {
         }
     }
 
-    func canMount(_ receipt: SavedHelperOperation) -> Bool {
-        ((!isFixture && client.sessionID == handshake?.sessionID && client.sessionID != nil) ||
-         (isJourneyFixture && handshake?.sessionID == receipt.plan.clientSessionID)) && !isBusy && !shuttingDown &&
-        !mutationAdmissionBlocked &&
-        verifiedPlanIDs.contains(receipt.id) && handshake?.helperEpoch == receipt.plan.helperEpoch &&
-        receipt.status?.phase == .succeeded
+    /// A displayed receipt is actionable only while the same helper still
+    /// verifies one plan, commit attempt and operation. The helper rechecks
+    /// ownership, retained resources and disk identity independently.
+    private func receiptAction(_ id: UUID, matching selected: SavedHelperOperation? = nil) -> HelperReceiptAction? {
+        guard !shuttingDown, !mutationAdmissionBlocked, verifiedPlanIDs.contains(id),
+              let receipt = receipts.first(where: { $0.id == id }),
+              receipt.rejectedBeforeAdmission == nil, let status = receipt.status,
+              !isFixture || (isJourneyFixture && handshake?.sessionID == receipt.plan.clientSessionID),
+              receipts.count(where: {
+                  $0.id == id || $0.commitRequestID == receipt.commitRequestID || $0.status?.operationID == status.operationID
+              }) == 1 else { return nil }
+        if let selected {
+            guard selected.plan == receipt.plan, selected.commitRequestID == receipt.commitRequestID,
+                  selected.rejectedBeforeAdmission == nil, let previous = selected.status,
+                  previous.latestSequence == status.latestSequence, status.isConsistentUpdate(of: previous) else { return nil }
+        }
+        return HelperReceiptAction(plan: receipt.plan, requestID: receipt.commitRequestID, status: status,
+            handshake: handshake, sessionID: isJourneyFixture ? handshake?.sessionID : client.sessionID,
+            observation: discoveryGeneration)
     }
 
-    func mount(_ id: UUID) {
-        guard let receipt = receipts.first(where: { $0.id == id }), canMount(receipt), let status = receipt.status else { return }
-        if isJourneyFixture {
-            transfers.diskOperationBlocksCopy = true
-            run {
-                await self.transfers.waitForCompletion()
-                guard !self.mutationAdmissionBlocked, !Task.isCancelled, !self.shuttingDown,
-                      let current = self.receipts.first(where: { $0.id == id })?.status,
-                      current.operationID == status.operationID, current.latestSequence == status.latestSequence,
-                      current.phase == status.phase, current.mount == status.mount, current.planDigest == status.planDigest,
-                      self.handshake?.sessionID == receipt.plan.clientSessionID,
-                      self.handshake?.helperEpoch == receipt.plan.helperEpoch else { throw HelperFailure.targetChanged }
-                self.mountJourneyFixture(receipt)
-            }
-            return
+    private func recheck(_ action: HelperReceiptAction, for id: UUID) throws {
+        guard !Task.isCancelled, !transfers.isRunning, action.matches(receiptAction(id)) else {
+            throw HelperFailure.targetChanged
         }
+    }
+
+    func canMount(_ receipt: SavedHelperOperation) -> Bool {
+        !isBusy && receiptAction(receipt.id, matching: receipt)?.canMount == true
+    }
+
+    func mount(_ receipt: SavedHelperOperation) {
+        let id = receipt.id
+        guard !isBusy, let status = receipt.status,
+              let action = receiptAction(id, matching: receipt), action.canMount else { return }
         transfers.diskOperationBlocksCopy = true
-        authorizationBoundaryPending = true
+        authorizationBoundaryPending = !isJourneyFixture
         run {
             await self.transfers.waitForCompletion()
-            guard !self.mutationAdmissionBlocked else { throw HelperFailure.operationBusy }
+            try self.recheck(action, for: id)
+            if self.isJourneyFixture {
+                self.mountJourneyFixture(receipt)
+                return
+            }
             let broker = FormatAuthorization()
             let lease = try await broker.requestFormatRight()
             do {
+                try self.recheck(action, for: id)
                 guard case .status(let update) = try await self.client.request(
                     .mountFreshlyFormatted(operationID: status.operationID, authorization: lease.externalForm)) else {
                     throw HelperFailure.incompatibleProtocol
@@ -702,11 +745,7 @@ final class HelperOperations: Equatable {
     }
 
     func canEject(_ receipt: SavedHelperOperation) -> Bool {
-        ((!isFixture && client.sessionID == handshake?.sessionID && client.sessionID != nil) ||
-         (isJourneyFixture && handshake?.sessionID == receipt.plan.clientSessionID)) && !isBusy && !shuttingDown &&
-        !mutationAdmissionBlocked &&
-        verifiedPlanIDs.contains(receipt.id) && handshake?.helperEpoch == receipt.plan.helperEpoch &&
-        receipt.status.map { [.succeeded, .mountedWritable, .outcomeUnknown, .failedAfterMutation, .unmountedOwned].contains($0.phase) } == true
+        !isBusy && receiptAction(receipt.id, matching: receipt)?.canEject == true
     }
 
     func canOpenFinder(_ receipt: SavedHelperOperation) -> Bool {
@@ -884,37 +923,37 @@ final class HelperOperations: Equatable {
         }
     }
 
-    func eject(_ id: UUID) {
-        guard let receipt = receipts.first(where: { $0.id == id }),
-              canEject(receipt), let status = receipt.status else { return }
+    func reviewEject(_ receipt: SavedHelperOperation) {
+        guard !isBusy, let action = receiptAction(receipt.id, matching: receipt), action.canEject else { return }
+        ejectConfirmation = EjectConfirmation(id: receipt.id, action: action)
+    }
+
+    func eject(_ review: EjectConfirmation) {
+        // Use the action captured when the dialog was presented. Never
+        // reconstruct consent from a newer receipt with the same plan ID.
+        let id = review.id, action = review.action
         ejectConfirmation = nil
+        guard !isBusy, action.canEject, action.matches(receiptAction(id)),
+              let status = receipts.first(where: { $0.id == id })?.status else { return }
         safeToRemovePlanID = nil
         transfers.diskOperationBlocksCopy = true
-        if isJourneyFixture {
-            run {
-                await self.transfers.waitForCompletion()
-                guard !self.mutationAdmissionBlocked,
-                      let current = self.receipts.first(where: { $0.id == id })?.status,
-                      current.operationID == status.operationID, current.latestSequence == status.latestSequence,
-                      current.phase == status.phase, current.mount == status.mount, current.planDigest == status.planDigest,
-                      self.handshake?.sessionID == receipt.plan.clientSessionID,
-                      self.handshake?.helperEpoch == receipt.plan.helperEpoch,
-                      !Task.isCancelled, !self.shuttingDown else { throw HelperFailure.targetChanged }
-                try await self.ejectJourneyFixture(id, mount: status.mount)
-            }
-            return
-        }
         run {
-            // Helper identities and app-discovery identities are separate namespaces. The first
-            // GUI version explicitly waits for all app copies, without guessing a device mapping.
+            // App discovery and helper identities are separate. Wait for all app
+            // copies without guessing a device mapping, then recheck the receipt.
             await self.transfers.waitForCompletion()
-            guard !self.mutationAdmissionBlocked else { throw HelperFailure.operationBusy }
+            try self.recheck(action, for: id)
+            if self.isJourneyFixture {
+                try await self.ejectJourneyFixture(id, action: action, mount: status.mount)
+                return
+            }
             guard case .status(let update) = try await self.client.request(.unmountFreshlyFormatted(operationID: status.operationID)) else {
                 throw HelperFailure.incompatibleProtocol
             }
             try await self.accept(update, for: id)
             try await self.poll(id)
-            if self.receipts.first(where: { $0.id == id })?.status?.phase == .ejectedOwned { self.safeToRemovePlanID = id }
+            if !Task.isCancelled, action.confirmsEjection(after: update, current: self.receiptAction(id)) {
+                self.safeToRemovePlanID = id
+            }
         }
     }
 
@@ -948,6 +987,8 @@ final class HelperOperations: Equatable {
     }
 
     func discoveryBecameUncertain() {
+        discoveryGeneration = UUID()
+        ejectConfirmation = nil
         safeToRemovePlanID = nil
         guard review != nil || sidebarRequest != nil else { return }
         clearFormatSelection()
@@ -956,6 +997,8 @@ final class HelperOperations: Equatable {
 
     func stopObserving() async {
         shuttingDown = true
+        ejectConfirmation = nil
+        safeToRemovePlanID = nil
         finishFixtureCopyVerification()
         finishJourneyEjectWaiter()
         selectionExpirationTask?.cancel()
@@ -1011,6 +1054,8 @@ final class HelperOperations: Equatable {
             catch {
                 revokeCopyDestination()
                 verifiedPlanIDs.removeAll()
+                ejectConfirmation = nil
+                safeToRemovePlanID = nil
                 message = Self.message(for: error)
                 if receipts.contains(where: { $0.status == nil && $0.rejectedBeforeAdmission == nil }) {
                     message = "The erase request has a saved intent but no confirmed operation identifier. Its outcome is unknown. Do not erase again; the helper must reconcile the original request."
@@ -1031,6 +1076,7 @@ final class HelperOperations: Equatable {
         revokeCopyDestination()
         invalidateReview()
         verifiedPlanIDs.removeAll()
+        ejectConfirmation = nil
         safeToRemovePlanID = nil
         handshake = nil
         mutationAvailable = false
@@ -1193,6 +1239,8 @@ final class HelperOperations: Equatable {
             if handshake?.helperEpoch == receipt.plan.helperEpoch { verifiedPlanIDs.insert(id) }
             return
         }
+        if ejectConfirmation?.id == id { ejectConfirmation = nil }
+        if safeToRemovePlanID == id { safeToRemovePlanID = nil }
         receipt.status = status
         // Replace the status snapshot, including on eventGap; never append an unbounded event log.
         if !isFixture { try await OperationReceiptStore.save(receipt) }
@@ -1320,7 +1368,7 @@ final class HelperOperations: Equatable {
         journeyCommitCount += 1
         verifiedPlanIDs.insert(saved.id)
         message = "Fixture journey: format and verification simulated. No disk request was sent."
-        if reviewed.mountAfterFormatting { mount(saved.id) }
+        if reviewed.mountAfterFormatting { mount(saved) }
     }
 
     private func mountJourneyFixture(_ saved: SavedHelperOperation) {
@@ -1335,7 +1383,7 @@ final class HelperOperations: Equatable {
         let volume = DiskIdentity(helperEpoch: physical.helperEpoch, attachmentID: UUID(), generation: physical.generation,
             bsdName: physical.bsdName + "s1", registryEntryID: 9900)
         let mount = MountIdentity(mountID: UUID(), generation: 1, disk: volume,
-            filesystemID: "fixture:journey", mountPath: "/Volumes/TernDrive/Journey-Fixture",
+            filesystemID: "99:1", mountPath: "/Volumes/TernDrive/Journey-Fixture",
             accessMode: .readWrite, ownerUserID: getuid())
         updateJourneyFixture(saved.id, phase: .mountedWritable, mount: mount)
         fixtureCopyDestination = TransferDestinationChoice(mount: mount, physicalDisk: physical,
@@ -1455,7 +1503,7 @@ final class HelperOperations: Equatable {
         continuation?.resume()
     }
 
-    private func ejectJourneyFixture(_ id: UUID, mount: MountIdentity?) async throws {
+    private func ejectJourneyFixture(_ id: UUID, action: HelperReceiptAction, mount: MountIdentity?) async throws {
         guard isJourneyFixture else { throw HelperFailure.providerUnqualified }
         journeyEjectRequestCount += 1
         if journeyFixture == .copyReplaced {
@@ -1472,6 +1520,7 @@ final class HelperOperations: Equatable {
             return
         }
         try await acceptJourneyPhase(id, phase: .unmountingOwned, mount: mount)
+        guard let update = receipts.first(where: { $0.id == id })?.status else { throw HelperFailure.operationNotFound }
         await Task.yield()
         try Task.checkCancellation()
         journeyUnmountCount += 1
@@ -1492,7 +1541,9 @@ final class HelperOperations: Equatable {
         try Task.checkCancellation()
         journeyEjectCount += 1
         try await acceptJourneyPhase(id, phase: .ejectedOwned, mount: nil)
-        safeToRemovePlanID = id
+        if !Task.isCancelled, action.confirmsEjection(after: update, current: receiptAction(id)) {
+            safeToRemovePlanID = id
+        }
         message = "Fixture journey: normal unmount, worker completion and whole-device eject simulated. No media action occurred."
     }
 

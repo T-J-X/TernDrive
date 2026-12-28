@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 import Observation
 #if canImport(FoundationXML)
@@ -13,6 +14,7 @@ import AppKit
 /// TernDrive publishes one to three numeric components and an integer build.
 /// Normalize trailing zeros but never drop a malformed component.
 private struct ReleaseVersion: Comparable, Hashable, Sendable {
+    static let minimumSystem = ReleaseVersion(system: .init(majorVersion: 27, minorVersion: 0, patchVersion: 0))
     private let components: [Int]
 
     init?(_ version: String, build: String = "0") {
@@ -103,6 +105,14 @@ private enum UpdateError: Error {
     case invalidVersion, invalidFeed, invalidResponse, invalidConfiguration
 }
 
+/// Structural checks only. Authentication requires verifying the actual release
+/// bytes with the owner's public key during release preparation.
+private func hasCanonicalEncoding(_ value: String?, bytes: Int) -> Bool {
+    guard let value, value.utf8.count == 4 * ((bytes + 2) / 3),
+          let data = Data(base64Encoded: value), data.count == bytes else { return false }
+    return data.contains(where: { $0 != 0 }) && data.base64EncodedString() == value
+}
+
 /// Only the installed configuration can select a repository. The update check is advisory.
 /// It never downloads, verifies or installs an artifact.
 struct UpdateSource: Sendable {
@@ -121,9 +131,25 @@ struct UpdateSource: Sendable {
         releases = page
     }
 
+    init?(configuration: [String: Any]?, requestedURL: URL?) {
+        func explicitlyDisabled(_ value: Any?) -> Bool {
+            guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return false }
+            return !number.boolValue
+        }
+        guard let configuration, let configured = configuration["SUFeedURL"] as? String,
+              configuration["LSMinimumSystemVersion"] as? String == "27.0",
+              let url = URL(string: configured), url.absoluteString == configured,
+              requestedURL == nil || requestedURL?.absoluteString == configured,
+              explicitlyDisabled(configuration["SUEnableAutomaticChecks"]),
+              explicitlyDisabled(configuration["SUAllowsAutomaticUpdates"]),
+              hasCanonicalEncoding(configuration["SUPublicEDKey"] as? String, bytes: 32) else { return nil }
+        self.init(url)
+    }
+
     func accepts(_ response: URLResponse) -> Bool {
         guard let http = response as? HTTPURLResponse else { return false }
-        return http.url == feed && http.statusCode == 200 && http.expectedContentLength <= Self.maximumBytes
+        return http.url?.absoluteString == feed.absoluteString && http.statusCode == 200 &&
+            http.expectedContentLength <= Self.maximumBytes
     }
 }
 
@@ -138,6 +164,7 @@ final class SparkleAppcastParser: NSObject, XMLParserDelegate {
     private var fields = [String: String]()
     private var enclosure = [String: String]()
     private var items = [AppcastItem]()
+    private var enclosureURLs = Set<String>()
     private var invalid = false
 
     private init(source: UpdateSource) {
@@ -221,12 +248,17 @@ final class SparkleAppcastParser: NSObject, XMLParserDelegate {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if stack.last == "item" {
             guard name != "enclosure" || value.isEmpty else { return reject(parser) }
+            if ["sparkle:version", "sparkle:shortVersionString", "sparkle:minimumSystemVersion"].contains(name),
+               text != value { return reject(parser) }
             fields[name] = value
         } else if name == "item" {
-            guard let item = makeItem() else { return reject(parser) }
+            // The same download cannot represent different builds or system
+            // requirements. Reject the entire feed before filtering by host OS.
+            guard let item = makeItem(), let asset = item.downloadURL,
+                  enclosureURLs.insert(asset.absoluteString).inserted else { return reject(parser) }
             items.append(item)
         } else if name == "link" {
-            guard !linkSeen, value == source.feed.absoluteString else { return reject(parser) }
+            guard !linkSeen, text == source.feed.absoluteString else { return reject(parser) }
             linkSeen = true
         }
         text = ""
@@ -240,9 +272,11 @@ final class SparkleAppcastParser: NSObject, XMLParserDelegate {
         guard let title = fields["title"], !title.isEmpty,
               let build = consistent("sparkle:version"), let version = consistent("sparkle:shortVersionString"),
               ReleaseVersion(version, build: build) != nil,
-              let minimum = fields["sparkle:minimumSystemVersion"], ReleaseVersion(minimum) != nil,
+              let minimum = fields["sparkle:minimumSystemVersion"], let declared = ReleaseVersion(minimum),
+              declared >= .minimumSystem,
               let asset = enclosure["url"], let length = enclosure["length"],
-              length.utf8.allSatisfy({ (48...57).contains($0) }), UInt64(length) ?? 0 > 0,
+              length.utf8.count <= 20, let size = UInt64(length), size > 0, String(size) == length,
+              hasCanonicalEncoding(enclosure["sparkle:edSignature"], bytes: 64),
               enclosure["type"] == "application/octet-stream" else { return nil }
 
         let base = source.releases.absoluteString
@@ -275,9 +309,14 @@ struct UpdateCheck: Sendable {
     typealias Loader = @Sendable (UpdateSource) async throws -> Data
     let load: Loader
 
+    var hasConfiguration: Bool {
+        source != nil && ReleaseVersion(currentShort, build: currentBuild) != nil &&
+            ReleaseVersion(system: system) >= .minimumSystem
+    }
+
     @concurrent
     func latest() async throws -> AppcastItem? {
-        guard let source, ReleaseVersion(currentShort, build: currentBuild) != nil else {
+        guard hasConfiguration, let source else {
             throw UpdateError.invalidConfiguration
         }
         try Task.checkCancellation()
@@ -332,14 +371,16 @@ public final class UpdateManager: Equatable {
     public private(set) var lastCheckedDate: Date?
     public private(set) var isHomebrewManaged = false
     public var showUpdateAlert = false
+    public var hasConfiguredUpdates: Bool { check?.hasConfiguration == true }
 
     private let check: UpdateCheck?
     @ObservationIgnored private var installationCheck: Task<Void, Never>?
 
     public nonisolated static func == (lhs: UpdateManager, rhs: UpdateManager) -> Bool { lhs === rhs }
 
-    init(check: UpdateCheck?) {
+    init(check: UpdateCheck?, isHomebrewManaged: Bool = false) {
         self.check = check
+        self.isHomebrewManaged = isHomebrewManaged
     }
 
     #if canImport(AppKit)
@@ -353,16 +394,22 @@ public final class UpdateManager: Equatable {
             self.init(check: nil)
             return
         }
-        let info = Bundle.main.infoDictionary
-        let url = feedURL ?? (info?["SUFeedURL"] as? String).flatMap(URL.init(string:))
+        self.init(configuration: Bundle.main.infoDictionary, requestedURL: feedURL,
+                  system: ProcessInfo.processInfo.operatingSystemVersion, load: load)
+        if hasConfiguredUpdates {
+            installationCheck = Task { isHomebrewManaged = await Self.detectHomebrew() }
+        }
+    }
+
+    convenience init(configuration: [String: Any]?, requestedURL: URL?,
+                     system: OperatingSystemVersion, load: @escaping UpdateCheck.Loader) {
         self.init(check: UpdateCheck(
-            source: UpdateSource(url),
-            currentShort: info?["CFBundleShortVersionString"] as? String ?? "",
-            currentBuild: info?["CFBundleVersion"] as? String ?? "",
-            system: ProcessInfo.processInfo.operatingSystemVersion,
+            source: UpdateSource(configuration: configuration, requestedURL: requestedURL),
+            currentShort: configuration?["CFBundleShortVersionString"] as? String ?? "",
+            currentBuild: configuration?["CFBundleVersion"] as? String ?? "",
+            system: system,
             load: load
         ))
-        installationCheck = Task { isHomebrewManaged = await Self.detectHomebrew() }
     }
 
     @concurrent
@@ -376,8 +423,8 @@ public final class UpdateManager: Equatable {
     }
 
     @discardableResult
-    public func checkForUpdates(userInitiated: Bool = true) -> Task<Void, Never>? {
-        guard !isCheckingForUpdates else { return nil }
+    public func checkForUpdates(userInitiated: Bool = true, presentAlert: Bool = true) -> Task<Void, Never>? {
+        guard userInitiated, !isCheckingForUpdates else { return nil }
         availableUpdate = nil
         showUpdateAlert = false
         guard let check else {
@@ -396,7 +443,7 @@ public final class UpdateManager: Equatable {
                 availableUpdate = latest
                 if let latest {
                     statusMessage = "The feed lists version \(latest.shortVersionString) (Build \(latest.version))."
-                    showUpdateAlert = userInitiated
+                    showUpdateAlert = presentAlert
                 } else {
                     statusMessage = "No newer compatible release is listed."
                 }
@@ -416,10 +463,16 @@ public final class UpdateManager: Equatable {
         return check?.source?.releases
     }
 
+    var homebrewCommand: String? {
+        guard isHomebrewManaged, releasePage != nil else { return nil }
+        return "brew upgrade --cask terndrive"
+    }
+
     #if canImport(AppKit)
     public func copyHomebrewCommand() {
+        guard let homebrewCommand else { return }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString("brew upgrade --cask terndrive", forType: .string)
+        NSPasteboard.general.setString(homebrewCommand, forType: .string)
     }
 
     public func openReleaseOrDownload() {

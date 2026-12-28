@@ -154,10 +154,7 @@ public enum EligibilityPolicy {
             return EligibilityDecision(reasons: reasons.union([.unsupportedTopology]))
         }
         for identity in [selected.identity, physical.identity] {
-            if identity.registryEntryID == nil || identity.registryEntryID == 0 || identity.generation == 0 ||
-                identity.bsdName.utf8.count > 64 || identity.bsdName.range(of: #"^disk[0-9]+(s[0-9]+)*\z"#, options: .regularExpression) == nil {
-                reasons.insert(.unknownIdentity)
-            }
+            if !identity.hasValidObservationSyntax { reasons.insert(.unknownIdentity) }
         }
         let related = catalog.disks.filter { ancestors[$0.id, default: []].contains(physicalID) }
         let protected = related.reduce(into: Set<ProtectionReason>()) { $0.formUnion($1.protectionReasons) }

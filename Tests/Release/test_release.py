@@ -126,6 +126,7 @@ class ReleaseTests(unittest.TestCase):
         shutil.copy(ROOT / "Configuration/personal.macntfs.helper.plist", self.daemon)
         self.app = config / "App-Info.plist"
         self.app.write_bytes(plistlib.dumps(dict(versions, SUPublicEDKey=PUBLIC, SUFeedURL=FEED_URL,
+                                                 SUEnableAutomaticChecks=False, SUAllowsAutomaticUpdates=False,
                                                  LSMinimumSystemVersion="$(MACOSX_DEPLOYMENT_TARGET)")))
         self.cask = self.root / "Casks/terndrive.rb"
         self.cask.parent.mkdir()
@@ -133,6 +134,7 @@ class ReleaseTests(unittest.TestCase):
             '  version "1.2.3,88"\n'
             f'  sha256 "{sha256(PAYLOAD).hexdigest()}"\n'
             '  url "https://github.com/fixture/TernDrive/releases/download/v#{version.csv.first}/TernDrive-#{version.csv.first}.dmg"\n'
+            '  homepage "https://github.com/fixture/TernDrive"\n'
             f'    url "{FEED_URL}"\n'
             '  depends_on arch: :arm64\n  depends_on macos: :golden_gate\n'
         )
@@ -291,6 +293,7 @@ class ReleaseTests(unittest.TestCase):
         self.built.parent.mkdir(parents=True)
         self.built.write_bytes(plistlib.dumps(dict(
             SUFeedURL=FEED_URL, SUPublicEDKey=PUBLIC, CFBundleShortVersionString="3.2.1",
+            SUEnableAutomaticChecks=False, SUAllowsAutomaticUpdates=False,
             CFBundleVersion="89", LSMinimumSystemVersion="27.0"
         )))
         self.signer = self.bin / "xcrun"
@@ -395,16 +398,54 @@ class ReleaseTests(unittest.TestCase):
         self.metadata()
         image = self.root / "payload"
         embedded = self.root / "Info.plist"
-        embedded.write_bytes(self.app.read_bytes())
-        args = ["/usr/bin/xcrun", "swift", ROOT / "scripts/verify-update.swift",
-                self.app, embedded, image, SIGNATURE]
-        image.write_bytes(PAYLOAD)
-        subprocess.run(args, check=True, timeout=90)
-        image.write_bytes(b"x")
-        self.assertNotEqual(subprocess.run(args, timeout=90).returncode, 0)
-        image.write_bytes(PAYLOAD)
-        embedded.write_bytes(plistlib.dumps({}))
-        self.assertNotEqual(subprocess.run(args, timeout=90).returncode, 0)
+        source = plistlib.loads(self.app.read_bytes())
+        args = ["/usr/bin/xcrun", "swift", ROOT / "scripts/verify-update.swift", self.app, embedded, image]
+
+        def verify(key, embedded_key, payload, signature):
+            self.app.write_bytes(plistlib.dumps(dict(source, SUPublicEDKey=key)))
+            info = {} if embedded_key is None else dict(source, SUPublicEDKey=embedded_key)
+            embedded.write_bytes(plistlib.dumps(info))
+            image.write_bytes(payload)
+            return subprocess.run([*args, signature], capture_output=True, text=True, timeout=90)
+
+        valid = verify(PUBLIC, PUBLIC, PAYLOAD, SIGNATURE)
+        self.assertEqual(valid.returncode, 0, valid.stderr)
+
+        # RFC 8032 §7.1 test 1 authenticates an empty message under a different public key.
+        other_key = base64.b64encode(bytes.fromhex(
+            "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+        )).decode()
+        other_signature = base64.b64encode(bytes.fromhex(
+            "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155"
+            "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+        )).decode()
+        # Nonzero padding bits encode the same bytes in permissive decoders.
+        alternate_key = PUBLIC[:-2] + "x="
+        alternate_signature = SIGNATURE[:-3] + "B=="
+        for original, alternate in ((PUBLIC, alternate_key), (SIGNATURE, alternate_signature)):
+            self.assertNotEqual(original, alternate)
+            self.assertEqual(base64.b64decode(original), base64.b64decode(alternate))
+        zero_key = base64.b64encode(bytes(32)).decode()
+        zero_signature = base64.b64encode(bytes(64)).decode()
+        for label, key, embedded_key, payload, signature in (
+            ("same-length payload change", PUBLIC, PUBLIC, b"x", SIGNATURE),
+            ("missing embedded key", PUBLIC, None, PAYLOAD, SIGNATURE),
+            ("different embedded key", PUBLIC, other_key, PAYLOAD, SIGNATURE),
+            ("wrong matching keys", other_key, other_key, PAYLOAD, SIGNATURE),
+            ("different signature", PUBLIC, PUBLIC, PAYLOAD, other_signature),
+            ("noncanonical key", alternate_key, alternate_key, PAYLOAD, SIGNATURE),
+            ("noncanonical embedded key", PUBLIC, alternate_key, PAYLOAD, SIGNATURE),
+            ("noncanonical signature", PUBLIC, PUBLIC, PAYLOAD, alternate_signature),
+            ("wrong key length", SIGNATURE, SIGNATURE, PAYLOAD, SIGNATURE),
+            ("wrong signature length", PUBLIC, PUBLIC, PAYLOAD, PUBLIC),
+            ("zero key", zero_key, zero_key, PAYLOAD, SIGNATURE),
+            ("zero signature", PUBLIC, PUBLIC, PAYLOAD, zero_signature),
+            ("empty image", other_key, other_key, b"", other_signature),
+        ):
+            with self.subTest(case=label):
+                rejected = verify(key, embedded_key, payload, signature)
+                self.assertEqual(rejected.returncode, 1, rejected.stderr)
+                self.assertIn("Update signature verification failed.", rejected.stderr)
 
 
 if __name__ == "__main__":

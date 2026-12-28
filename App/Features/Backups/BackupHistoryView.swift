@@ -80,6 +80,11 @@ struct BackupHistoryView: View {
                 .font(.caption).foregroundStyle(.secondary)
             if record.isSimulation { Text("Simulated Backup Receipt — No Backup I/O or Actual Byte Verification") }
             if let summary = record.summary {
+                if summary.destinationChanged == true {
+                    Text("The destination changed or disconnected during this run or before the result arrived.")
+                        .foregroundStyle(.orange)
+                    if summary.cancelled { Text("The backup also reported cancellation.") }
+                }
                 Text("New files copied and checked: \(UInt64(summary.copiedFiles).formatted(.number.locale(locale)))")
                 Text("Previously backed-up files checked unchanged: \(UInt64(summary.verifiedUnchangedFiles).formatted(.number.locale(locale)))")
                 Text("Receipt-reported new-version file bytes: \(summary.newVersionBytes.formatted(.number.locale(locale))). Excludes unchanged-file bytes and is not a whole-job verified-byte total.")
@@ -96,6 +101,13 @@ struct BackupHistoryView: View {
                 Text("Per-file checksums, unchanged byte totals, skipped totals, remaining temporary files and nested-copy identities are unavailable in this receipt. No cleanup or complete metadata proof is claimed.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
+                if record.sourceChanged == true {
+                    Text("The source changed during the backup.")
+                } else if record.failure == .identityChanged {
+                    Text("The destination changed or disconnected during this run or before the result arrived.")
+                } else if record.failure == .receiptUnavailable {
+                    Text("The backup receipt was unavailable.")
+                }
                 Text("No returned backup receipt. Publication, copied counts and byte totals are unknown; this does not mean nothing was copied or rolled back.")
                     .accessibilityIdentifier("backup-history.unknown")
             }

@@ -108,9 +108,11 @@ enum ActivityAdapters {
             ![.copied, .directoryCreated].contains($0.outcome) || $0.failure != nil
         }
         let cleanupUncertain = !receipt.cleanupDeferred.isEmpty || receipt.recentItems.contains { !($0.remainingTemporaryPaths ?? []).isEmpty }
-        let outcome: ActivityOutcome = uncertain ? .unknown : receipt.cancelled ? .cancelled : incomplete ? .partial : .copyFinished
+        let destinationChanged = receipt.destinationChanged || receipt.recentItems.contains { $0.failure == .identityChanged }
+        let outcome: ActivityOutcome = uncertain ? .unknown : destinationChanged ? .partial :
+            receipt.cancelled ? .cancelled : incomplete ? .partial : .copyFinished
         var record = observed.record(family: .copy, runID: receipt.jobID, outcome: outcome,
-            resources: ownerFinished && !uncertain && !cleanupUncertain ? .released : .unknown)
+            resources: ownerFinished && !uncertain && !cleanupUncertain && !destinationChanged ? .released : .unknown)
         record.resultTime = ActivityTimestamp(date: observed.date, provenance: .resultObserved)
         let confirmed = receipt.recentItems.filter { $0.outcome == .copied && $0.failure == nil }
         record.metrics = [metric(.attemptedBytes, receipt.bytesCopied), metric(.copiedFiles, receipt.copiedFiles),
@@ -118,21 +120,32 @@ enum ActivityAdapters {
             metric(.confirmedBytesInRetainedItems, confirmed.reduce(0) { $0 + $1.bytesCopied }),
             metric(.verifiedBytesInRetainedItems, confirmed.filter { $0.sha256 != nil }.reduce(0) { $0 + $1.bytesCopied }),
             metric(.retainedItemRecords, receipt.recentItems.count), metric(.totalItemRecords, receipt.itemCount)]
-        record.failures = counts(receipt.recentItems.compactMap(\.failure).map(transferCode))
+        var failures = receipt.recentItems.compactMap(\.failure).map(transferCode)
+        if receipt.destinationChanged && !failures.contains(.identityChanged) { failures.append(.identityChanged) }
+        record.failures = counts(failures)
         record.warnings = counts(receipt.recentItems.flatMap(\.warnings).map(warningCode) +
             (cleanupUncertain ? [.cleanupDeferred] : []))
         return record
     }
 
     static func backup(_ receipt: BackupReceipt, ownerFinished: Bool, observed: ActivityObservation = observation) -> ActivityRecord {
-        var record = observed.record(family: .backup, runID: receipt.runID,
-            outcome: receipt.cancelled ? .cancelled : receipt.complete ? .backupFinished : .partial,
-            resources: ownerFinished ? .released : .unknown)
+        let outcome: ActivityOutcome
+        if receipt.destinationChanged { outcome = .partial }
+        else if receipt.cancelled { outcome = .cancelled }
+        else { outcome = receipt.complete ? .backupFinished : .partial }
+        var record = observed.record(family: .backup, runID: receipt.runID, outcome: outcome,
+            resources: ownerFinished && !receipt.destinationChanged ? .released : .unknown)
         record.resultTime = ActivityTimestamp(date: observed.date, provenance: .resultObserved)
         record.metrics = [metric(.copiedFiles, receipt.copiedFiles), metric(.verifiedUnchangedFiles, receipt.verifiedUnchangedFiles),
             metric(.attemptedBytes, receipt.bytesCopied), metric(.examinedFiles, receipt.examinedFiles),
             metric(.issueCount, receipt.issueCount), metric(.warningCount, receipt.warningCount)]
-        record.failures = receipt.issueCount > 0 ? [ActivityCodeCount(code: .unknownDetailsOmitted, count: UInt64(receipt.issueCount))] : []
+        if receipt.destinationChanged {
+            record.failures.append(ActivityCodeCount(code: .identityChanged, count: 1))
+            if receipt.cancelled { record.failures.append(ActivityCodeCount(code: .cancelled, count: 1)) }
+        }
+        if receipt.workerIssueCount > 0 {
+            record.failures.append(ActivityCodeCount(code: .unknownDetailsOmitted, count: UInt64(receipt.workerIssueCount)))
+        }
         record.warnings = counts(receipt.warnings.map(warningCode))
         return record
     }

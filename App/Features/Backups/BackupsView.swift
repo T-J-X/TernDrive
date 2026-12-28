@@ -140,8 +140,12 @@ private struct BackupProgressPanel: View {
             if let progress {
                 Text(progress.phase).font(.headline)
                 Text(progress.path).lineLimit(2).textSelection(.enabled)
-                Text("\(progress.copiedFiles) copied · \(progress.verifiedUnchangedFiles) verified unchanged · \(Int64(clamping: progress.bytesCopied), format: .byteCount(style: .file)) copied")
+                Text("\(progress.copiedFiles) copied · \(progress.verifiedUnchangedFiles) verified unchanged")
                     .foregroundStyle(.secondary)
+                LabeledContent("Bytes processed during this attempt") {
+                    Text("\(Int64(clamping: progress.bytesCopied), format: .byteCount(style: .file))")
+                }
+                .foregroundStyle(.secondary)
             }
             Button("Cancel Backup", action: cancel).disabled(cancelling)
         }
@@ -157,7 +161,13 @@ private struct BackupResultPanel: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("\(receipt.copiedFiles) files copied and verified · \(receipt.verifiedUnchangedFiles) verified unchanged")
                 Text("\(Int64(clamping: receipt.bytesCopied), format: .byteCount(style: .file)) copied").foregroundStyle(.secondary)
-                if receipt.cancelled { Text("Cancelled. Completed files remain; run this job again to resume.") }
+                if receipt.destinationChanged {
+                    Text("The backup destination changed or disconnected. Reconnect the original drive and review this run before trying again.")
+                        .foregroundStyle(.orange)
+                    if receipt.cancelled { Text("The backup also reported cancellation.") }
+                } else if receipt.cancelled {
+                    Text("Backup cancelled. Review the completed files before resuming this job.")
+                }
                 if receipt.excludedPrivateDirectories > 0 { Text("Active TernDrive backup receipts were excluded to avoid copying this job's working files.").font(.caption).foregroundStyle(.secondary) }
                 if receipt.issueCount > 0 {
                     Text("\(receipt.issueCount) items need attention. Showing up to 200 issues.").foregroundStyle(.orange)

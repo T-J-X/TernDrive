@@ -174,7 +174,7 @@ final class BackupWorker {
                                     cancelled: cancelled, manifestURL: manifestURL, backupDirectory: backupURL,
                                     directoryIdentity: directoryIdentity,
                                     registration: journalAvailable ? plan.destination.registration : nil)
-        receipt.checkCompletion(in: registry)
+        receipt.checkCompletion(in: registry, expected: plan.destination.registration)
         return receipt
     }
 

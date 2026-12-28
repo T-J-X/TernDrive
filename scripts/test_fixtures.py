@@ -24,6 +24,9 @@ READ_ONLY_CORE = frozenset({
     # The other stream tests create real temporary images.
     "testCarveJPEG", "testCarvePNG", "testCarvePDF", "testCarveZIP", "testCarveSQLite", "testCarveMP4",
     "RecoveryScanGuardChecks", "RecoveryFinalizationChecks", "RecoveryScanCancellationChecks",
+    "RecoveryJPEGWindowChecks", "RecoveryExtensionBudgetChecks", "RecoveryMarkerSearchChecks",
+    "RecoveryMP4BoundaryChecks", "RecoveryLookaheadChecks", "RecoveryRecordLengthChecks",
+    "RecoverySQLiteHeaderChecks",
     "GPTLayoutChecks", "RecoveryReviewBindingChecks", "PartitionDoctorMBRAndEntriesChallengeTests",
     # Only the buffer tests in PartitionDoctorTests. Image creation and repair are separate.
     "testValidGPTHeaderParsingAndCRCCheck", "testRebuildBackupHeaderFromPrimary",
@@ -33,14 +36,14 @@ READ_ONLY_CORE = frozenset({
     "testParseEntriesGuardBoundsValidation", "testDynamicEntrySectorsCalculation", "testAnalysisSynchronizationStatus",
     "StorageScanResultsChecks", "StorageAnalysisReportChecks", "StorageByteComparisonChecks",
     "StorageTraversalChecks", "StorageDuplicateReviewChecks",
-    "RecoveryPublicationChecks", "MountRegistrationChecks", "BackupMountChecks", "HelperStatusChecks",
+    "RecoveryPublicationChecks", "MountRegistrationChecks", "TransferInterruptionChecks", "BackupMountChecks", "HelperStatusChecks", "HelperReceiptActionChecks", "HelperReceiptStateChecks",
     "BackupJobChecks", "BackupManifestChecks", "SmartEvidenceChecks",
     "DescriptorSignatureChecks", "StorageBenchmarkPolicyTests",
     "fat32ActiveTableSelectorRequiresAnExistingFAT", "fat32MirroringIgnoresSelectorAndPreservesFAT16",
     "ntfsZeroAllocationDistinguishesEmptyMappedAndContinuationExtents",
     "ntfsSparseAndCompressedFirstExtentsCheckPhysicalAllocation",
     "FlatImageAdmissionChecks", "RecoveryMountBindingChecks", "RecoveryOutputObservationChecks", "RecoveryPathChecks",
-    "APFSTopologyChecks", "backupRoleProtectsPhysicalAncestorAndSibling",
+    "ManualRefreshChecks", "APFSTopologyChecks", "backupRoleProtectsPhysicalAncestorAndSibling",
     "configuredLocalDestinationUsesCurrentMountMapping", "unmappedBackupConfigurationDoesNotGuessUUID",
     "offlineBackupUncertaintyIsScopedToPotentialBackupFilesystems", "currentBackupImageProtectsItsWindowsFormattedPhysicalBacking",
     "qualifiedBackupPreferencesCorrelateConfigurationIDToActualVolumeUUID", "ordinaryUnmappedImageDoesNotGloballyProtectUnrelatedPhysicalDisk",
@@ -69,6 +72,28 @@ READ_ONLY_CORE = frozenset({
     "inspectionRejectsMissingAndConflictingHeaders", "inspectionDiscardsAReplacedAttachmentDuringRead",
     "inspectionRequiresVerifiedExFATHeaderFromCatalogProbe",
     "inspectionReadRangesFollowOnlyTheSelectedGeometry",
+    # These methods inject all discovery, mount and eject callbacks.
+    "startupAppearanceBurstGetsBoundedCoherentRefreshRetry",
+    "diskEventCancelsObsoleteInspectionAndRetriesWithoutInstallingItsFailure",
+    "initialAppearanceEventsSettleBeforeImmediateRefreshStartsItsProbe",
+    "stopDuringInitialSettlingNeverStartsAProbe", "cancellingSettlingCallerDoesNotPreventOtherRefreshes",
+    "cancelledFlightRetainsOwnershipAndInitialInvalidationDoesNotFinishLoading",
+    "refreshResumingAfterSettlementUsesAnotherCallersCoherentCache",
+    "completedFailedProbeEndsInitialLoadingWithoutGrantingAdmission",
+    "stoppingCatalogDrainsCancellationResistantFlightWithoutInstallingIt",
+    "briefCoherentCacheNeverSurvivesADiskEvent",
+    "disappearanceImmediatelyRemovesDescendantsAndReattachmentGetsNewIdentity",
+    "unnamedChangeRetiresMountEvenWhenTheNextObservationLooksIdentical",
+    "eventGapInvalidatesEveryAttachmentAndRemountRetiresMountIdentity",
+    "coherentMountObservationRemainsCurrentWhenOnlyOfflineBackupMappingIsIncomplete",
+    "busyUnmountNeverDispatchesEject", "protectedDiskNeverReachesOSBackend",
+    "changedAttachmentAfterUnmountNeverDispatchesEject", "remountedDescendantPreventsEjection",
+    "onlySuccessfulOSEjectReportsSafeRemoval", "pendingUnmountIsUncertainAndDoesNotDispatchEject",
+    "cancellationDuringUnmountWaitsForOSAndDoesNotEject", "unknownFilesystemDoesNotHideCurrentMountFromEjectCheck",
+    "readOnlyNativeMountMustBeObservedOnOriginalAttachment", "newNTFSMountsCannotSelectAnUnqualifiedProvider",
+    "unexpectedWritableMountGetsNormalUnmountAndNoSuccess", "readOnlyFallbackCannotBeReportedAsWritable",
+    "changedAttachmentAfterMountCannotReceiveCleanup", "volumeUnmountSuccessIsVerifiedAndBusyDoesNotClaimRemoval",
+    "unknownAPFSEncryptionCannotReachNativeMount",
     "catalogReplacesMountIdentityWhenPathBytesChange",
     "invalidOrDuplicateBSDLocatorsAreRejected", "localMountNamesRequireBoundedLosslessBytes",
     "missingDetailAndMountMismatchCannotPassProtection", "DriveHealthTests",
@@ -92,9 +117,9 @@ READ_ONLY_CORE = frozenset({
     "unsupportedGeometryDoesNotUseFormatterDefaults", "wholeDiskCannotPromiseAnArbitraryReviewedLayout",
 })
 READ_ONLY_APP = frozenset({
-    "DeviceInspectionChecks", "VolumeActionRoutingChecks", "RecoveryOutputRoutingChecks", "BackupJobStateChecks",
+    "DeviceInspectionChecks", "VolumeActionRoutingChecks", "VolumeAccessChecks", "RecoveryOutputRoutingChecks", "BackupJobStateChecks",
     "DriveHealthModelChecks", "StorageAnalysisModelChecks", "PartitionReviewModelChecks",
-    "RecoveryHistoryObservationChecks",
+    "RecoveryHistoryObservationChecks", "UpdateStreamChecks",
 })
 
 
@@ -131,6 +156,20 @@ def python_result(log):
     return {"passed": int(count[1]) - skipped, "skipped": skipped}
 
 
+def check_helper_protocol():
+    # The signed installer stages its own standalone Swift package. It cannot
+    # import MacNTFSCore, so verify its expected protocol against the source.
+    helper = ROOT / "Packages/MacNTFSCore/Sources/OperationContracts/HelperProtocol.swift"
+    installer = ROOT / "LocalSetup/Installer/Sources/InstallerCore/InstallerContract.swift"
+    versions = re.findall(r"^public enum HelperProtocolIdentity \{\s+public static let version = ([0-9]+)$",
+                          helper.read_text(encoding="utf-8"), re.MULTILINE)
+    expected = re.findall(r"^    static let helperProtocolVersion = ([0-9]+)$",
+                          installer.read_text(encoding="utf-8"), re.MULTILINE)
+    if len(versions) != 1 or versions != expected or int(versions[0]) < 1:
+        raise ValueError("The new app and the standalone installer must agree on the helper protocol")
+    return versions[0]
+
+
 def run_all(work, report, jobs, native_read_only=False):
     # Allowlist the environment. Do not inherit live device proof flags, test
     # filters, signing variables, shell startup hooks or package settings.
@@ -157,6 +196,7 @@ def run_all(work, report, jobs, native_read_only=False):
         return output
 
     run("swift-version", ["swift", "--version"])
+    print(f"App and installer helper protocol  {check_helper_protocol()}", flush=True)
     for entry in SHELL_ENTRIES:
         run(f"syntax-{Path(entry).stem}", ["/bin/bash", "-n", entry])
     for name, arguments in [("setup-help", ["--help"]), ("setup-plan", ["--dry-run"]),
@@ -164,11 +204,25 @@ def run_all(work, report, jobs, native_read_only=False):
         output = run(name, ["./Install-TernDrive.command", *arguments])
         if "--dry-run" in arguments and "[Dry-Run]" not in output:
             raise ValueError(f"{name} did not confirm dry run")
+        if name == "setup-plan" and "requires an existing protected app for the Finder alias" not in output:
+            raise ValueError("The personal setup plan omitted the existing protected alias target requirement")
+        if name == "discovery-plan" and "discovery-only" not in output:
+            raise ValueError("The ad hoc plan omitted its discovery-only scope")
+        if "--dry-run" in arguments and "Signing, installer readiness and installation have not been verified" not in output:
+            raise ValueError(f"{name} omitted the installation verification limit")
 
     python = [sys.executable, "-IB"]
     python_suites = [("release", "Tests/Release", "test_*.py"),
                      ("packaging", "LocalSetup/Installer/Tests", "test_packaging.py")]
-    for name, folder, pattern in ([] if native_read_only else python_suites):
+    if native_read_only:
+        # No file-backed packaging cases, signing tools or artifact fixtures.
+        output = run("bundle-metadata", [*python, "LocalSetup/Installer/Tests/test_packaging.py",
+                                         "BundleMetadataTests", "-v"])
+        results["bundle-metadata"] = python_result(output)
+        if results["bundle-metadata"]["skipped"]:
+            raise ValueError("Unexpected skip in bundle metadata checks")
+        python_suites = [("update-contract", "Tests/Release", "test_update_contract.py")]
+    for name, folder, pattern in python_suites:
         output = run(name, [*python, "-m", "unittest", "discover", "-v", "-s", folder, "-p", pattern])
         results[name] = python_result(output)
         # Only the CryptoKit signature fixture is expected to skip on Linux.
@@ -178,8 +232,6 @@ def run_all(work, report, jobs, native_read_only=False):
 
     for name, package in [("core", "Packages/MacNTFSCore"), ("installer", "LocalSetup/Installer"),
                           ("app-models", None)]:
-        if native_read_only and name == "installer":
-            continue
         required = None
         options = ["--jobs", str(jobs), "--xunit-output", str(report / f"{name}.xml")]
         if package is None:
@@ -188,7 +240,12 @@ def run_all(work, report, jobs, native_read_only=False):
                 options.append("--device-inspection-only")
             command = [*python, "scripts/test_app_models.py", *options]
         else:
-            if native_read_only:
+            if native_read_only and name == "installer":
+                # Linux excludes InstallerTrust, InstallerService and the executable.
+                # This actor only records method names in memory.
+                required = {"InstallerFlowTests"}
+                options += ["--filter", r"^InstallerCoreTests\.InstallerFlowTests/"]
+            elif native_read_only:
                 required = READ_ONLY_CORE
                 modules = ("DiskDiscoveryTests|DiskDomainTests|FilesystemProvidersTests|TransferKitTests|"
                            "DriveHealthTests|RecoveryKitTests|OperationContractsTests")

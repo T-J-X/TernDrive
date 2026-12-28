@@ -63,13 +63,13 @@ Open [MacNTFS.xcodeproj](MacNTFS.xcodeproj/project.pbxproj) on an Apple Silicon 
   --ad-hoc --dry-run
 ```
 
-The ad hoc path is for discovery only. Creating a personal signed package currently requires an existing protected installation for the Finder alias. A first installation needs separate review. See [personal setup](docs/cloud-fixture-validation.md#personal-setup-and-local-release-preparation) before using the launcher.
+The ad hoc path is for discovery only. Creating a personal signed package requires an existing protected installation for the Finder alias. [Clean first install and first launch](docs/validation-plan.md#installation-and-release-checklist) remain unverified. Read [personal setup](docs/cloud-fixture-validation.md#personal-setup-and-local-release-preparation) before using the launcher.
 
 ## Verification
 
 | Reviewed here | Still needs a Mac |
 | --- | --- |
-| **467** read-only checks passed on Linux, with no skips. | Build and run the app and helper, then check the UI at both supported fixture sizes. |
+| **500** read-only checks passed on Linux, with no skips. | Build and run the app and helper, then check the UI at both supported fixture sizes. |
 | Finder help and both dry-run plans passed. Apple-target Swift syntax and the Xcode project graph were checked. | Verify signed setup, helper authentication, APFS topology and NTFS access on the intended macOS build. |
 
 <details>
@@ -96,13 +96,13 @@ The [fixture report](docs/cloud-fixture-validation.md) explains the selection an
 python3 -IB scripts/release_preflight.py
 ```
 
-The preflight currently exits 1. The update public key is missing, the signature is malformed and the appcast advertises macOS 26 instead of the [project minimum of 27](Configuration/Base.xcconfig). Packaging, distribution and hardware validation remain separate gates.
+**Update checks are disabled in this source build.** The [app](Configuration/App-Info.plist) has no release public key and the [historical feed](appcast.xml) has no verified signature. The app, installer, feed and Cask target [macOS 27](Configuration/Base.xcconfig). Preflight exits 1 until the owner supplies genuine signing inputs and regenerates the feed. See the [release checklist](docs/validation-plan.md#installation-and-release-checklist) for the separate channel, signing and Mac qualification gates.
 
 </details>
 
 ## Roadmap
 
-1. **Portable checks** · Limit repeated reads when a damaged image contains many apparent file headers. Check offsets, adjacent files and incomplete candidates in memory.
+1. **Portable checks** · Make uncertainty visible when a drive disconnects or a mount changes. Check refresh, cancellation and safe-removal messages against simulated events.
 2. **Native acceptance** · Verify the app, signed helper and provider combinations on the intended Mac. Keep owned-image tests separate from physical media checks.
 3. **Installation** · Verify first setup, upgrade, removal and signed update metadata against the [validation plan](docs/validation-plan.md).
 

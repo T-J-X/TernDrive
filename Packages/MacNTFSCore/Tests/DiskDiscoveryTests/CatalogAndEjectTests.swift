@@ -104,7 +104,7 @@ private actor FixtureEvents: CatalogEvents {
         continuation = pair.continuation
         return pair.stream
     }
-    func send(sequence: UInt64, kind: DiskEvent.Kind, name: String) {
+    func send(sequence: UInt64, kind: DiskEvent.Kind, name: String?) {
         continuation?.yield(.init(sequence: sequence, kind: kind, bsdName: name))
     }
     func stop() { continuation?.finish(); continuation = nil }
@@ -477,6 +477,21 @@ private func externalFixture(mounted: Bool = true, protected: Bool = false, regi
     let replacement = try #require(await catalog.refresh().disks.first?.identity)
     #expect(replacement.registryEntryID == original.registryEntryID)
     #expect(replacement.attachmentID != original.attachmentID)
+    await catalog.stop()
+}
+
+@Test func unnamedChangeRetiresMountEvenWhenTheNextObservationLooksIdentical() async throws {
+    let events = FixtureEvents()
+    let catalog = DiskCatalog(probe: FixtureProbe(), events: events)
+    var snapshots = await catalog.snapshots().makeAsyncIterator()
+    let first = try #require(await catalog.refresh().disks.last?.volume?.mount)
+    _ = await snapshots.next()
+    await events.send(sequence: 1, kind: .changed, name: nil)
+    #expect(await snapshots.next()?.observationsCurrent == false)
+    let second = try #require(await catalog.refresh().disks.last?.volume?.mount)
+    #expect(second.disk == first.disk)
+    #expect(second.filesystemID == first.filesystemID && second.mountPath == first.mountPath)
+    #expect(second.mountID != first.mountID)
     await catalog.stop()
 }
 

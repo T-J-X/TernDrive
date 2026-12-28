@@ -5,7 +5,7 @@ description: Review TernDrive's personal installer, package and disk image, Home
 
 # TernDrive packaging and updates
 
-Read [the setup and validation guide](../../../docs/cloud-fixture-validation.md#personal-setup-and-local-release-preparation) and apply [helper security](../mac-ntfs-helper-security/SKILL.md) when changing protected setup.
+Read [the setup and validation guide](../../../docs/cloud-fixture-validation.md#personal-setup-and-local-release-preparation) and the [installation and release checklist](../../../docs/validation-plan.md#installation-and-release-checklist). Apply [helper security](../mac-ntfs-helper-security/SKILL.md) when changing protected setup.
 
 ## Safe review
 
@@ -15,6 +15,9 @@ From the repository root, check the Finder entry point and metadata without buil
 ./Install-TernDrive.command --help
 ./Install-TernDrive.command --dry-run
 ./Install-TernDrive.command --ad-hoc --dry-run
+python3 -IB -m unittest discover -v -s Tests/Release -p test_update_contract.py
+python3 -IB LocalSetup/Installer/Tests/test_packaging.py BundleMetadataTests -v
+python3 -IB scripts/release_preflight.py --signing-inputs
 python3 -IB scripts/release_preflight.py
 ```
 
@@ -29,6 +32,8 @@ Record preflight failures as release blockers. Dry runs show plans only. Leave s
 
 ## Update metadata
 
-- Match version, build, architecture and minimum macOS to `Configuration/Base.xcconfig`. Check the feed URL and public key against `Configuration/App-Info.plist` and the built app. Confirm the intended distribution owner before changing URLs.
+- Match version, build, architecture and minimum macOS to `Configuration/Base.xcconfig`. Check the feed URL and public key against `Configuration/App-Info.plist` and the built app. Confirm the intended distribution owner before changing URLs. Keep both automatic update flags off. Without the owner’s public key, the release channel stays disabled. The parser checks signature encoding only. Use CryptoKit to verify the final bytes on a Mac.
 - `scripts/publish-update.sh` delegates local preparation to `scripts/pkg/prepare_update.py`. It requires personal signing and a local Sparkle signer, then verifies the DMG signature with `scripts/verify-update.swift`. Review `appcast.xml` and `Casks/terndrive.rb` against the same DMG. Keep protected installation management out of the Cask.
+- Advance version and build together. Use an independently recorded DMG digest for a retry. Inspect retained artifacts and config, feed and Cask together after interruption. Keep metadata recovery separate from installed app and helper rollback.
+- Compare the ZIP with the signed wrapper inventory, then verify the actual extracted signature, launcher permissions and bound package on an authorized Mac.
 - The script never uploads a release. `App/Composition/UpdateManager.swift` provides an advisory check and opens the configured release page. It never installs an update.

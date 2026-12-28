@@ -87,10 +87,10 @@ public actor NativeInstallerService: InstallerServicing {
 
     public func registerAndCheck(stage: StagedInstallerPackage) async throws -> InstalledHelperReadiness {
         let registration = try await runSetup(.register, stage: stage)
-        if registration.setupState == "approvalRequired" { return .approvalRequired }
+        if registration.confirmsPendingApproval { return .approvalRequired }
         guard registration.confirmsEnabledRegistration else { return .unavailable }
         let handshake = try await runSetup(.handshake, stage: stage)
-        return handshake.status == "authenticated-root-handshake-and-catalog-passed" ? .ready : .unavailable
+        return handshake.confirmsCurrentHandshake ? .ready : .unavailable
     }
 
     public func restoreRegistration(expected: InstalledApplication, stage: StagedInstallerPackage) async throws {

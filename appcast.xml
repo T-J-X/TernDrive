@@ -10,13 +10,13 @@
       <pubDate>Sun, 18 Oct 2026 18:32:41 +0000</pubDate>
       <sparkle:version>11</sparkle:version>
       <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
-      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <!-- Historical enclosure. Regenerate from a verified signed artifact before distribution. -->
       <enclosure url="https://github.com/terry/TernDrive/releases/download/v1.0.0/TernDrive-1.0.0.dmg"
                  sparkle:version="11"
                  sparkle:shortVersionString="1.0.0"
                  length="40052238"
-                 type="application/octet-stream"
-                 sparkle:edSignature="eddsa-sha256-4dcc665bfaa3da692177bad31e50ec4f3b8743e68dcf5d3a7d71cb23bb220f0d" />
+                 type="application/octet-stream" />
     </item>
   </channel>
 </rss>

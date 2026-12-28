@@ -85,6 +85,10 @@ final class BackupsModel: Equatable {
         target.matches(selection(for: target.choice.id))
     }
 
+    private func destinationIsCurrent(for target: TransferSelection) -> Bool {
+        !activeDestinationRevoked && target.matches(selected) && isCurrent(target)
+    }
+
     private func permits(_ target: TransferSelection, jobID: UUID) -> Bool {
         acceptingJobs && selectedJobID == jobID && target.matches(selected) && isCurrent(target) &&
             !diskOperationBlocksCopy && !existingMountBlocksCopy() && !otherTransferBlocksBackup() &&
@@ -213,7 +217,7 @@ final class BackupsModel: Equatable {
                 guard result.runID == runID, result.jobID == job.id else { throw BackupHistoryFailure.resultBindingMismatch }
                 // Preserve actual partial and cancelled totals even when the volume has gone.
                 // A complete result needs the original selection through delivery.
-                let current = !activeDestinationRevoked && target.matches(selected) && isCurrent(target)
+                let current = destinationIsCurrent(for: target)
                 if !current { result.invalidateDestination() }
                 receipt = result
                 if let capturedDestination, current, result.registration == capturedDestination.registration {
@@ -221,17 +225,14 @@ final class BackupsModel: Equatable {
                 }
                 activityResult = ActivityAdapters.backup(result, ownerFinished: true)
                 historyResult = request.returned(result)
-            } catch is CancellationError {
+            } catch {
                 guard activeRunID == runID else { return }
-                errorMessage = "Backup cancelled without a returned receipt. Recorded totals and publication are unknown."
-                activityResult = ActivityAdapters.failed(.backup, runID: runID, error: CancellationError())
-                historyResult = request.failed(CancellationError())
-            }
-            catch {
-                guard activeRunID == runID else { return }
-                errorMessage = Self.message(error)
-                activityResult = ActivityAdapters.failed(.backup, runID: runID, error: error)
-                historyResult = request.failed(error)
+                // Withdrawal also cancels the task. Keep the original failure
+                // unless cancellation was the only signal from the worker.
+                let reason: any Error = TransferFailure.observed(error, destinationCurrent: destinationIsCurrent(for: target)) ?? error
+                errorMessage = Self.message(reason)
+                activityResult = ActivityAdapters.failed(.backup, runID: runID, error: reason)
+                historyResult = request.failed(reason)
             }
             guard activeRunID == runID else { return }
             activeRunID = nil
@@ -311,7 +312,9 @@ final class BackupsModel: Equatable {
         case BackupFailure.invalidBackupMarker: "This job's backup identity file is missing or changed. Reconnection was refused and earlier versions were preserved."
         case TransferFailure.identityChanged: "The destination changed or disconnected. Backup stopped; files on a replacement attachment were not cleaned up."
         case TransferFailure.nestedSourceAndDestination: "The backup destination and source folders must be separate. Neither may contain the other."
-        case TransferFailure.cancelled: "Backup cancelled. Verified completed files remain available for resume."
+        case TransferFailure.cancelled: "Backup cancelled without a returned receipt. Recorded totals and publication are unknown."
+        case TransferFailure.receiptUnavailable: "No backup receipt was returned. Publication and totals are unknown. Check the backup history and available storage before retrying."
+        case TransferFailure.sourceChanged: "The source changed during the backup. Check the source and any completed versions before retrying."
         default: "Backup could not continue: \(error)"
         }
     }

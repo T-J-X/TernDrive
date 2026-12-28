@@ -2,7 +2,6 @@
 import argparse
 from datetime import datetime, timezone
 from email.utils import format_datetime
-from hashlib import sha256
 import os
 from pathlib import Path
 import plistlib
@@ -30,7 +29,7 @@ def unique_sub(pattern, value, text):
 def replace_checked(path, previous, data):
     """Reject a concurrent edit. Each individual replacement uses a same-directory rename."""
     mode = path.lstat().st_mode
-    if not stat.S_ISREG(mode) or path.read_bytes() != previous:
+    if metadata_bytes(path) != previous:
         raise ValueError(f"Preserving unexpected changes to {path}")
     stream = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
     staging = Path(stream.name)
@@ -38,21 +37,33 @@ def replace_checked(path, previous, data):
         with stream:
             stream.write(data)
         staging.chmod(stat.S_IMODE(mode))
-        if not stat.S_ISREG(path.lstat().st_mode) or path.read_bytes() != previous:
+        if metadata_bytes(staging) != data or metadata_bytes(path) != previous:
             raise ValueError(f"Preserving unexpected changes to {path}")
         os.replace(staging, path)
     finally:
         staging.unlink(missing_ok=True)
 
 
-def digest(path):
-    state = sha256()
-    if not stat.S_ISREG(path.lstat().st_mode) or path.stat().st_size <= 0:
-        raise ValueError("A nonempty, regular DMG is required")
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            state.update(block)
-    return state.hexdigest()
+def metadata_bytes(path):
+    return checks.inspect_file(path, capture_limit=4 * 1024 * 1024)[2]
+
+
+def unchanged(expected):
+    for path, data in expected.items():
+        if metadata_bytes(path) != data:
+            raise ValueError(f"Preserving unexpected changes to {path}. Update configuration changed during signing.")
+
+
+def signer_result(output, length):
+    """Accept one canonical Sparkle attribute pair bound to this exact byte length."""
+    result = re.fullmatch(
+        r'\s*sparkle:edSignature="([A-Za-z0-9+/]{86}==)"\s+length="([1-9][0-9]{0,19})"\s*',
+        output, flags=re.ASCII,
+    )
+    if (not result or not checks.encoded(result[1], 64)
+            or not 0 < length <= 2**64 - 1 or result[2] != str(length)):
+        raise ValueError("Expected one Ed25519 signature and the exact image length from sign_update.")
+    return result[1]
 
 
 def feed_bytes(feed_url, version, build, minimum, length, signature):
@@ -79,8 +90,44 @@ def feed_bytes(feed_url, version, build, minimum, length, signature):
     return ET.tostring(rss, encoding="utf-8", xml_declaration=True) + b"\n"
 
 
+def release_numbers(version, build):
+    if (not isinstance(version, str) or not re.fullmatch(r"[0-9]{1,10}(?:[.][0-9]{1,10}){0,2}", version)
+            or not isinstance(build, str) or not re.fullmatch(r"[0-9]{1,10}", build)):
+        raise ValueError("Expected a numeric version and build.")
+    parts = tuple(map(int, version.split(".")))
+    return parts + (0,) * (3 - len(parts)), int(build)
+
+
+def check_progression(project, cask, feed, feed_url, version, build, reviewed):
+    """The DMG URL contains the version only. A new build must not reuse it."""
+    current = checks.single(r"^MARKETING_VERSION = ([0-9.]+)$", project, "marketing version")
+    current_build = checks.single(r"^CURRENT_PROJECT_VERSION = ([0-9]+)$", project, "build")
+    source = release_numbers(current, current_build)
+    prior = checks.advertised_release(feed, cask, feed_url)
+    previous = release_numbers(*prior)
+    target = release_numbers(version, build)
+    if target[0] < source[0] or target[1] < source[1]:
+        raise ValueError("Release version or build would regress the current project.")
+    if target[0] > previous[0] and target[1] > previous[1]:
+        return
+    if (version, build) == prior and reviewed is not None:
+        previous_hash = checks.cask_literal(cask, "sha256", "Cask SHA-256")
+        if reviewed == previous_hash:
+            return
+    raise ValueError("Use a new marketing version and build or retry the same version with its reviewed digest.")
+
+
 def prepare(options):
+    config = ROOT / "Configuration/Base.xcconfig"
+    cask = ROOT / "Casks/terndrive.rb"
+    feed = ROOT / "appcast.xml"
+    source_path = ROOT / "Configuration/App-Info.plist"
+    helper = ROOT / "Configuration/Helper-Info.plist"
+    daemon = ROOT / "Configuration/personal.macntfs.helper.plist"
+    original = {path: metadata_bytes(path) for path in (config, cask, feed, source_path, helper, daemon)}
+    expected = original.copy()
     issues = checks.check(ROOT, signing_inputs=True)
+    unchanged(expected)
     if issues:
         raise ValueError("\n".join(issues))
     signer = options.sign_update
@@ -88,12 +135,6 @@ def prepare(options):
         raise ValueError("Specify a local Sparkle signer with --sign-update /path/to/Sparkle/bin/sign_update")
     if sys.platform != "darwin" or os.geteuid() != os.getuid() or os.geteuid() == 0:
         raise ValueError("Use macOS as the ordinary signed-in user.")
-    config = ROOT / "Configuration/Base.xcconfig"
-    cask = ROOT / "Casks/terndrive.rb"
-    feed = ROOT / "appcast.xml"
-    if not all(stat.S_ISREG(path.lstat().st_mode) for path in (config, cask, feed)):
-        raise ValueError("Expected ordinary project, Cask and feed files.")
-    original = {path: path.read_bytes() for path in (config, cask, feed)}
     text = original[config].decode()
     if options.version:
         text = unique_sub(r"^MARKETING_VERSION = .*$", "MARKETING_VERSION = " + options.version, text)
@@ -102,44 +143,61 @@ def prepare(options):
     version = checks.single(r"^MARKETING_VERSION = ([0-9.]+)$", text, "marketing version")
     build = checks.single(r"^CURRENT_PROJECT_VERSION = ([0-9]+)$", text, "build")
     minimum = checks.single(r"^MACOSX_DEPLOYMENT_TARGET = ([0-9.]+)$", text, "minimum system")
+    source = plistlib.loads(original[source_path])
+    check_progression(original[config].decode(), original[cask].decode(), original[feed],
+                      source["SUFeedURL"], version, build, options.reviewed_dmg_sha256)
     release = ROOT / f".local/releases/v{version}"
-    source_path = ROOT / "Configuration/App-Info.plist"
-    source = checks.read_plist(source_path)
     embedded = ROOT / ".local/DerivedData-Release/Build/Products/Release/TernDrive.app/Contents/Info.plist"
     changed = {}
 
     def put(path, data):
         if data != original[path]:
-            replace_checked(path, original[path], data)
+            # Register the intent first. A rename can land just before an
+            # interruption or cleanup error prevents the helper returning.
             changed[path] = data
+            replace_checked(path, original[path], data)
+            expected[path] = data
 
     try:
         put(config, text.encode())
+        unchanged(expected)
         command = ["/bin/bash", str(ROOT / "scripts/package-release.sh")]
         if options.reviewed_dmg_sha256:
             command += ["--reviewed-dmg-sha256", options.reviewed_dmg_sha256]
         subprocess.run(command, check=True)
-        info = checks.read_plist(embedded)
+        unchanged(expected)
+        expected[embedded] = metadata_bytes(embedded)
+        info = plistlib.loads(expected[embedded])
+        if not isinstance(info, dict) or not checks.manual_checks_only(info):
+            raise ValueError("The Release app must allow only manual update checks.")
         if (info.get("CFBundleShortVersionString"), info.get("CFBundleVersion"), info.get("LSMinimumSystemVersion"),
                 info.get("SUFeedURL"), info.get("SUPublicEDKey")) != (
                 version, build, minimum, source["SUFeedURL"], source["SUPublicEDKey"]):
             raise ValueError("The Release app does not match the project, feed URL and public key.")
         image = release / f"TernDrive-{version}.dmg"
-        checksum, length = digest(image), image.stat().st_size
+        pinned = checks.check_artifacts(release, version)
+        checksum, length = pinned.dmg_sha256, pinned.dmg_length
         if options.reviewed_dmg_sha256 and options.reviewed_dmg_sha256 != checksum:
             raise ValueError("Image differs from the reviewed digest.")
-        checks.check_artifacts(release, version, checksum, str(length))
+
+        def verify_inputs():
+            unchanged(expected)
+            try:
+                current = checks.check_artifacts(release, version)
+            except (OSError, ValueError) as error:
+                raise ValueError("The release artifacts changed during signing.") from error
+            if current != pinned:
+                raise ValueError("The release artifacts changed during signing.")
+
+        unchanged(expected)
         print(f"Candidate DMG SHA-256: {checksum}", flush=True)
+        print(f"Candidate PKG SHA-256: {pinned.pkg_sha256}", flush=True)
         output = subprocess.run([str(signer), str(image)], check=True, text=True, stdout=subprocess.PIPE).stdout
-        signatures = re.findall(r'(?:^|\s)sparkle:edSignature="([A-Za-z0-9+/]{86}==)"(?=\s|$)', output)
-        if len(signatures) != 1 or not checks.encoded(signatures[0], 64):
-            raise ValueError("Expected one Ed25519 signature from sign_update.")
-        signature = signatures[0]
+        signature = signer_result(output, length)
+        verify_inputs()
         subprocess.run(["/usr/bin/xcrun", "swift", str(ROOT / "scripts/verify-update.swift"),
                         str(source_path), str(embedded), str(image), signature], check=True)
-        if (checksum != digest(image) or checks.read_plist(source_path) != source
-                or checks.read_plist(embedded) != info or config.read_bytes() != text.encode()):
-            raise ValueError("The disk image or update configuration changed during signing.")
+        verify_inputs()
         cask_text = unique_sub(r'^  version "[^"]+"$', f'  version "{version},{build}"', original[cask].decode())
         cask_text = unique_sub(r'^  sha256 "[^"]+"$', f'  sha256 "{checksum}"', cask_text)
         xml = feed_bytes(source["SUFeedURL"], version, build, minimum, length, signature)
@@ -148,18 +206,24 @@ def prepare(options):
             (staging / "Casks").mkdir()
             (staging / "Casks/terndrive.rb").write_text(cask_text, encoding="utf-8")
             (staging / "appcast.xml").write_bytes(xml)
-            issues = checks.check(ROOT, artifacts=release, metadata_dir=staging)
+            staged = {staging / "Casks/terndrive.rb": cask_text.encode(), staging / "appcast.xml": xml}
+            issues = checks.check(ROOT, artifacts=release, metadata_dir=staging, expected_artifacts=pinned)
             if issues:
                 raise ValueError("\n".join(issues))
+            unchanged(staged)
+        unchanged(expected)
         put(cask, cask_text.encode())
         put(feed, xml)
-        if checks.check(ROOT, artifacts=release):
-            raise ValueError("The project changed during final metadata checks.")
+        issues = checks.check(ROOT, artifacts=release, expected_artifacts=pinned)
+        if issues:
+            raise ValueError("\n".join(issues))
+        unchanged(expected)
     except BaseException:
         # Preserve built candidates, receipts and unrelated concurrent edits.
         for path in reversed(changed):
             try:
-                replace_checked(path, changed[path], original[path])
+                if metadata_bytes(path) != original[path]:
+                    replace_checked(path, changed[path], original[path])
             except (ValueError, OSError) as error:
                 print(f"Review {path} after failed rollback: {error}", file=sys.stderr)
         raise

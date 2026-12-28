@@ -63,6 +63,7 @@ class PackageTests(unittest.TestCase):
     def make_app(self, app):
         info = {"CFBundleIdentifier": "personal.macntfs.app", "CFBundleExecutable": "TernDrive",
                 "CFBundleShortVersionString": "1.2.3", "CFBundleVersion": "42",
+                "LSMinimumSystemVersion": "27.0",
                 "MacNTFSHelperRequirement": 'identifier "personal.macntfs.helper" and certificate leaf = H"'
                                            + installer.CERTIFICATE + '"'}
         self.write(app / "Contents/Info.plist", plistlib.dumps(info))
@@ -123,6 +124,7 @@ class PackageTests(unittest.TestCase):
             self.write(wrapper / "Contents/Info.plist", plistlib.dumps({
                 "CFBundleIdentifier": installer.BUNDLE_ID, "CFBundleExecutable": "InstallTernDrive",
                 "CFBundleShortVersionString": binding.version, "CFBundleVersion": binding.build,
+                "LSMinimumSystemVersion": "27.0",
             }))
             self.write(target / "installer-evidence.json", {
                 "status": "signed-personal-candidate", "certificateSHA1": installer.CERTIFICATE,

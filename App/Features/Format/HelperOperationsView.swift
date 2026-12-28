@@ -91,10 +91,10 @@ struct HelperOperationPresentation: ViewModifier {
             PreparedFormatReviewView(review: review, model: model)
         }
         .confirmationDialog("Eject the TernDrive Mount?", isPresented: $model.isShowingEjectConfirmation) {
-                if let id = model.ejectConfirmation {
-                    Button("Finish App Copies, Then Eject") { model.eject(id) }
+                if let review = model.ejectConfirmation {
+                    Button("Finish App Copies, Then Eject") { model.eject(review) }
                         .accessibilityIdentifier("helper-operations.confirm-eject")
-                    Button("Cancel", role: .cancel) { model.ejectConfirmation = nil }
+                    Button("Cancel", role: .cancel) { model.isShowingEjectConfirmation = false }
                         .accessibilityIdentifier("helper-operations.cancel-eject")
                 }
         } message: {
@@ -273,71 +273,30 @@ struct HelperOperationReceiptView: View {
     let receipt: SavedHelperOperation
     let model: HelperOperations
 
-    private var badgeStyle: StatusBadgeStyle {
-        if receipt.rejectedBeforeAdmission != nil {
-            return .red
-        } else if model.safeToRemovePlanID == receipt.id {
-            return .neutral
-        } else {
-            switch receipt.status?.phase {
-            case .mountedWritable, .unmountedOwned: return .emerald
-            case .failedAfterMutation: return .red
-            case .outcomeUnknown, nil: return .amber
-            default: return .blue
-            }
-        }
-    }
-
-    private var badgeTitle: String {
-        if receipt.rejectedBeforeAdmission != nil {
-            return "Refused"
-        } else if model.safeToRemovePlanID == receipt.id {
-            return "Safe to remove"
-        } else {
-            switch receipt.status?.phase {
-            case .mountedWritable: return "Mounted Writable"
-            case .unmountedOwned, .succeeded: return "Formatted & Verified"
-            case .failedAfterMutation, .failedBeforeMutation: return "Mutation Failed"
-            case .outcomeUnknown, nil: return "Unknown"
-            case .accepted: return "Accepted"
-            case .unmounting, .unmountingOwned: return "Unmounting"
-            case .readyToMutate, .mutating: return "Formatting"
-            case .verifying: return "Verifying"
-            case .mountingWritable: return "Mounting"
-            case .cancellationPending, .cancelledBeforeMutation: return "Cancelled"
-            case .ejectedOwned, .externallyRemoved: return "Ejected"
-            case .reconcilingOwned: return "Reconciling"
-            }
-        }
-    }
-
     var body: some View {
+        let state = HelperOperationReceiptState(phase: receipt.status?.phase,
+            rejectedBeforeAdmission: receipt.rejectedBeforeAdmission != nil,
+            planID: receipt.id, safeToRemovePlanID: model.safeToRemovePlanID)
+        let summary = Self.summary(for: state)
         BentoCard(title: receipt.plan.draft.label,
                   subtitle: receipt.plan.createdAt.formatted(date: .abbreviated, time: .shortened),
                   systemImage: "externaldrive",
-                  badge: badgeTitle,
-                  badgeStyle: badgeStyle) {
+                  badge: String(localized: summary.badge),
+                  badgeStyle: summary.style) {
             VStack(alignment: .leading, spacing: 12) {
                 if let target = receipt.target { HelperTargetFacts(disk: target) }
-                Text(receipt.rejectedBeforeAdmission != nil ? LocalizedStringResource("Erase Request Refused") :
-                        model.safeToRemovePlanID == receipt.id ? LocalizedStringResource("Safe to remove") : Self.title(for: receipt.status?.phase))
+                Text(summary.title)
                     .font(.headline)
                     .accessibilityIdentifier("helper-operations.result")
-                if receipt.rejectedBeforeAdmission != nil {
-                    Text("The helper refused this request before admitting a format. Refresh the device list and explicitly review a new plan to try again.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(Self.detail(for: receipt.status?.phase))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
+                Text(summary.detail)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 if let mount = receipt.status?.mount {
                     LabeledContent("Observed mount point", value: mount.mountPath)
                         .textSelection(.enabled)
                 }
                 HStack(spacing: 8) {
-                    Button("Mount Writable") { model.mount(receipt.id) }
+                    Button("Mount Writable") { model.mount(receipt) }
                         .disabled(!model.canMount(receipt))
                         .accessibilityIdentifier("helper-operations.mount")
                     Button("Copy Files…", systemImage: "doc.on.doc") { model.chooseSourcesForCopy(receipt.id) }
@@ -346,19 +305,19 @@ struct HelperOperationReceiptView: View {
                     Button("Open in Finder", systemImage: "folder") { model.openInFinder(receipt.id) }
                         .disabled(!model.canOpenFinder(receipt))
                         .accessibilityIdentifier("helper-operations.finder")
-                    Button("Eject…", systemImage: "eject") { model.ejectConfirmation = receipt.id }
+                    Button("Eject…", systemImage: "eject") { model.reviewEject(receipt) }
                         .disabled(!model.canEject(receipt))
                         .accessibilityIdentifier("helper-operations.eject")
                 }
                 .controlSize(.small)
                 if receipt.status?.phase == .outcomeUnknown || receipt.status?.phase == .failedAfterMutation || receipt.status?.phase == .unmountedOwned {
-                    Button("Check for External Removal") { model.reconcile(receipt.id) }
+                    Button("Check for External Removal") { model.reconcile(receipt) }
                         .disabled(!model.canReconcile(receipt))
                         .accessibilityIdentifier("helper-operations.reconcile")
                     Text("If the device was already removed outside TernDrive, the helper can release its resources only after verifying that its worker, mount, and original device are gone. This does not confirm a clean eject.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                if receipt.status?.phase == .mountedWritable {
+                if case .recorded(.mountedWritable) = state {
                     Text("Use TernDrive to eject this owned mount after Finder copying finishes. NTFS filenames must be Windows-compatible; trailing spaces or periods and reserved characters are refused.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -366,40 +325,69 @@ struct HelperOperationReceiptView: View {
         }
     }
 
+    /// The menu bar shows the last recorded phase without a live eject confirmation.
     static func title(for phase: HelperOperationPhase?) -> LocalizedStringResource {
-        switch phase {
-        case nil, .outcomeUnknown: "Operation Outcome Unknown"
-        case .accepted: "Format Accepted"
-        case .unmounting: "Unmounting Existing Volumes"
-        case .readyToMutate: "Preparing to Erase"
-        case .mutating: "Formatting"
-        case .verifying: "Verifying the Format"
-        case .cancellationPending: "Cancellation Pending"
-        case .mountingWritable: "Mounting Writable"
-        case .mountedWritable: "Mounted Writable"
-        case .unmountingOwned: "Unmounting and Ejecting"
-        case .unmountedOwned: "Owned Mount Unmounted"
-        case .ejectedOwned: "Previously Ejected"
-        case .reconcilingOwned: "Checking External Removal"
-        case .externallyRemoved: "Removed Externally"
-        case .succeeded: "Formatted and Verified"
-        case .cancelledBeforeMutation: "Cancelled Before Erase"
-        case .failedBeforeMutation: "Stopped Before Erase"
-        case .failedAfterMutation: "Stopped After Erase Began"
-        }
+        summary(for: phase.map(HelperOperationReceiptState.recorded) ?? .noReply).title
     }
 
-    private static func detail(for phase: HelperOperationPhase?) -> LocalizedStringResource {
-        switch phase {
-        case nil: "The request may have reached the helper. A saved intent never authorizes repeating the erase."
-        case .succeeded: "The helper verified the format. Request a writable mount before copying files."
-        case .mountedWritable: "The helper observed a writable mount for your user account. Open it in Finder to copy files."
-        case .ejectedOwned: "The helper recorded completed normal unmount, worker exit, and device eject. A historical result does not describe a later reconnection."
-        case .externallyRemoved: "The helper verified that its original device, mount, and worker are gone and released its resources. It did not perform or confirm a clean eject, and copied files have not been verified."
-        case .failedAfterMutation, .outcomeUnknown: "The device may be partially changed or a worker may remain. Do not repeat the operation automatically or assume the device is safe to remove."
-        case .failedBeforeMutation, .cancelledBeforeMutation: "The helper recorded that formatting had not crossed its destructive boundary."
-        case .unmountedOwned: "Unmounting alone does not establish that the whole device is safe to remove."
-        default: "The helper owns this operation. Progress describes confirmed stages; no percentage is estimated."
+    private typealias Summary = (badge: LocalizedStringResource, style: StatusBadgeStyle,
+                                 title: LocalizedStringResource, detail: LocalizedStringResource)
+
+    private static func summary(for state: HelperOperationReceiptState) -> Summary {
+        let active: LocalizedStringResource = "The helper owns this operation. Progress shows the last confirmed stage."
+        let beforeErase: LocalizedStringResource = "The helper recorded that formatting had not crossed its destructive boundary."
+        let uncertain: LocalizedStringResource = "The device may be partially changed or a worker may remain. Do not repeat the operation automatically or assume the device is safe to remove."
+        let ejected: LocalizedStringResource = "The helper recorded completed normal unmount, worker exit, and device eject. A historical result does not describe a later reconnection."
+        return switch state {
+        case .refused:
+            ("Refused", .red, "Erase Request Refused",
+             "This request stopped before the helper admitted an erase. Refresh the device list and review a new plan before trying again.")
+        case .noReply:
+            ("Unknown", .amber, "Operation Outcome Unknown",
+             "The request may have reached the helper. A saved intent never authorizes repeating the erase.")
+        case .safeToRemove:
+            ("Ejected", .neutral, "Safe to remove", ejected)
+        case .recorded(.accepted):
+            ("Accepted", .blue, "Format Accepted", active)
+        case .recorded(.unmounting):
+            ("Unmounting", .blue, "Unmounting Existing Volumes", active)
+        case .recorded(.readyToMutate):
+            ("Preparing", .blue, "Preparing to Erase", active)
+        case .recorded(.mutating):
+            ("Formatting", .blue, "Formatting", active)
+        case .recorded(.verifying):
+            ("Verifying", .blue, "Verifying the Format", active)
+        case .recorded(.cancellationPending):
+            ("Cancel requested", .amber, "Cancellation Pending",
+             "Keep the device connected until the helper confirms the outcome.")
+        case .recorded(.mountingWritable):
+            ("Mounting", .blue, "Mounting Writable", active)
+        case .recorded(.mountedWritable):
+            ("Mount recorded", .neutral, "Mounted Writable",
+             "The helper observed a writable mount for your user account. Open in Finder checks the mount again before opening it.")
+        case .recorded(.unmountingOwned):
+            ("Unmounting", .blue, "Unmounting and Ejecting", active)
+        case .recorded(.unmountedOwned):
+            ("Unmounted", .amber, "Owned Mount Unmounted",
+             "Unmounting alone does not establish that the whole device is safe to remove.")
+        case .recorded(.ejectedOwned):
+            ("Eject recorded", .neutral, "Previously Ejected", ejected)
+        case .recorded(.reconcilingOwned):
+            ("Reconciling", .blue, "Checking External Removal", active)
+        case .recorded(.externallyRemoved):
+            ("External removal", .amber, "Removed Externally",
+             "The helper verified that its original device, mount, and worker are gone and released its resources. It did not perform or confirm a clean eject, and copied files have not been verified.")
+        case .recorded(.succeeded):
+            ("Format verified", .blue, "Formatted and Verified",
+             "The helper verified the format. Request a writable mount before copying files.")
+        case .recorded(.cancelledBeforeMutation):
+            ("Cancelled", .neutral, "Cancelled Before Erase", beforeErase)
+        case .recorded(.failedBeforeMutation):
+            ("Stopped", .red, "Stopped Before Erase", beforeErase)
+        case .recorded(.failedAfterMutation):
+            ("Erase interrupted", .red, "Stopped After Erase Began", uncertain)
+        case .recorded(.outcomeUnknown):
+            ("Unknown", .amber, "Operation Outcome Unknown", uncertain)
         }
     }
 }

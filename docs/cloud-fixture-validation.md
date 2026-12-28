@@ -18,7 +18,9 @@ This mode checks launcher help and both dry-run plans. It also checks the named 
 
 The NTFS installation fixtures inject sets of path names. An engine path in a protected location remains an unverified hint. A legacy OSXFUSE path cannot stand in for macFUSE. The app-model fixtures use two simulated catalogs to check the selected mount, its physical parent and helper binding. Finder opens are recorded by a callback. The tests also simulate a delayed reply during shutdown. They never launch Finder, query IOKit or contact the helper.
 
-The **full offline suite** also exercises synthetic image writes, packaging and installer fixtures.
+The read-only selection also runs `InstallerFlowTests` with an actor that records event names and `UpdateStreamChecks` with local feed data. It checks the existing-target warning and discovery-only scope in the launcher plans. These checks provide no installation, signing or updater qualification. Track the four [installation and release checks](validation-plan.md#installation-and-release-checklist) separately.
+
+The **full offline suite** also exercises synthetic image writes, packaging and additional installer fixtures.
 
 ```sh
 results="$(mktemp -d)"
@@ -31,7 +33,9 @@ The fixture runner limits the inherited environment, uses disposable home, cache
 
 Keep `summary.json`, the logs and Swift Testing XML together. Temporary files, sparse synthetic images, simulated mount observations and injected operations are permitted in this workflow. Never point the tests at a device, a mounted volume, a personal image, or an existing recovery directory.
 
-The separate release preflight currently **exits 1**. The checked-in public update key is invalid, the historical appcast requires macOS 26.0 while the project requires 27.0, and its signature field is not a 64-byte Ed25519 signature. Regenerate the feed from a verified signed release on a Mac. Do not substitute a checksum or a fixture key. A successful metadata check alone cannot prove a signature or remote ownership.
+The separate release preflight currently **exits 1**. The app has no `SUPublicEDKey` and the historical enclosure is unsigned. The [source settings](../Configuration/Base.xcconfig), installer wrapper, appcast and Cask target macOS 27.0. The previous digest placeholder has been removed. Preserve the historical files until an owner-authorized channel and new signed artifact are ready. A checksum or public test key cannot stand in for the publisher’s credentials.
+
+For a focused check, run `python3 -IB -m unittest discover -v -s Tests/Release -p test_update_contract.py` and `python3 -IB LocalSetup/Installer/Tests/test_packaging.py BundleMetadataTests -v`. Both run in the read-only fixture selection. The [update contract](../Tests/Release/test_update_contract.py) uses RFC 8032 public verification data, in-memory configuration and local callbacks. `python3 -IB scripts/release_preflight.py --signing-inputs` checks prerequisites before packaging. It currently exits 1 on the missing key. None of these checks verifies a release signature.
 
 The app configuration, historical appcast and Cask refer to `terry/TernDrive`. The private source repository is `T-J-X/TernDrive`. Confirm the intended distribution owner and access model separately before using any update channel. Consistency among the three historical files cannot establish that relationship.
 
@@ -70,6 +74,14 @@ On an authorized Mac, check warning text and the unavailable benchmark state wit
 
 Native discovery accepts device sources beginning with `/dev/disk`. The NTFS worker uses `/dev/fd/3`. A simulated cross-catalog match does not establish that a live helper mount appears in the native sidebar. Verify the dedicated Disk Operations and Existing Volumes controls separately on macOS. The default peer signing requirements are empty, and the reviewed NTFS profiles require the matching arm64 system build `26B5101f`. Finding NTFS-3G and macFUSE alone cannot satisfy those requirements.
 
+### Device refresh and mount status
+
+Refresh requests one new native observation even during the normal cache window. Concurrent requests can share a completed inspection. A failed read stays visible. A change without a disk name retires all mount identities, and lost notifications invalidate the attachment epoch. After notification loss the catalog can still display advisory rows. It cannot confirm live access until a new session has registered for notifications.
+
+A selected volume shows **Status unknown** when a retained row is stale, incomplete or ambiguous. It exposes no previous path or direct Finder, copy or mount action. Only a current observation can show **Not mounted**, **Read-only** or **Writable mount observed**. A separate eligible mount and current destination check are still required to copy. The read-only runner includes simulated startup, shutdown, duplicate identities, notification loss, busy eject, cancellation, access mismatch and remount callbacks. Native reviews retain the affected identities through a copy drain and recheck them immediately before making a request. These checks do not enable an unavailable backend.
+
+On a Mac, repeat the readiness UI tests with the stale, replaced, read-only and offline-backup fixtures. Check the sidebar, status pill, menu bar and transfer picker together. Verify that quitting during a pending refresh produces no late prompt. Real event timing, mounted volumes and successful device removal remain separate gates.
+
 ### APFS and copy eligibility
 
 The synthetic APFS cases join the disk list, physical stores, volume roles, snapshots and optional per-device store arrays. Conflicting parents, repeated identifiers, ambiguous roles and malformed encryption flags block the implicated families. Positive backup and encryption observations survive duplicate records in either order. A separate exFAT control verifies the scope of each refusal. The fixtures do not establish which optional fields a particular macOS build returns.
@@ -94,6 +106,10 @@ The JSON receipt describes the scan immediately before publication (`observation
 
 On the Mac, run the `RecoveryHistoryChecks` test executable with `--destination-checks-only` to isolate the synthetic owner callbacks. Its default invocation also runs file-backed checks. Verify that losing a previously selected folder releases its security scope once the worker stops, and that reconnecting still requires a new selection.
 
+`RecoveryExtensionBudgetChecks` counts requests against an injected byte source. Each worker shares contiguous extension bytes across its own candidate starts. Failed searches together request at most the owned span plus the per-file limit in extension bytes. Initial input and successful candidate checks are separate. Cached hits require a fresh comparison. For PDF and MP4, that comparison also covers the bounded lookahead that could change the chosen end.
+
+The marker checks compare split JPEG, PDF and ZIP records with fresh single-file parsers. The worker keeps a second top-level MP4 file type separate, rejects impossible PNG chunk lengths and checks both SQLite header counters before trusting the page count. A complete fragment seen in the initial buffer can still omit later PDF revisions or movie fragments outside that buffer. Carving identifies possible files. It cannot validate document contents, rebuild a database journal or certify that a movie plays.
+
 Selecting a folder on external storage requires a continuous catalog registration. A reconnected drive needs a fresh selection. On the Mac, check the writable startup Data folder separately from external APFS and HFS+ folders. Confirm that an unavailable source, revoked folder or interrupted sync cannot show a completed recovery. A failed publication can leave a private `.pending` file. Keep any partial output for inspection. The Darwin exclusive rename, actual removal during a job and Quick Look still need controlled Mac checks.
 
 ### Copy and backup results
@@ -102,7 +118,11 @@ The read-only suite exercises mount registrations, backup identity matching and 
 
 Replies at the same helper journal sequence can differ in their event window. They must agree on operation, plan, phase, mutation flag and mount. In-memory tests suspend one receipt update, let another drive proceed and verify that a failed save releases the waiting request. Losing one binding must leave an unrelated drive eligible for its own checks.
 
-Backup tests model a verified result arriving after revocation. The file counts survive and the result becomes partial, with no Finder access. A previously cancelled or partial result keeps its original evidence. Linux does not execute the Darwin copy or backup worker, XPC, Finder, a job store or a provider probe. On an authorized Mac, separately check interruptions around final publication, case-equivalent names on a case-sensitive destination, delayed helper replies and Finder after removal.
+The [transfer interruption fixtures](../Packages/MacNTFSCore/Tests/TransferKitTests/TransferInterruptionChecks.swift) recheck the source, staging entry and original registration using injected observations on each publication attempt. They distinguish an explicit cancellation from a lost destination. An observed source change or uncertain publication retains its original cause. A returned partial receipt keeps its file and byte counts, cleanup evidence and worker cancellation flag even if the original destination disappears. No result from another job or stale complete success can be accepted. Without a receipt, publication and totals remain unknown. A short write contributes only the bytes accepted before interruption. Directory rows cannot justify copied-file totals. A truncated journal can account for at most one additional file outcome per omitted row.
+
+[Backup fixtures](../Packages/MacNTFSCore/Tests/TransferKitTests/BackupMountChecks.swift) separate a lost journal from a withdrawn attachment. Both remove Finder access. An interrupted run can report both cancellation and destination loss. Its verified counts and original issues survive. The live registration never goes into saved history.
+
+Linux does not execute the Darwin copy or backup worker, XPC, Finder, a job store or a provider probe. On an authorized Mac, check staging replacement before final validation and the race after it, a collision on a keep-both retry, source changes, delayed helper replies and Finder after removal. Include case-equivalent names on a case-sensitive destination. Retain uncertain publication evidence and never automatically retry or clean up a replacement attachment.
 
 ### Saved jobs and verified versions
 
@@ -156,13 +176,23 @@ xcodebuild -project MacNTFS.xcodeproj -scheme 'Mac NTFS' \
   -only-testing:MacNTFSUITests/MacNTFSUITests/testReadinessMissingMismatchAndUnqualifiedProvidersExplainNextAction \
   -only-testing:MacNTFSUITests/MacNTFSUITests/testReadinessRefusalsMatchDeviceCommandMenuBarAndTransfers \
   -only-testing:MacNTFSUITests/MacNTFSUITests/testReadinessReplacedMountRevokesFreshDestinationAndOldTransferSelection \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testJourneySelectedHelperPlanToSimulatedVerifiedCopyAndFullEjectWithoutIO \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testJourneyOpenConfirmationRefusesCompetingOperationWithoutIO \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testJourneyLostFirstReplyLookupAndRestartPreserveIntentWithoutResendOrAutomount \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testJourneyUnmountThenInterruptedOrCompletedFullEjectHasTruthfulRemovalResult \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testJourneyBusyAndExternalRemovalNeverClaimConfirmedCleanEject \
+  -only-testing:MacNTFSUITests/MacNTFSUITests/testJourneyCancellingEjectConfirmationSendsNoRequest \
   -only-testing:MacNTFSUITests/MacNTFSUITests/testMinimumFixtureWindowLayout \
   -only-testing:MacNTFSUITests/MacNTFSUITests/testStandardFixtureWindowLayout test
 ```
 
+For injected owner and history checks on a Mac, build [CopyHistoryChecks.swift](../Tests/AppPresentationTests/CopyHistoryChecks.swift) and [BackupHistoryChecks.swift](../Tests/AppPresentationTests/BackupHistoryChecks.swift) as **separate executables** against the exact testable TernDrive and TransferKit modules. They have separate `@main` entry points. Run each with `--interruptions-only`. This selects in-memory callbacks. The full harness has separate private-folder tests. Confirm that a missing receipt offers no verified totals, that a removed or ambiguous selection stays revoked on reappearance, and that Activity and restored history agree on late withdrawal.
+
 For interactive fixture inspection, use launch arguments `--ui-testing-fixtures --fixture empty --fixture-window-size=880x600` or change the size to `1100x740`. Add `--show-fixture-controls` only to expose the test controls. Malformed or incomplete fixture selectors stay in fixture mode. The XCTest cases in `Tests/AppUITests/MacNTFSUITests.swift` check the window dimensions and horizontal bounds of selected controls in Devices, Drive Health, Backups, Storage Analysis, Recovery and Bootable USB. Inspect the window attachments for clipping, toolbar and traffic-light clearance, sidebar layout and line wrapping. Also check other panes, keyboard navigation, VoiceOver, long localized labels and nonempty fixtures. These checks alone cannot certify the entire UI.
 
 ## Personal setup and local release preparation
+
+Keep [clean first install and first launch](validation-plan.md#installation-and-release-checklist) separate from upgrade, rollback, signing and updater checks. Launching the protected app directly does not test the native Finder alias in Applications.
 
 The safe entry-point checks are reproducible without touching an installation.
 
@@ -181,6 +211,14 @@ On the intended Mac, ordinary Finder setup goes through `scripts/install-local.s
 If Finder setup or a package-only build already produced a signed wrapper, `scripts/package-release.sh --reviewed-pkg-sha256 <digest>` can add the missing DMG and manifest. Supply an independently retained digest for the reviewed PKG. The retry validates the app, embedded helper, candidate records, signed wrapper and package bytes. It preserves an existing matching PKG and refuses to replace a DMG or manifest. A failed image build can use the same retry with the retained versioned PKG after review.
 
 `scripts/publish-update.sh` prepares local metadata only. It requires a local Sparkle signer supplied via `--sign-update`, checks the embedded configuration and verifies the DMG signature with CryptoKit. A retry via `--reviewed-dmg-sha256` requires a previously reviewed digest. Confirm the actual private repository and feed owner separately before any external distribution. The configured web URLs establish no Git remote.
+
+The DMG URL contains the marketing version only. Before a new candidate, review the previous Cask and feed together. Increase **both** version and build beyond the previous announcement. Do not regress the project settings or reuse a URL for a different build. A retry of an already advertised version and build also requires the reviewed digest to match the prior Cask. Never source a retry digest solely from the files being checked.
+
+Preparation rechecks the source settings, embedded plist, DMG, component PKG and raw checksum manifest around signing and verification. Each metadata file uses its own rename. On failure, rollback checks the bytes before restoring them and leaves detected owner edits for review. A crash or power loss can leave a mixed set. Inspect the config, Cask, feed and retained candidates together before retrying. These checks cannot establish binary rollback on a Mac.
+
+The installer archive check matches every wrapper file to the reviewed inventory, including the bound PKG, launch plist and executable. It checks the launcher's `0755` permissions and restricts `__MACOSX` sidecars to known paths. On a Mac confirm real `ditto` output, extract to an isolated location and recheck wrapper identity, signature, metadata and launch permissions before use. The portable ZIP fixture cannot establish how Finder restores that metadata.
+
+The app accepts manual announcements only. Both `SUEnableAutomaticChecks` and `SUAllowsAutomaticUpdates` must be Boolean false. A missing public key, inconsistent deployment target or alternate feed disables checks. The update parser requires a canonical nonzero 64-byte signature field and a positive length. It does not fetch the enclosure or authenticate the announced bytes. On an authorized Mac, run the CryptoKit fixture first, then verify the final release image against the independently trusted owner key and check the exact release listing on an approved channel. The parser rejects conflicting builds for a single DMG URL. Settings presents the result inline. The menu command requests an alert. A failed recheck must clear any stale release or Homebrew action.
 
 ## Qualification status
 

@@ -13,6 +13,25 @@ public struct TransferMountRegistration: Sendable, Hashable {
     public func isCurrent(in registry: TransferMountRegistry) -> Bool {
         registry.registration(for: mount) == self
     }
+
+    /// Recheck each publication attempt, including keep-both retries. The
+    /// source observation can suspend on filesystem I/O while the mount changes.
+    func checkPublication(in registry: TransferMountRegistry,
+                          sourceIsCurrent: () throws -> Bool,
+                          validateDestination: () throws -> Void,
+                          checkCancellation: () throws -> Void) throws {
+        guard isCurrent(in: registry) else { throw TransferFailure.identityChanged }
+        do {
+            guard try sourceIsCurrent() else { throw TransferFailure.sourceChanged }
+            guard isCurrent(in: registry) else { throw TransferFailure.identityChanged }
+            try validateDestination()
+            guard isCurrent(in: registry) else { throw TransferFailure.identityChanged }
+            try checkCancellation()
+        } catch {
+            throw TransferFailure.observed(error, destinationCurrent: isCurrent(in: registry)) ?? error
+        }
+        guard isCurrent(in: registry) else { throw TransferFailure.identityChanged }
+    }
 }
 
 /// Live discovery admission shared with the user-context worker. Removing a mount revokes its jobs.
@@ -241,6 +260,33 @@ public enum TransferFailure: Error, Codable, Sendable, Equatable {
     case alreadyRunning, receiptUnavailable
     /// A new name was created but its final identity could not be established; never retry automatically.
     case publicationUncertain(path: String)
+
+    /// Revoking an attachment also cancels its task. Only a cancellation
+    /// signal can be reclassified. A typed worker failure stays intact.
+    public static func observed(_ error: any Error, destinationCurrent: Bool) -> Self? {
+        let failure = error as? Self
+        guard error is CancellationError || failure == .cancelled else { return failure }
+        return destinationCurrent ? .cancelled : .identityChanged
+    }
+}
+
+/// Count every byte accepted by the writer, including short writes before a
+/// later interruption. Confirmed item totals advance only after publication.
+enum TransferWriteLoop {
+    static func run(count: Int, attempted: inout UInt64, write: (_ offset: Int, _ remaining: Int) throws -> Int) throws {
+        guard count >= 0, UInt64(count) <= UInt64.max - attempted else {
+            throw TransferFailure.io(operation: "write count overflow", code: EOVERFLOW)
+        }
+        var offset = 0
+        while offset < count {
+            let written = try write(offset, count - offset)
+            guard written > 0, written <= count - offset else {
+                throw TransferFailure.io(operation: "invalid write count", code: EIO)
+            }
+            attempted += UInt64(written)
+            offset += written
+        }
+    }
 }
 
 public enum TransferPhase: String, Codable, Sendable {
@@ -285,6 +331,37 @@ public struct TransferReceipt: Sendable {
     public let itemCount: Int
     public let journalURL: URL
     public let cleanupDeferred: [String]
+    /// A delivery observation, separate from the worker's immutable item journal.
+    public internal(set) var destinationChanged = false
+
+    /// A saved journal suffix can omit items, but each omitted record can
+    /// account for at most one missing outcome. Directory rows count as none.
+    public static func acceptsTotals(copied: Int, skipped: Int, failed: Int, total: Int,
+                                     retained: [(TransferItemOutcome, TransferFailure?)]) -> Bool {
+        guard copied >= 0, skipped >= 0, failed >= 0, total >= retained.count else { return false }
+        var copies = copied, skips = skipped, failures = failed
+        for (outcome, failure) in retained {
+            switch outcome {
+            case .copied where failure == nil: copies -= 1
+            case .skipped: skips -= 1
+            case .copied, .failed, .conflict: failures -= 1
+            case .directoryCreated, .cancelled: break
+            }
+        }
+        let omitted = total - retained.count
+        return copies >= 0 && skips >= 0 && failures >= 0 &&
+            copies <= omitted && skips <= omitted - copies && failures <= omitted - copies - skips
+    }
+
+    /// Preserve partial evidence when delivery races destination withdrawal.
+    /// Never promote a stale success or accept a result from another job.
+    public func received(jobID: UUID, destination: MountIdentity, selectionCurrent: Bool) throws -> Self {
+        guard matches(jobID: jobID, destination: destination, selectionCurrent: selectionCurrent)
+        else { throw TransferFailure.identityChanged }
+        var result = self
+        if !selectionCurrent { result.destinationChanged = true }
+        return result
+    }
 
     /// A late partial result can still explain what was preserved. A fresh
     /// success requires the original job, destination and live selection.

@@ -31,7 +31,7 @@ struct VolumeActionRoutingChecks {
 
     private func node(_ mount: MountIdentity, filesystem: FilesystemKind = .ntfs) -> DiskSnapshot {
         DiskSnapshot(identity: mount.disk, displayName: "Fixture", kind: .partition, parentIDs: [parentID],
-            volume: VolumeSnapshot(filesystem: filesystem, label: "Fixture", mount: mount))
+            volume: VolumeSnapshot(filesystem: filesystem, label: "Fixture", mount: mount), topologyComplete: true)
     }
 
     private func existingTarget(_ filesystem: FilesystemKind, observed: MountIdentity?) -> (ExistingMountTarget, CatalogSnapshot) {
@@ -287,6 +287,21 @@ struct VolumeActionRoutingChecks {
         }
     }
 
+    @Test func aSelectedRowCannotOutliveACompetingClaim() {
+        let selected = choice(mount(app), ntfs: false)
+        let renamed = TransferDestinationChoice(mount: selected.mount, physicalDisk: selected.physicalDisk,
+                                             label: "New label", filesystem: selected.filesystem)
+        let other = choice(mount(helper, id: UUID(), path: "/Volumes/Other", fsid: "987:8"), ntfs: false)
+        #expect(selected.hasUniqueBinding(in: [renamed, other]))
+        #expect(!selected.hasUniqueBinding(in: [other]))
+        #expect(!selected.hasUniqueBinding(in: []))
+        for conflict in [selected, choice(mount(helper, id: UUID(), path: "/Volumes/Other"), ntfs: false),
+                         choice(mount(helper, id: UUID(), fsid: "987:8"), ntfs: false)] {
+            #expect(!selected.hasUniqueBinding(in: [renamed, conflict]))
+            #expect(!selected.hasUniqueBinding(in: [conflict, renamed]))
+        }
+    }
+
     @Test func registrationTracksSessionAndPhysicalParentButIgnoresLabelChanges() throws {
         let registry = TransferMountRegistry()
         let first = choice(mount(helper)), helperMount = first.mount
@@ -329,7 +344,15 @@ struct VolumeActionRoutingChecks {
         let readOnly = choice(mount(app, access: .readOnly), ntfs: false)
         let unsupported = TransferDestinationChoice(mount: native.mount, physicalDisk: native.physicalDisk,
                                                    label: "NTFS", filesystem: .ntfs)
-        for item in [readOnly, unsupported] {
+        var wrongFilesystem = native
+        wrongFilesystem.freshNTFS = choice(mount(helper)).freshNTFS
+        var bothProviders = choice(mount(helper))
+        bothProviders.existingNTFS = choice(mount(helper), existing: true).existingNTFS
+        #expect(native.hasConsistentProvider)
+        #expect(!unsupported.hasConsistentProvider)
+        #expect(!wrongFilesystem.hasConsistentProvider)
+        #expect(!bothProviders.hasConsistentProvider)
+        for item in [readOnly, unsupported, wrongFilesystem, bothProviders] {
             #expect(TransferSelection.resolve(item.id, in: [item], simulated: true, registration: { _ in nil }) == nil)
         }
     }
@@ -355,9 +378,11 @@ struct VolumeActionRoutingChecks {
 
     @Test func finderRechecksCurrentCatalogAndPathUniqueness() {
         let selected = mount(app, access: .readOnly)
+        let drive = DiskSnapshot(identity: disk(app, whole: true), displayName: "Drive",
+                                 kind: .physical, topologyComplete: true)
         func current(_ rows: [DiskSnapshot], fresh: Bool = true) -> Bool {
             FinderTargetObservation.isCurrent(node: node(selected), mount: selected,
-                in: .init(revision: 2, disks: rows, observationsCurrent: fresh))
+                in: .init(revision: 2, disks: [drive] + rows, observationsCurrent: fresh))
         }
         #expect(current([node(selected)]))
         #expect(!current([node(selected)], fresh: false))

@@ -104,6 +104,9 @@ struct DevicePresentation: Identifiable, Equatable, Sendable {
     let isProtected: Bool
     let restriction: String?
     let volumes: [VolumePresentation]
+    var observationsCurrent = true
+
+    var mountStatusUnknown: Bool { !observationsCurrent || volumes.contains { $0.access == .unresolved } }
 }
 
 struct VolumePresentation: Identifiable, Equatable, Sendable {
@@ -111,8 +114,40 @@ struct VolumePresentation: Identifiable, Equatable, Sendable {
     let name: String
     let filesystem: String
     let filesystemKind: FilesystemKind
-    let isReadOnly: Bool
-    let mountPath: String?
+    let access: Access
+
+    /// Store display facts only. Neither the sidebar nor a fixture can
+    /// manufacture a mount capability from a displayed path.
+    enum Access: Equatable, Sendable {
+        case unresolved, unmounted, mounted(String, MountAccessMode)
+
+        init(_ observation: VolumeAccessObservation) {
+            switch observation {
+            case .unresolved: self = .unresolved
+            case .unmounted: self = .unmounted
+            case .mounted(let mount): self = .mounted(mount.mountPath, mount.accessMode)
+            }
+        }
+    }
+
+    var mountPath: String? {
+        if case .mounted(let path, _) = access { return path }
+        return nil
+    }
+
+    var isReadOnly: Bool {
+        if case .mounted(_, .readOnly) = access { return true }
+        return false
+    }
+
+    var accessDescription: String {
+        switch access {
+        case .unresolved: String(localized: "Status unknown")
+        case .unmounted: String(localized: "Not mounted")
+        case .mounted(_, .readOnly): String(localized: "Read-only")
+        case .mounted(_, .readWrite): String(localized: "Writable mount observed")
+        }
+    }
 }
 
 extension ActivityFamily {
@@ -199,6 +234,7 @@ final class AppSession: Equatable {
     @ObservationIgnored private var pendingEjectRecovery: Task<Void, Never>?
     @ObservationIgnored private var pendingVolumeRecovery: Task<Void, Never>?
     @ObservationIgnored private var discoveryTask: Task<Void, Never>?
+    private var manualRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var finderTask: Task<Void, Never>?
     @ObservationIgnored private var fixtureFinderWaiter: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var backupLoadTask: Task<Void, Never>?
@@ -337,7 +373,7 @@ final class AppSession: Equatable {
             return bootMedia.blocksDiskOperations || backgroundFileJobRunning
         }
         operations.nativeOperationPending = { [weak self] in
-            guard let self else { return true }
+            guard let self, !isClosing else { return true }
             return toolDevices.isInspectingHealth || driveHealth.blocksDiskOperations || bootMedia.blocksDiskOperations || existingMounts.blocksDiskOperations || bitlocker.blocksDiskOperations || ejectReview != nil || volumeOperation != nil || pendingEjectRecovery != nil || pendingVolumeRecovery != nil
         }
         existingMounts.copyValidationBlocked = { [weak self] in
@@ -450,6 +486,7 @@ final class AppSession: Equatable {
     }
 
     func start() {
+        guard !isClosing else { return }
         if let observation = fixtureLaunchObservation {
             fixtureLaunchObservation = observation.recordingStart()
         }
@@ -468,8 +505,38 @@ final class AppSession: Equatable {
         discoveryTask = Task { [weak self] in await self?.observeDevices() }
     }
 
+    var canRefreshDevices: Bool { !isClosing && !isFixture && manualRefreshTask == nil }
+
+    func refreshDevices() {
+        guard canRefreshDevices else { return }
+        // The observer is the only publisher. A task returning after a
+        // disconnect must never replace a newer streamed invalidation.
+        manualRefreshTask = Task { [weak self, catalog] in
+            defer { self?.manualRefreshTask = nil }
+            guard !Task.isCancelled else { return }
+            _ = await catalog.refreshForUser()
+        }
+        // observeDevices refreshes helper-owned catalogs upon delivery.
+        // Do not run automatic arrival rules twice for a single request.
+    }
+
     func existingMountTarget(for volumeID: String) -> ExistingMountTarget? {
-        existingMounts.targets.first { CatalogPresentation.selectionID($0.disk.identity) == volumeID }
+        guard !isClosing, let snapshot = currentCatalog,
+              let node = snapshot.disks.first(where: { CatalogPresentation.selectionID($0.identity) == volumeID }),
+              VolumeAccessObservation.resolve(node, in: snapshot) != .unresolved else { return nil }
+        // The helper usually has an independent epoch. A matching BSD name
+        // or label cannot bind a helper operation to a native selection.
+        let matches = existingMounts.targets.filter { $0.disk.identity == node.identity }
+        guard matches.count == 1, let target = matches.first,
+              target.disk.volume?.filesystem == node.volume?.filesystem,
+              target.disk.volume?.mount == node.volume?.mount else { return nil }
+        return target
+    }
+
+    func mountExisting(_ target: ExistingMountTarget, for volumeID: String) {
+        guard existingMountTarget(for: volumeID)?.disk.identity == target.disk.identity,
+              existingMounts.canMount(target) else { return }
+        existingMounts.mount(target)
     }
 
     private func finderRoute(for mount: MountIdentity) -> FinderTargetObservation.Route? {
@@ -626,11 +693,11 @@ final class AppSession: Equatable {
     }
 
     func observeDevices() async {
-        guard !isFixture else { return }
+        guard !isFixture, !isClosing else { return }
         let snapshots = await catalog.snapshots()
         for await snapshot in snapshots {
             guard !Task.isCancelled else { break }
-            if snapshot.revision == 0 { continue }
+            if isClosing || snapshot.revision == 0 { continue }
             currentCatalog = snapshot
             operations.revalidateDeviceSelection(in: snapshot)
             // Notification gaps or changing topology revoke admission before a full reprobe completes.
@@ -645,10 +712,13 @@ final class AppSession: Equatable {
             // The helper namespace is independent. Observe its exact OS attachment instead of
             // replacing its authority with an advisory discovery identity or an empty native list.
             await operations.revalidateCopyDestination(checkHelper: false)
+            guard !isClosing, !Task.isCancelled else { continue }
             let messages = await catalog.diagnostics()
             // Initial DA appearance notifications invalidate an empty catalog before its
             // first probe completes. Keep the loading state until observations or a failure arrive.
-            if await catalog.hasCompletedObservation(through: snapshot.revision) { isLoading = false }
+            let completed = await catalog.hasCompletedObservation(through: snapshot.revision)
+            guard !isClosing, !Task.isCancelled else { continue }
+            if completed { isLoading = false }
             discoveryError = snapshot.disks.isEmpty && !messages.isEmpty
                 ? "Device information could not be read. No disk operations were attempted. Check system access permissions and reconnect the device."
                 : nil
@@ -679,6 +749,7 @@ final class AppSession: Equatable {
 
     func prepareToQuit() async {
         isClosing = true
+        manualRefreshTask?.cancel()
         driveHealth.stop()
         transfers.beginClosing()
         backups.beginClosing()
@@ -712,6 +783,7 @@ final class AppSession: Equatable {
         mountRegistry.update([])
         discoveryTask?.cancel()
         await catalog.stop()
+        await manualRefreshTask?.value
         await discoveryTask?.value
         discoveryTask = nil
     }
@@ -738,14 +810,20 @@ final class AppSession: Equatable {
         return canEjectDevice(selectedDevice.id)
     }
 
+    private var canRequestNativeOperation: Bool {
+        !isClosing && !operations.isBusy && !operations.hasUnresolvedOperation &&
+            !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations &&
+            !backgroundFileJobRunning && !bootMedia.blocksDiskOperations
+    }
+
     func canEjectDevice(_ deviceID: String) -> Bool {
-        guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backgroundFileJobRunning && !bootMedia.blocksDiskOperations else { return false }
+        guard canRequestNativeOperation else { return false }
         guard DiskEjector.unavailableReason.isEmpty else { return false }
         guard !isFixture, ejectReview?.isRunning != true, pendingEjectRecovery == nil,
               volumeOperation == nil, pendingVolumeRecovery == nil,
               let snapshot = currentCatalog,
               let node = snapshot.disks.first(where: { CatalogPresentation.selectionID($0.identity) == deviceID }) else { return false }
-        return EligibilityPolicy.evaluateEject(target: node.identity, in: snapshot).isEligible
+        return NativeActionReview(node.identity, action: .eject, in: snapshot) != nil
     }
 
     private var selectedIdentity: DiskIdentity? {
@@ -786,13 +864,15 @@ final class AppSession: Equatable {
         let admission = transfers.readiness(for: nil)
         if admission != .chooseVolume { return admission }
         guard let volume = devices.lazy.flatMap(\.volumes).first(where: { $0.id == volumeID }) else { return .staleMount }
+        guard !isClosing, volume.access != .unresolved else { return .staleMount }
         guard let snapshot = currentCatalog else {
             return volume.mountPath == nil ? .notMounted : volume.isReadOnly ? .readOnly : .staleMount
         }
         guard snapshot.observationsCurrent, let node = snapshot.disks.first(where: {
             CatalogPresentation.selectionID($0.identity) == volumeID
         }) else { return .staleMount }
-        guard let mount = node.volume?.mount else { return .notMounted }
+        let observed = VolumeAccessObservation.resolve(node, in: snapshot)
+        guard let mount = observed.mount else { return observed == .unmounted ? .notMounted : .staleMount }
         let decision = CopyDestinationPolicy.evaluate(mount: mount, in: snapshot)
         if !decision.reasons.isDisjoint(with: [.internalMedia, .protectedStorage, .invalidGraph, .unsupportedTopology, .incompleteTopology]) {
             return .protectedStorage
@@ -824,24 +904,23 @@ final class AppSession: Equatable {
     }
 
     func canMountSelectedVolume(access: MountAccessMode) -> Bool {
-        guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backgroundFileJobRunning && !bootMedia.blocksDiskOperations else { return false }
+        guard canRequestNativeOperation else { return false }
         guard DiskMountService.unavailableReason.isEmpty else { return false }
         guard !isFixture, ejectReview == nil, volumeOperation?.isRunning != true,
               pendingEjectRecovery == nil, pendingVolumeRecovery == nil,
-              let node = selectedVolumeNode, let volume = node.volume, volume.mount == nil,
-              let snapshot = currentCatalog,
+              let node = selectedVolumeNode, let volume = node.volume, let snapshot = currentCatalog,
               [.fat12, .fat16, .fat32, .exfat, .apfs, .apfsCaseSensitive, .hfsPlusJournaled, .hfsPlusCaseSensitive].contains(volume.filesystem)
         else { return false }
-        return EligibilityPolicy.evaluateMount(target: node.identity, access: access, in: snapshot).isEligible
+        return NativeActionReview(node.identity, action: .mount(access), in: snapshot) != nil
     }
 
     var canUnmountSelectedVolume: Bool {
-        guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backgroundFileJobRunning && !bootMedia.blocksDiskOperations else { return false }
+        guard canRequestNativeOperation else { return false }
         guard DiskMountService.unavailableReason.isEmpty else { return false }
         guard !isFixture, ejectReview == nil, volumeOperation?.isRunning != true,
               pendingEjectRecovery == nil, pendingVolumeRecovery == nil,
               let node = selectedVolumeNode, let snapshot = currentCatalog else { return false }
-        return EligibilityPolicy.evaluateUnmount(target: node.identity, in: snapshot).isEligible
+        return NativeActionReview(node.identity, action: .unmount, in: snapshot) != nil
     }
 
     var nativeOperationUnavailableReason: String? {
@@ -854,16 +933,23 @@ final class AppSession: Equatable {
         case .mountWritable: canMountSelectedVolume(access: .readWrite)
         case .unmount: canUnmountSelectedVolume
         }
-        guard available, let node = selectedVolumeNode, let volume = selectedVolume else { return }
+        let action: NativeActionReview.Action = switch operation {
+        case .mountReadOnly: .mount(.readOnly)
+        case .mountWritable: .mount(.readWrite)
+        case .unmount: .unmount
+        }
+        guard available, let node = selectedVolumeNode, let volume = selectedVolume,
+              let snapshot = currentCatalog,
+              let review = NativeActionReview(node.identity, action: action, in: snapshot) else { return }
         volumeOperation = VolumeOperationModel(volume: volume, kind: operation, hasActiveCopy: { [weak self] in
             guard let mount = self?.transfers.activeMount else { return false }
             return mount.disk == node.identity
         }) { [weak self] in
             guard let self else { return .refused("The app session ended before the request began.") }
-            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backgroundFileJobRunning && !bootMedia.blocksDiskOperations else {
-                return .refused(String(localized: "A helper-owned operation must finish or be reconciled before a native disk request can begin."))
+            guard canRequestNativeOperation, !Task.isCancelled else {
+                return .refused(String(localized: "The volume is no longer available for this request. Check active operations and try again."))
             }
-            guard currentCatalog?.disk(id: node.id)?.identity == node.identity,
+            guard selectedVolume?.id == volume.id, review.isCurrent(in: currentCatalog),
                   devices.lazy.flatMap(\.volumes).first(where: { $0.id == volume.id }) == volume else {
                 return .refused("The selected volume changed. Inspect it and create a new request.")
             }
@@ -873,11 +959,12 @@ final class AppSession: Equatable {
             if transfers.activeMount?.disk == node.identity {
                 await transfers.cancelAndWait()
             }
-            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backgroundFileJobRunning && !bootMedia.blocksDiskOperations else {
+            guard canRequestNativeOperation, !Task.isCancelled, selectedVolume?.id == volume.id,
+                  review.isCurrent(in: currentCatalog) else {
                 transfers.blockedVolumes.remove(node.identity)
                 backups.blockedVolumes.remove(node.identity)
                 recovery.blockedVolumes.remove(node.identity)
-                return .refused(String(localized: "A helper-owned operation began while copies were finishing. The native disk request was not sent."))
+                return .refused(String(localized: "The volume or its availability changed while copies finished. Review the volume again."))
             }
             let outcome: VolumeOperationOutcome
             switch operation {
@@ -915,15 +1002,17 @@ final class AppSession: Equatable {
     }
 
     func reviewEject() {
-        guard canEjectSelectedDevice, let device = selectedDevice, let identity = selectedIdentity else { return }
+        guard canEjectSelectedDevice, let device = selectedDevice, let identity = selectedIdentity,
+              let snapshot = currentCatalog,
+              let review = NativeActionReview(identity, action: .eject, in: snapshot) else { return }
         ejectReview = EjectReviewModel(device: device, hasActiveCopy: { [weak self] in
             self?.transfers.activePhysicalDisk == identity
         }) { [weak self] in
             guard let self else { return .refused("The app session ended before ejection began.") }
-            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backgroundFileJobRunning && !bootMedia.blocksDiskOperations else {
-                return .refused(String(localized: "A helper-owned operation must finish or be reconciled before native eject can begin."))
+            guard canRequestNativeOperation, !Task.isCancelled else {
+                return .refused(String(localized: "The device is no longer available for eject. Check active operations and try again."))
             }
-            guard currentCatalog?.disk(id: identity.attachmentID)?.identity == identity,
+            guard selectedIdentity == identity, review.isCurrent(in: currentCatalog),
                   devices.first(where: { $0.id == device.id }) == device else {
                 return .refused("The device or its volumes changed. Inspect it and review eject again.")
             }
@@ -933,11 +1022,12 @@ final class AppSession: Equatable {
             if transfers.activePhysicalDisk == identity {
                 await transfers.cancelAndWait()
             }
-            guard !operations.isBusy, !operations.hasUnresolvedOperation, !existingMounts.blocksDiskOperations && !bitlocker.blocksDiskOperations, !backgroundFileJobRunning && !bootMedia.blocksDiskOperations else {
+            guard canRequestNativeOperation, !Task.isCancelled, selectedIdentity == identity,
+                  review.isCurrent(in: currentCatalog) else {
                 transfers.blockedPhysicalDisks.remove(identity)
                 backups.blockedPhysicalDisks.remove(identity)
                 recovery.blockedPhysicalDisks.remove(identity)
-                return .refused(String(localized: "A helper-owned operation began while copies were finishing. Native eject was not requested."))
+                return .refused(String(localized: "The device or its availability changed while copies finished. Review eject again."))
             }
             let result = await ejector.eject(identity)
             if case .outcomeUnknown = result {
@@ -1173,9 +1263,9 @@ final class AppSession: Equatable {
             updateDevices([])
             return
         }
-        let archive = VolumePresentation(id: "fixture-volume-1", name: "Archive", filesystem: "NTFS", filesystemKind: .ntfs, isReadOnly: true, mountPath: "/Volumes/Fixture Archive")
+        let archive = VolumePresentation(id: "fixture-volume-1", name: "Archive", filesystem: "NTFS", filesystemKind: .ntfs, access: .mounted("/Volumes/Fixture Archive", .readOnly))
         let external = DevicePresentation(id: "fixture-attachment-1-generation-1", name: "Portable SSD", locator: "Fixture A", sizeBytes: 1_000_000_000_000, transport: "USB", isProtected: false, restriction: nil, volumes: [archive])
-        let second = DevicePresentation(id: "fixture-attachment-2-generation-1", name: "Portable SSD", locator: "Fixture B", sizeBytes: 500_000_000_000, transport: "USB", isProtected: false, restriction: nil, volumes: [VolumePresentation(id: "fixture-volume-2", name: "Travel", filesystem: "exFAT", filesystemKind: .exfat, isReadOnly: false, mountPath: nil)])
+        let second = DevicePresentation(id: "fixture-attachment-2-generation-1", name: "Portable SSD", locator: "Fixture B", sizeBytes: 500_000_000_000, transport: "USB", isProtected: false, restriction: nil, volumes: [VolumePresentation(id: "fixture-volume-2", name: "Travel", filesystem: "exFAT", filesystemKind: .exfat, access: .unmounted)])
         let system = DevicePresentation(id: "fixture-system-generation-1", name: "Internal Storage", locator: "Fixture system disk", sizeBytes: 1_000_000_000_000, transport: nil, isProtected: true, restriction: "Internal and startup storage is protected. Disk operations are unavailable.", volumes: [])
         updateDevices(name == "readOnly" ? [external] : [external, second, system])
         if name == "readOnly" { selection = .volume(external.id, archive.id) }
@@ -1191,7 +1281,7 @@ final class AppSession: Equatable {
         }
         if name == "mountReadOnlySuccess" || name == "mountAccessMismatch" || name == "unmountSuccess" {
             let nativeVolume = VolumePresentation(id: "fixture-native-volume", name: "Travel", filesystem: "exFAT", filesystemKind: .exfat,
-                                                 isReadOnly: false, mountPath: name == "unmountSuccess" ? "/Volumes/Fixture Travel" : nil)
+                                                 access: name == "unmountSuccess" ? .mounted("/Volumes/Fixture Travel", .readWrite) : .unmounted)
             let nativeDevice = DevicePresentation(id: "fixture-native-attachment", name: "Travel Drive", locator: "Fixture C",
                 sizeBytes: 64_000_000_000, transport: "USB", isProtected: false, restriction: nil, volumes: [nativeVolume])
             updateDevices([nativeDevice])

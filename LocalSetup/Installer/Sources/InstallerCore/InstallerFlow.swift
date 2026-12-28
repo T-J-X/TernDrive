@@ -31,28 +31,37 @@ public enum InstallerPhase: Sendable, Equatable {
         guard !isBusy else { return }
         isBusy = true; canCancel = true; cancellationRequested = false
         var previous: InstalledApplication?, stage: StagedInstallerPackage?, unregistered = false
-        var packageInstalled = false
         defer { isBusy = false; canCancel = false; changed?() }
         do {
             guard let binding else { throw InstallerFailure.noPayload }
             guard binding.isValid else { throw InstallerFailure.invalidPayload }
             update(.checking("Checking the signed installer and its complete package…"))
+            try cancellationBoundary()
             let prepared = try await service.stage(binding)
             stage = prepared; logURL = prepared.log
             try cancellationBoundary()
             previous = try await service.installedApplication()
+            try cancellationBoundary()
             update(.checking("Asking TernDrive to close normally…"))
+            try cancellationBoundary()
             try await service.quitApplication(expected: previous)
             try cancellationBoundary()
             if let previous {
                 update(.checking("Checking that the helper has no active operations or mounted filesystems…"))
-                unregistered = try await service.unregister(expected: previous, stage: prepared)
+                try cancellationBoundary()
+                do {
+                    unregistered = try await service.unregister(expected: previous, stage: prepared)
+                } catch is CancellationError {
+                    // The setup process may still be running. A lost result cannot
+                    // authorize a second registration request or replacement.
+                    update(.cancelled("The package was not installed. The helper registration status is unknown. Wait for setup to finish, then check TernDrive before retrying."))
+                    return
+                }
             }
             try cancellationBoundary()
             canCancel = false
             update(.installing)
             try await service.install(stage: prepared, binding: binding)
-            packageInstalled = true
             update(.verifying)
             try await service.verifyInstalled(binding)
             let readiness: InstalledHelperReadiness
@@ -67,14 +76,18 @@ public enum InstallerPhase: Sendable, Equatable {
             update(.installed(readiness, attention))
         } catch {
             let failure = error as? InstallerFailure
-            if error is CancellationError || failure == .administratorCancelled {
+            // Once the package request starts, only an explicit denial from the
+            // administrator dialog establishes that replacement did not begin.
+            if (canCancel && error is CancellationError) || (phase == .installing && failure == .administratorCancelled) {
                 var restoration: String?
-                if unregistered, !packageInstalled, let previous, let stage {
+                if unregistered, let previous, let stage {
                     update(.checking("Restoring the previous app’s helper registration…"))
                     do { try await service.restoreRegistration(expected: previous, stage: stage) }
                     catch { restoration = "The previous helper registration could not be confirmed. Open TernDrive to review helper setup and approve it if requested." }
                 }
                 update(.cancelled(restoration))
+            } else if error is CancellationError || failure == .administratorCancelled || (!canCancel && failure == .needsEject) {
+                update(.failed("Installation could not be verified. Review the installer log before retrying."))
             } else if failure == .needsEject {
                 update(.needsEject)
             } else {
@@ -100,6 +113,7 @@ public enum InstallerPhase: Sendable, Equatable {
     }
 
     private func cancellationBoundary() throws {
+        try Task.checkCancellation()
         if cancellationRequested { throw CancellationError() }
     }
     private func update(_ value: InstallerPhase) { phase = value; changed?() }

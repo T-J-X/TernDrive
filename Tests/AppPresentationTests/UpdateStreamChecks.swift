@@ -6,6 +6,11 @@ import Testing
 @testable import TernDrive
 
 @Suite struct UpdateStreamChecks {
+    // RFC 8032 §7.1 test 2, also in Tests/Release/test_release.py. Only the
+    // encoding is exercised here. These values do not authenticate any release.
+    private static let publicKey = "PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw="
+    private static let signature = "kqAJqfDUyrhyDoILX2QlQKKye1QWUD+Ps3YiI+vbadoIWsHkPhWZbkWPNhPQ8R2MOHsurrQwKu6wDSkWErsMAA=="
+
     @Test func appcastParsingExtractsAllFields() throws {
         let sampleXML = """
         <?xml version="1.0" encoding="utf-8"?>
@@ -17,10 +22,11 @@ import Testing
               <title>TernDrive 1.0.1</title>
               <pubDate>2026-10-20T12:00:00Z</pubDate>
               <sparkle:releaseNotesLink>https://github.com/terry/TernDrive/releases/tag/v1.0.1</sparkle:releaseNotesLink>
-              <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+              <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
               <enclosure url="https://github.com/terry/TernDrive/releases/download/v1.0.1/TernDrive-1.0.1-build-9.pkg"
                          sparkle:version="9"
                          sparkle:shortVersionString="1.0.1"
+                         sparkle:edSignature="\(Self.signature)"
                          length="52428800"
                          type="application/octet-stream" />
             </item>
@@ -39,7 +45,7 @@ import Testing
         #expect(item.version == "9")
         #expect(item.releaseNotesURL?.absoluteString == "https://github.com/terry/TernDrive/releases/tag/v1.0.1")
         #expect(item.downloadURL?.absoluteString == "https://github.com/terry/TernDrive/releases/download/v1.0.1/TernDrive-1.0.1-build-9.pkg")
-        #expect(item.minimumSystemVersion == "26.0")
+        #expect(item.minimumSystemVersion == "27.0")
     }
 
     @Test func versionComparisonCorrectlyDetectsUpdates() {
@@ -62,6 +68,7 @@ import Testing
 
     private static let feed = "https://raw.githubusercontent.com/terry/TernDrive/main/appcast.xml"
     private static let releases = "https://github.com/terry/TernDrive/releases"
+    private static let minimumHost = OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0)
     private static let system = OperatingSystemVersion(majorVersion: 27, minorVersion: 1, patchVersion: 2)
 
     private static func channel(_ items: String) -> String {
@@ -71,15 +78,18 @@ import Testing
         """
     }
 
-    private static func item(_ version: String = "1.0.1", _ build: String = "12", minimum: String = "27.0") -> String {
-        """
+    private static func item(_ version: String = "1.0.1", _ build: String = "12", minimum: String = "27.0",
+                             filename: String? = nil) -> String {
+        let asset = filename ?? "TernDrive-\(version).dmg"
+        return """
         <item><title>TernDrive \(version)</title>
         <pubDate>Sun, 18 Oct 2026 18:32:41 +0000</pubDate>
         <sparkle:version>\(build)</sparkle:version>
         <sparkle:shortVersionString>\(version)</sparkle:shortVersionString>
         <sparkle:minimumSystemVersion>\(minimum)</sparkle:minimumSystemVersion>
-        <enclosure url="\(releases)/download/v\(version)/TernDrive-\(version).dmg"
+        <enclosure url="\(releases)/download/v\(version)/\(asset)"
            sparkle:version="\(build)" sparkle:shortVersionString="\(version)"
+           sparkle:edSignature="\(signature)"
            length="40052238" type="application/octet-stream"/>
         </item>
         """
@@ -106,7 +116,9 @@ import Testing
     @Test func selectionUsesHighestCompatibleVersionRegardlessOfFeedOrder() throws {
         let listing = [
             Self.item("4", "1", minimum: "27.1.3"), Self.item("1.1", "2"),
-            Self.item("1.10", "4"), Self.item("1.10", "15", minimum: "27.1.2"), Self.item("1.3", "8"),
+            Self.item("1.10", "4", filename: "TernDrive-1.10-build-4.pkg"),
+            Self.item("1.10", "15", minimum: "27.1.2", filename: "TernDrive-1.10-build-15.pkg"),
+            Self.item("1.3", "8"),
         ]
         for items in [listing, Array(listing.reversed())] {
             let releases = try Self.parse(Self.channel(items.joined()))
@@ -115,6 +127,12 @@ import Testing
             )
             #expect(best?.shortVersionString == "1.10")
             #expect(best?.version == "15")
+            #expect(best?.downloadURL?.lastPathComponent == "TernDrive-1.10-build-15.pkg")
+            let olderHost = try AppcastItem.latestCompatible(
+                in: releases, currentShort: "1.0.0", currentBuild: "11", system: Self.minimumHost
+            )
+            #expect(olderHost?.version == "4")
+            #expect(olderHost?.downloadURL?.lastPathComponent == "TernDrive-1.10-build-4.pkg")
             #expect(try AppcastItem.latestCompatible(
                 in: releases, currentShort: "1.10", currentBuild: "15", system: Self.system
             ) == nil)
@@ -152,12 +170,18 @@ import Testing
             ("</sparkle:version>", "</sparkle:version><sparkle:version>12</sparkle:version>"),
             (">12<", "><title>12</title><"),
             ("<sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>", ""),
+            (">12<", "> 12<"),
+            (">1.0.1<", ">1.0.1 <"),
+            (">27.0<", "> 27.0<"),
             (">27.0<", ">27.0-beta<"),
+            (">27.0<", ">26.99.99<"),
             ("<item>", "<item xmlns:sparkle=\"urn:wrong\">"),
             ("<item>", "<item><item/>"),
             ("</item>", "<enclosure/></item>"),
             ("length=\"40052238\"", "length=\"+123\""),
             ("length=\"40052238\"", "length=\"0\""),
+            ("length=\"40052238\"", "length=\"040052238\""),
+            ("length=\"40052238\"", "length=\"18446744073709551616\""),
             ("</item>", "<sparkle:releaseNotesLink>file:///invalid</sparkle:releaseNotesLink></item>"),
             ("</item>", "<sparkle:releaseNotesLink>https://elsewhere.invalid/</sparkle:releaseNotesLink></item>"),
             (Self.releases, "https://github.com/another/TernDrive/releases"),
@@ -171,6 +195,30 @@ import Testing
             #expect(throws: (any Error).self, "Mutation of \(key)") {
                 try Self.parse(Self.channel(changed))
             }
+        }
+    }
+
+    @Test func rejectsMissingMalformedOrEmptySignatureBytesInAnyItem() throws {
+        let attribute = "sparkle:edSignature=\"\(Self.signature)\""
+        let malformed = [
+            "", Self.publicKey, Data(repeating: 0, count: 64).base64EncodedString(),
+            "eddsa-sha256-" + String(repeating: "a", count: 64),
+            String(Self.signature.dropLast(2)), String(Self.signature.dropLast(3)) + "B==",
+            " " + Self.signature
+        ]
+        for replacement in [""] + malformed.map({ "sparkle:edSignature=\"\($0)\"" }) {
+            let invalid = Self.item("2", "13").replacingOccurrences(of: attribute, with: replacement)
+            #expect(invalid != Self.item("2", "13"))
+            #expect(throws: (any Error).self) { try Self.parse(Self.channel(Self.item() + invalid)) }
+        }
+    }
+
+    @Test func requiresOneExactLinkOnTheConfiguredChannel() throws {
+        let good = Self.channel(Self.item())
+        let link = "<link>\(Self.feed)</link>"
+        for replacement in ["", link + link, "<link> \(Self.feed)</link>", "<link>\(Self.feed)?other</link>"] {
+            let invalid = good.replacingOccurrences(of: link, with: replacement)
+            #expect(throws: (any Error).self) { try Self.parse(invalid) }
         }
     }
 
@@ -206,6 +254,87 @@ private actor LocalAppcasts {
 }
 
 extension UpdateStreamChecks {
+    private static func configuration() -> [String: Any] {
+        ["SUFeedURL": feed, "SUPublicEDKey": publicKey, "LSMinimumSystemVersion": "27.0",
+         "SUEnableAutomaticChecks": false,
+         "SUAllowsAutomaticUpdates": false, "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "11"]
+    }
+
+    @Test @MainActor func installedChannelCanOnlyCheckItsConfiguredFeedByRequest() async throws {
+        let feed = try #require(URL(string: Self.feed))
+        for requested in [nil, feed] {
+            let manager = UpdateManager(configuration: Self.configuration(), requestedURL: requested,
+                                        system: Self.system) { source in
+                #expect(source.feed.absoluteString == Self.feed)
+                return Data(Self.channel(Self.item()).utf8)
+            }
+            #expect(manager.hasConfiguredUpdates)
+            #expect(manager.checkForUpdates(userInitiated: false) == nil)
+            #expect(manager.lastCheckedDate == nil && manager.releasePage == nil)
+            await manager.checkForUpdates()?.value
+            #expect(manager.availableUpdate?.version == "12")
+            #expect(manager.releasePage?.absoluteString == Self.releases)
+        }
+    }
+
+    @Test @MainActor func missingOrInconsistentInstallationInputsNeverReachTheLoader() async throws {
+        let alternate = try #require(URL(string: Self.feed.replacingOccurrences(of: "/terry/", with: "/other/")))
+        let valid = Self.configuration()
+        var invalid: [[String: Any]] = []
+        for key in ["SUFeedURL", "SUPublicEDKey", "SUEnableAutomaticChecks", "SUAllowsAutomaticUpdates", "LSMinimumSystemVersion"] {
+            var missing = valid
+            missing[key] = nil
+            invalid.append(missing)
+        }
+        for key in ["SUEnableAutomaticChecks", "SUAllowsAutomaticUpdates"] {
+            for value in [true, "false", NSNumber(value: 0)] as [Any] {
+                var changed = valid
+                changed[key] = value
+                invalid.append(changed)
+            }
+        }
+        for value in ["", Self.signature, Data(repeating: 0, count: 32).base64EncodedString(),
+                      String(Self.publicKey.dropLast(2)) + "x=", Self.publicKey + " "] {
+            var changed = valid
+            changed["SUPublicEDKey"] = value
+            invalid.append(changed)
+        }
+        for value in ["26.0", "28.0", "$(MACOSX_DEPLOYMENT_TARGET)", "27.00"] {
+            var changed = valid
+            changed["LSMinimumSystemVersion"] = value
+            invalid.append(changed)
+        }
+        for value in [Self.feed + "?release=1", "https://unrelated.invalid/TernDrive/main/appcast.xml"] {
+            var changed = valid
+            changed["SUFeedURL"] = value
+            invalid.append(changed)
+        }
+        let cases = invalid.map { ($0, Optional<URL>.none) } + [(valid, alternate)]
+        for (configuration, requested) in cases {
+            let manager = UpdateManager(configuration: configuration, requestedURL: requested, system: Self.system) { _ in
+                Issue.record("Invalid installation configuration reached the loader")
+                return Data()
+            }
+            #expect(!manager.hasConfiguredUpdates)
+            await manager.checkForUpdates()?.value
+            #expect(manager.statusMessage?.contains("configuration") == true)
+            #expect(manager.lastCheckedDate == nil && manager.releasePage == nil)
+            #expect(manager.availableUpdate == nil && !manager.showUpdateAlert)
+        }
+    }
+
+    @Test @MainActor func systemBelowTheBuildMinimumNeverReachesTheLoader() async {
+        let manager = UpdateManager(configuration: Self.configuration(), requestedURL: nil,
+                                    system: .init(majorVersion: 26, minorVersion: 9, patchVersion: 9)) { _ in
+            Issue.record("An unsupported host must not request the release feed")
+            return Data()
+        }
+        #expect(!manager.hasConfiguredUpdates)
+        await manager.checkForUpdates()?.value
+        #expect(manager.availableUpdate == nil && manager.lastCheckedDate == nil)
+        #expect(!manager.showUpdateAlert && manager.releasePage == nil)
+    }
+
     @Test func onlyConfiguredReleaseListingAndDirectFeedResponseAreEligible() throws {
         let source = try #require(UpdateSource(URL(string: Self.feed)))
         #expect(source.releases.absoluteString == Self.releases)
@@ -241,6 +370,56 @@ extension UpdateStreamChecks {
         await #expect(throws: (any Error).self) { try await UpdateCheck.readBounded(oversized) }
     }
 
+    @Test @MainActor func oneEnclosureCannotAdvertiseDifferentBuildsOrCompatibility() async throws {
+        let source = try #require(UpdateSource(URL(string: Self.feed)))
+        for asset in ["TernDrive-1.10.dmg", "TernDrive-1.10.pkg"] {
+            let first = Self.item("1.10", "4", filename: asset)
+            let second = Self.item("1.10", "15", minimum: "27.1.2", filename: asset)
+            for order in [first + second, second + first] {
+                let conflicting = Self.channel(order)
+                #expect(throws: (any Error).self) { try Self.parse(conflicting) }
+                for host in [Self.minimumHost, Self.system] {
+                    let local = LocalAppcasts([Self.channel(Self.item()), conflicting])
+                    let check = UpdateCheck(source: source, currentShort: "1", currentBuild: "11",
+                                            system: host, load: { _ in try await local.next() })
+                    let manager = UpdateManager(check: check, isHomebrewManaged: true)
+                    #expect(manager.homebrewCommand == nil)
+                    await manager.checkForUpdates()?.value
+                    let lastSuccess = try #require(manager.lastCheckedDate)
+                    #expect(manager.availableUpdate?.version == "12")
+                    #expect(manager.homebrewCommand == "brew upgrade --cask terndrive")
+                    let retry = manager.checkForUpdates()
+                    #expect(manager.homebrewCommand == nil && manager.releasePage == nil)
+                    #expect(!manager.showUpdateAlert && manager.availableUpdate == nil)
+                    await retry?.value
+                    #expect(manager.statusMessage?.contains("invalid") == true)
+                    #expect(manager.lastCheckedDate == lastSuccess && !manager.isCheckingForUpdates)
+                    #expect(!manager.showUpdateAlert && manager.availableUpdate == nil)
+                    #expect(manager.homebrewCommand == nil && manager.releasePage == nil)
+                }
+            }
+        }
+    }
+
+    @Test @MainActor func settingsChecksRetainTheActionWithoutQueuingAMainWindowAlert() async throws {
+        for homebrew in [false, true] {
+            let local = LocalAppcasts([Self.channel(Self.item()), Self.channel(Self.item()), Self.channel("<item>")])
+            let manager = UpdateManager(check: UpdateCheck(
+                source: UpdateSource(URL(string: Self.feed)), currentShort: "1", currentBuild: "11",
+                system: Self.system, load: { _ in try await local.next() }
+            ), isHomebrewManaged: homebrew)
+            await manager.checkForUpdates()?.value
+            #expect(manager.showUpdateAlert)
+            let manual = manager.checkForUpdates(presentAlert: false)
+            #expect(!manager.showUpdateAlert && manager.releasePage == nil)
+            await manual?.value
+            #expect(!manager.showUpdateAlert && manager.releasePage?.absoluteString == Self.releases)
+            #expect((manager.homebrewCommand != nil) == homebrew)
+            await manager.checkForUpdates(presentAlert: false)?.value
+            #expect(!manager.showUpdateAlert && manager.releasePage == nil && manager.homebrewCommand == nil)
+        }
+    }
+
     @Test @MainActor func managerDropsStaleLinksAndAlertsAcrossChecks() async throws {
         let local = LocalAppcasts([
             Self.channel(Self.item()), Self.channel("<item>"), Self.channel(Self.item("4", "5", minimum: "28")),
@@ -258,6 +437,7 @@ extension UpdateStreamChecks {
         #expect(manager.showUpdateAlert)
         #expect(manager.availableUpdate?.version == "12")
         #expect(manager.releasePage?.absoluteString == Self.releases)
+        #expect(manager.homebrewCommand == nil)
         let lastSuccess = try #require(manager.lastCheckedDate)
 
         let malformed = manager.checkForUpdates()
@@ -274,9 +454,11 @@ extension UpdateStreamChecks {
         #expect(!manager.showUpdateAlert)
         #expect(manager.releasePage == nil)
 
-        await manager.checkForUpdates(userInitiated: false)?.value
+        #expect(manager.checkForUpdates(userInitiated: false) == nil)
+        #expect(manager.availableUpdate == nil && !manager.showUpdateAlert)
+        await manager.checkForUpdates()?.value
         #expect(manager.availableUpdate?.version == "13")
-        #expect(!manager.showUpdateAlert)
+        #expect(manager.showUpdateAlert)
     }
 
     @Test @MainActor func fixturesAndBadConfigurationNeverStartARequest() async throws {

@@ -209,8 +209,9 @@ struct BackupRunBinding: Equatable, Sendable { let runID: UUID; let jobID: UUID 
             verifiedUnchangedFiles: unchanged, bytesCopied: bytes, examinedFiles: examined,
             excludedPrivateDirectories: excluded, issues: issues, issueCount: issueCount,
             warnings: warnings, warningCount: warningCount, cancelled: cancelled,
-            manifestURL: URL(fileURLWithPath: "/fixture-only/\(sensitive)/manifest"),
-            backupDirectory: URL(fileURLWithPath: "/fixture-only/\(sensitive)/backup"), directoryIdentity: FileIdentity(stat()))
+            manifestURL: URL(filePath: "/fixture-only/\(sensitive)/manifest", directoryHint: .notDirectory),
+            backupDirectory: URL(filePath: "/fixture-only/\(sensitive)/backup", directoryHint: .isDirectory),
+            directoryIdentity: FileIdentity(stat()))
     }
     static func request(_ binding: BackupRunBinding = BackupRunBinding(runID: UUID(), jobID: UUID())) -> BackupHistoryRecord {
         .request(runID: binding.runID, jobID: binding.jobID, date: date, isSimulation: true)
@@ -458,7 +459,7 @@ struct BackupRunBinding: Equatable, Sendable { let runID: UUID; let jobID: UUID 
     }
 
     @MainActor static func configure(_ model: BackupsModel) async throws {
-        model.acceptSources(.success([URL(fileURLWithPath: "/fixture-only/FAKE_SOURCE")]))
+        model.acceptSources(.success([URL(filePath: "/fixture-only/FAKE_SOURCE", directoryHint: .isDirectory)]))
         await model.saveJob()
         let choice = TransferDestinationChoice(mount: mount, physicalDisk: disk, label: "FAKE choice", filesystem: .exfat)
         model.updateDestinations([choice]); model.selectedDestinationID = choice.id
@@ -505,7 +506,9 @@ struct BackupRunBinding: Equatable, Sendable { let runID: UUID; let jobID: UUID 
                   let terminal = archive.records.first(where: { $0.id == binding.runID }) else {
                 throw BackupCheckFailure.assertion("lost returned backup facts for \(kind)")
             }
-            let expected: ActivityOutcome = kind == .labelOnly ? .backupFinished : (reply.cancelled ? .cancelled : .partial)
+            let expected: ActivityOutcome = kind == .labelOnly ? .backupFinished : .partial
+            try require(observed.destinationChanged == (kind != .labelOnly),
+                        "a label refresh is distinct from a withdrawn destination")
             try require(cancelling == (kind != .labelOnly) && model.selectedDestinationID == (kind == .labelOnly ? mount.mountID : nil) &&
                 !model.canShowInFinder && observed.registration == nil && probe.calls == 1 && probe.deliveries == 1,
                 "only label refresh preserves selection and no fixture grants Finder access")
@@ -658,7 +661,133 @@ struct BackupRunBinding: Equatable, Sendable { let runID: UUID; let jobID: UUID 
         print("PASS ordinary fixtures/default closed result boundary never execute backup/capture/XPC/I/O")
     }
 
+    /// No AppSession, history store, filesystem observations or backup worker.
+    @MainActor static func interruptionModel(_ probe: BackupReplyProbe) -> BackupsModel {
+        let registry = TransferMountRegistry()
+        let unused = URL(filePath: "/fixture-only/unused", directoryHint: .isDirectory)
+        return BackupsModel(
+            coordinator: TransferCoordinator(receiptDirectory: unused, mountRegistry: registry),
+            backupCoordinator: BackupCoordinator(receiptDirectory: unused, mountRegistry: registry),
+            isFixture: true, fixtureName: "backupHistoryVerified",
+            fixtureResult: { try await probe.run($0, $1, $2) })
+    }
+
+    @MainActor static func interruptedWithoutReceipt() async throws {
+        let cases: [(withdraw: Bool, signal: any Error, failure: BackupHistoryFailure, code: ActivityCode, text: String)] = [
+            (false, CancellationError(), .cancelled, .cancelled, "without a returned receipt"),
+            (false, TransferFailure.cancelled, .cancelled, .cancelled, "without a returned receipt"),
+            (true, CancellationError(), .identityChanged, .identityChanged, "destination changed"),
+            (true, TransferFailure.cancelled, .identityChanged, .identityChanged, "destination changed"),
+            (false, TransferFailure.receiptUnavailable, .receiptUnavailable, .receiptUnavailable, "totals are unknown"),
+            (true, TransferFailure.receiptUnavailable, .receiptUnavailable, .receiptUnavailable, "totals are unknown"),
+            (true, TransferFailure.sourceChanged, .backupBindingRefused, .sourceChanged, "source changed"),
+            (true, BackupFailure.changedSourceRoot, .backupBindingRefused, .sourceChanged, "source folder")
+        ]
+        for sample in cases {
+            let probe = BackupReplyProbe()
+            let model = interruptionModel(probe)
+            var activity: [ActivityRecord] = []
+            model.activityObserver = { activity.append($0) }
+            try await configure(model)
+            let choices = model.destinations
+            model.startBackup()
+            let binding = await probe.wait()
+            if sample.withdraw {
+                model.updateDestinations([])
+                model.updateDestinations(choices)
+                // A newly selected identical row cannot undo the active run's withdrawal.
+                model.selectedDestinationID = mount.mountID
+            } else { model.cancel() }
+            try require(model.isCancelling && model.isRunning, "the original request is draining")
+            await probe.waitForCancellation()
+            try require(probe.finish(.failure(sample.signal)), "one suspended error delivered")
+            await model.waitForCompletion()
+            let saved = model.backupHistory.records.first
+            try require(probe.calls == 1 && probe.deliveries == 1 && !model.isRunning &&
+                        model.receipt == nil && !model.canShowInFinder && model.errorMessage?.contains(sample.text) == true,
+                        "interruption has an accurate reason without invented counts or Finder authority")
+            try require(saved?.id == binding.runID && saved?.jobID == binding.jobID && saved?.isValid == true &&
+                        saved?.phase == .failureObserved && saved?.failure == sample.failure && saved?.summary == nil,
+                        "history records the original failure and no returned totals")
+            let encoded = try JSONEncoder().encode(saved)
+            let restored = try JSONDecoder().decode(BackupHistoryRecord.self, from: encoded)
+            try require((restored.sourceChanged == true) == (sample.code == .sourceChanged) && restored.isValid,
+                        "saved source changes survive a history round trip")
+            try require(activity.count == 2 && activity.last?.key.runID == binding.runID &&
+                        activity.last?.resources == .unknown && activity.last?.metrics.isEmpty == true &&
+                        activity.last?.failures.first?.code == sample.code,
+                        "Activity distinguishes source loss, destination loss and actual cancellation")
+            await model.stop()
+        }
+    }
+
+    @MainActor static func interruptedWithReceipt() async throws {
+        let cases: [(withdraw: Bool, cancelled: Bool, priorIssues: Int)] = [
+            (false, true, 0), (false, false, 2), (true, false, 0),
+            (true, false, 2), (true, true, 0), (true, true, 2)
+        ]
+        for sample in cases {
+            let probe = BackupReplyProbe()
+            let model = interruptionModel(probe)
+            var activity: [ActivityRecord] = []
+            model.activityObserver = { activity.append($0) }
+            try await configure(model)
+            let choices = model.destinations
+            model.startBackup()
+            let binding = await probe.wait()
+            let issues = sample.priorIssues > 0 ? [BackupIssue(path: "Backup", message: sensitive)] : []
+            let reply = receipt(binding, issues: issues, issueCount: sample.priorIssues, cancelled: sample.cancelled)
+            if sample.withdraw {
+                model.updateDestinations([])
+                model.updateDestinations(choices)
+                model.selectedDestinationID = mount.mountID
+            } else if sample.cancelled { model.cancel() }
+            if sample.withdraw || sample.cancelled { await probe.waitForCancellation() }
+            try require(probe.finish(.success(reply)), "one suspended receipt delivered")
+            await model.waitForCompletion()
+            guard let observed = model.receipt, let saved = model.backupHistory.records.first,
+                  let event = activity.last else { throw BackupCheckFailure.assertion("missing backup observations") }
+            let outcome: ActivityOutcome = sample.cancelled && !sample.withdraw ? .cancelled : .partial
+            let addedIssue = sample.withdraw && reply.complete
+            let expectedIssues = addedIssue ? 1 : sample.priorIssues
+            try require(observed.destinationChanged == sample.withdraw && observed.cancelled == sample.cancelled &&
+                        observed.issueCount == expectedIssues && observed.workerIssueCount == sample.priorIssues &&
+                        observed.bytesCopied == reply.bytesCopied && !model.canShowInFinder,
+                        "the original receipt and withdrawal remain distinct without new Finder authority")
+            if !addedIssue {
+                try require(observed.issues.map(\.id) == issues.map(\.id), "no prior issue was replaced")
+            }
+            let bytes = try JSONEncoder().encode(saved)
+            let decoded = try JSONDecoder().decode(BackupHistoryRecord.self, from: bytes)
+            let encoded = String(decoding: bytes, as: UTF8.self)
+            try require(decoded.isValid && decoded.id == binding.runID && decoded.outcome == outcome &&
+                        decoded.summary?.cancelled == sample.cancelled && decoded.summary?.issueCount == expectedIssues &&
+                        (decoded.summary?.destinationChanged == true) == sample.withdraw,
+                        "history round trip preserves observed cancellation, withdrawal and issue totals")
+            try require(encoded.contains("destinationChanged") == sample.withdraw && !encoded.contains(sensitive),
+                        "old schema-one records omit the observation and private locators stay out of history")
+            var failures: [ActivityCodeCount] = []
+            if sample.withdraw {
+                failures.append(.init(code: .identityChanged, count: 1))
+                if sample.cancelled { failures.append(.init(code: .cancelled, count: 1)) }
+            }
+            if sample.priorIssues > 0 {
+                failures.append(.init(code: .unknownDetailsOmitted, count: UInt64(sample.priorIssues)))
+            }
+            try require(activity.count == 2 && event.key.runID == binding.runID && event.outcome == outcome &&
+                        event.resources == (sample.withdraw ? .unknown : .released) && event.failures == failures,
+                        "Activity preserves cancellation and prior issues without double-counting withdrawal")
+            await model.stop()
+        }
+    }
+
     @MainActor static func main() async throws {
+        try await interruptedWithoutReceipt()
+        try await interruptedWithReceipt()
+        if CommandLine.arguments.dropFirst().contains("--interruptions-only") {
+            print("PASS backup interruptions using only injected replies and in-memory history.")
+            return
+        }
         try await adaptersAndBounds()
         try await storeChecks()
         try await modelChecks()

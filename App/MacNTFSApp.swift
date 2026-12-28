@@ -33,12 +33,14 @@ struct TernDriveApp: App {
                     get: { session.updater.showUpdateAlert },
                     set: { session.updater.showUpdateAlert = $0 }
                 )) {
-                    if session.updater.isHomebrewManaged {
+                    if session.updater.homebrewCommand != nil {
                         Button("Copy Command") { session.updater.copyHomebrewCommand() }
                         Button("OK", role: .cancel) {}
-                    } else {
+                    } else if session.updater.releasePage != nil {
                         Button("View Releases") { session.updater.openReleaseOrDownload() }
                         Button("Later", role: .cancel) {}
+                    } else {
+                        Button("OK", role: .cancel) {}
                     }
                 } message: {
                     if let update = session.updater.availableUpdate {
@@ -48,7 +50,7 @@ struct TernDriveApp: App {
                             Text("The update feed lists version \(update.shortVersionString) (build \(update.version)). Review it on the releases page.")
                         }
                     } else {
-                        Text(session.updater.statusMessage ?? "A new version of TernDrive is available.")
+                        Text(session.updater.statusMessage ?? "Check for updates again to refresh this result.")
                     }
                 }
         }
@@ -57,6 +59,7 @@ struct TernDriveApp: App {
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { session.checkForUpdates() }
+                    .disabled(!session.updater.hasConfiguredUpdates || session.updater.isCheckingForUpdates)
             }
             WorkspaceCommands(session: session)
         }

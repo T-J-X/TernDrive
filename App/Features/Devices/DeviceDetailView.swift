@@ -53,6 +53,7 @@ struct DeviceDetailView: View {
 
     private var statusTitle: String {
         if let volume {
+            if volume.access == .unresolved { return volume.accessDescription }
             if volume.mountPath == nil {
                 return "Unmounted"
             } else if volume.isReadOnly {
@@ -63,6 +64,8 @@ struct DeviceDetailView: View {
         } else {
             if device.isProtected {
                 return "Protected Storage"
+            } else if device.mountStatusUnknown {
+                return String(localized: "Status unknown")
             } else if device.volumes.contains(where: { $0.mountPath != nil }) {
                 return "Volumes Mounted"
             } else {
@@ -73,6 +76,7 @@ struct DeviceDetailView: View {
 
     private var statusStyle: StatusBadgeStyle {
         if let volume {
+            if volume.access == .unresolved { return .amber }
             if volume.mountPath == nil {
                 return .neutral
             } else if volume.isReadOnly {
@@ -81,7 +85,7 @@ struct DeviceDetailView: View {
                 return copyReadiness.canChooseSources ? .emerald : .neutral
             }
         } else {
-            if device.isProtected {
+            if device.isProtected || device.mountStatusUnknown {
                 return .amber
             } else if device.volumes.contains(where: { $0.mountPath != nil }) {
                 return .emerald
@@ -150,7 +154,10 @@ struct DeviceDetailView: View {
                                 Divider()
 
                                 VStack(spacing: 8) {
-                                    LabeledContent("Access Mode", value: volume.mountPath == nil ? "Not mounted" : volume.isReadOnly ? "Read-only" : "Writable mount observed")
+                                    LabeledContent("Access Mode") {
+                                        Text(volume.accessDescription)
+                                            .accessibilityIdentifier("device.volume-access")
+                                    }
                                     if let mount = volume.mountPath {
                                         LabeledContent("Mount Point", value: mount)
                                     }
@@ -205,7 +212,11 @@ struct DeviceDetailView: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
-                            if let volume, [.ntfs, .ext2, .ext3, .ext4, .btrfs].contains(volume.filesystemKind) {
+                            if volume?.access == .unresolved {
+                                Text("Refresh devices to check whether this volume is mounted.")
+                                    .font(.callout)
+                                    .accessibilityIdentifier("device.mount-unknown")
+                            } else if let volume, [.ntfs, .ext2, .ext3, .ext4, .btrfs].contains(volume.filesystemKind) {
                                 Text(existingMountAvailability)
                                     .font(.callout)
                                     .accessibilityIdentifier("device.existing-mount-readiness")
@@ -243,7 +254,7 @@ struct DeviceDetailView: View {
                                             Spacer()
                                             FilesystemBadgeView(kind: vol.filesystemKind)
                                             if vol.mountPath == nil || vol.isReadOnly {
-                                                Text(vol.mountPath == nil ? "Not mounted" : "Read-only")
+                                                Text(vol.accessDescription)
                                                     .font(.caption2)
                                                     .foregroundStyle(.secondary)
                                             }
@@ -257,7 +268,7 @@ struct DeviceDetailView: View {
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("Select volume \(vol.name)")
-                                    .accessibilityValue(Text(vol.filesystem))
+                                    .accessibilityValue(Text("\(vol.filesystem), \(vol.accessDescription)"))
                                 }
                             }
                         }
@@ -324,7 +335,7 @@ struct DeviceDetailView: View {
                         if let volume {
                             LabeledContent("Selected Volume ID", value: volume.id)
                             LabeledContent("Filesystem Enum Kind", value: String(describing: volume.filesystemKind))
-                            LabeledContent("Observed Mount Path", value: volume.mountPath ?? "None")
+                            LabeledContent("Observed Mount Path", value: volume.mountPath ?? volume.accessDescription)
                         }
                     }
                 }

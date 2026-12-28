@@ -83,30 +83,91 @@ struct BackupMountChecks {
         registry.update([destination])
         let captured = try #require(registry.registration(for: destination))
         var result = receipt(captured)
-        result.checkCompletion(in: registry)
-        #expect(result.complete && result.registration == captured)
+        result.checkCompletion(in: registry, expected: captured)
+        #expect(result.complete && !result.destinationChanged && result.registration == captured)
         registry.update([])
         registry.update([destination])
-        result.checkCompletion(in: registry)
-        #expect(!result.complete && !result.cancelled)
+        result.checkCompletion(in: registry, expected: captured)
+        #expect(!result.complete && !result.cancelled && result.destinationChanged)
         #expect(result.copiedFiles == 2 && result.verifiedUnchangedFiles == 3 && result.bytesCopied == 512)
         #expect(result.registration == nil)
         let issue = try #require(result.issues.first)
         result.invalidateDestination()
         #expect(result.issues.map(\.id) == [issue.id])
-        #expect(result.issueCount == 1)
+        #expect(result.issueCount == 1 && result.workerIssueCount == 0)
     }
 
-    @Test func priorPartialOrCancelledReceiptsRemainAccurateOnRemoval() {
-        let registry = TransferMountRegistry()
+    @Test func aReissuedBackupRegistrationCannotExplainAwayDestinationLoss() throws {
+        let registry = TransferMountRegistry(), destination = mount()
+        registry.update([destination])
+        let active = try #require(registry.registration(for: destination))
+        #expect(TransferFailure.observed(CancellationError(), destinationCurrent: active.isCurrent(in: registry)) == .cancelled)
+        registry.update([destination], revoking: [destination])
+        #expect(registry.contains(destination))
+        let current = active.isCurrent(in: registry)
+        #expect(TransferFailure.observed(CancellationError(), destinationCurrent: current) == .identityChanged)
+        #expect(TransferFailure.observed(TransferFailure.cancelled, destinationCurrent: current) == .identityChanged)
+        for error in [BackupFailure.changedSourceRoot, .invalidManifest, .reconnectIdentityMismatch] {
+            let reason: any Error = TransferFailure.observed(error, destinationCurrent: current) ?? error
+            #expect(reason as? BackupFailure == error)
+        }
+    }
+
+    @Test func priorPartialOrCancelledReceiptsRemainAccurateOnRemoval() throws {
+        let registry = TransferMountRegistry(), destination = mount()
+        registry.update([destination])
+        let captured = try #require(registry.registration(for: destination))
         let issue = BackupIssue(path: "Item", message: "Interrupted")
-        var partial = receipt(nil, issues: [issue])
-        var cancelled = receipt(nil, cancelled: true)
-        partial.checkCompletion(in: registry)
-        cancelled.checkCompletion(in: registry)
+        var partial = receipt(captured, issues: [issue])
+        var cancelled = receipt(captured, cancelled: true)
+        cancelled.checkCompletion(in: registry, expected: captured)
+        #expect(cancelled.cancelled && !cancelled.destinationChanged && cancelled.registration == captured)
+        registry.update([])
+        registry.update([destination])
+        partial.checkCompletion(in: registry, expected: captured)
+        cancelled.checkCompletion(in: registry, expected: captured)
+        #expect(partial.destinationChanged && cancelled.destinationChanged)
+        #expect(partial.registration == nil && cancelled.registration == nil)
         #expect(!partial.complete && !partial.cancelled && partial.issueCount == 1)
         #expect(partial.issues.map(\.id) == [issue.id])
         #expect(!cancelled.complete && cancelled.cancelled && cancelled.issues.isEmpty)
         #expect(partial.bytesCopied == 512 && cancelled.bytesCopied == 512)
+        #expect(partial.workerIssueCount == 1 && cancelled.workerIssueCount == 0)
+    }
+
+    @Test func journalFailureIsIndependentOfDestinationWithdrawal() throws {
+        let registry = TransferMountRegistry(), destination = mount()
+        registry.update([destination])
+        let captured = try #require(registry.registration(for: destination))
+        let issue = BackupIssue(path: "Backup", message: "Journal unavailable")
+        for stopped in [false, true] {
+            // The worker withholds Finder authority if the manifest could not be synced.
+            var result = receipt(nil, cancelled: stopped, issues: [issue])
+            result.checkCompletion(in: registry, expected: captured)
+            #expect(!result.destinationChanged && !result.complete && result.registration == nil)
+            #expect(result.issues.map(\.id) == [issue.id] && result.cancelled == stopped)
+        }
+        var late = receipt(nil, cancelled: true, issues: [issue])
+        registry.update([destination], revoking: [destination])
+        let replacement = try #require(registry.registration(for: destination))
+        var wrongBinding = receipt(captured)
+        wrongBinding.checkCompletion(in: registry, expected: replacement)
+        #expect(wrongBinding.destinationChanged && !wrongBinding.complete && wrongBinding.registration == nil)
+        late.checkCompletion(in: registry, expected: captured)
+        late.checkCompletion(in: registry, expected: replacement)
+        late.invalidateDestination()
+        #expect(late.destinationChanged && late.cancelled && late.registration == nil)
+        #expect(late.issueCount == 1 && late.workerIssueCount == 1 && late.issues.map(\.id) == [issue.id])
+    }
+
+    @Test func missingFinderAuthorityAloneCannotConfirmSuccessOrWithdrawal() throws {
+        let registry = TransferMountRegistry(), destination = mount()
+        registry.update([destination])
+        let captured = try #require(registry.registration(for: destination))
+        var incomplete = receipt(nil)
+        incomplete.checkCompletion(in: registry, expected: captured)
+        incomplete.checkCompletion(in: registry, expected: captured)
+        #expect(!incomplete.destinationChanged && !incomplete.complete && incomplete.registration == nil)
+        #expect(incomplete.issueCount == 1 && incomplete.issues.count == 1)
     }
 }

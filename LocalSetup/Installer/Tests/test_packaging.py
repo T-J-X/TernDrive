@@ -1,9 +1,12 @@
 """Pure file fixtures: no signing, compiler, package expansion or installation."""
 
 import importlib.util
+from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 import plistlib
+import stat
 import sys
 import tempfile
 import unittest
@@ -16,6 +19,94 @@ SPEC = importlib.util.spec_from_file_location("installer_packaging", SCRIPT)
 packaging = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = packaging
 SPEC.loader.exec_module(packaging)
+
+
+class BundleMetadataTests(unittest.TestCase):
+    def test_app_and_installer_require_the_exact_minimum_system_version(self):
+        app = Path("Fixture.app")
+        valid = {"LSMinimumSystemVersion": "27.0"}
+        with mock.patch.object(Path, "read_bytes", return_value=plistlib.dumps(valid)):
+            self.assertEqual(packaging.checked_bundle_info(app), valid)
+
+        for minimum in (None, "", 27, ["27.0"], "$(MACOSX_DEPLOYMENT_TARGET)", "26.0", "27", "27.0 ", "27.1"):
+            info = {} if minimum is None else {"LSMinimumSystemVersion": minimum}
+            with self.subTest(minimum=minimum), mock.patch.object(packaging, "tree_inventory"), \
+                    mock.patch.object(Path, "read_bytes", return_value=plistlib.dumps(info)), \
+                    mock.patch.object(packaging, "run") as run:
+                with self.assertRaisesRegex(packaging.PackagingError, "LSMinimumSystemVersion"):
+                    packaging.candidate_binding(app, "0" * 64)
+                with self.assertRaisesRegex(packaging.PackagingError, "LSMinimumSystemVersion"):
+                    packaging.verify_signature(app, packaging.BUNDLE_ID, deep=True)
+                run.assert_not_called()
+
+    def test_numeric_fields_match_the_release_parser(self):
+        largest = "9" * 10
+        packaging.validate_version(".".join([largest] * 3), largest)
+        for version in ("1.2.3.4", "１", largest + "0", "1." + largest + "0", "1.2." + largest + "0"):
+            with self.subTest(version=version), self.assertRaises(packaging.PackagingError):
+                packaging.validate_version(version, "1")
+        with self.assertRaises(packaging.PackagingError):
+            packaging.validate_version("1", largest + "0")
+
+    def test_zip_requires_the_reviewed_info_executable_and_bound_package(self):
+        package = "Contents/Resources/TernDrive.pkg"
+        executable = "Contents/MacOS/InstallTernDrive"
+        files = {
+            "Contents/Info.plist": plistlib.dumps({"LSMinimumSystemVersion": "27.0"}),
+            executable: b"installer fixture",
+            "Contents/_CodeSignature/CodeResources": b"resource inventory fixture",
+            "Contents/Resources/AppIcon.icns": b"icon fixture",
+            package: b"component fixture",
+        }
+        inventory = {name: sha256(data).hexdigest() for name, data in files.items()}
+        binding = packaging.Binding("1.2.3", "42", inventory[package], "a" * 64, "b" * 64)
+
+        def archive_with(missing=None, duplicate=None, changed=None, symlink=None, extra=None,
+                         launcher_mode=0o755, directory_data=b""):
+            buffer = BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                archive.writestr(packaging.APP_NAME + "/", directory_data)
+                archive.writestr("__MACOSX/._" + packaging.APP_NAME, b"metadata")
+                archive.writestr("__MACOSX/" + packaging.APP_NAME + "/Contents/._Info.plist", b"metadata")
+                if extra:
+                    archive.writestr(extra, b"other")
+                for name, data in files.items():
+                    if name == missing:
+                        continue
+                    entry = zipfile.ZipInfo(packaging.APP_NAME + "/" + name)
+                    if name == executable:
+                        entry.external_attr = (stat.S_IFREG | launcher_mode) << 16
+                    if name == symlink:
+                        entry.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    archive.writestr(entry, b"substitution" if name == changed else data)
+                    if name == duplicate:
+                        with self.assertWarnsRegex(UserWarning, "Duplicate name"):
+                            archive.writestr(entry.filename, data)
+            buffer.seek(0)
+            return buffer
+
+        packaging.verify_zip(archive_with(), binding, inventory)
+        for mode in [0o644, 0o777, 0o4755]:
+            with self.subTest(mode=oct(mode)), self.assertRaises(packaging.PackagingError):
+                packaging.verify_zip(archive_with(launcher_mode=mode), binding, inventory)
+        with self.subTest(directory=True), self.assertRaises(packaging.PackagingError):
+            packaging.verify_zip(archive_with(directory_data=b"not a directory"), binding, inventory)
+        for extra in [packaging.APP_NAME + "/Contents/Resources/unreviewed", "Other.app/Contents/Info.plist",
+                      "other", "__MACOSX/Other.app/._Info.plist", "__MACOSX/._unreviewed",
+                      packaging.APP_NAME + "/Contents/../other", "unreviewed/"]:
+            with self.subTest(extra=extra), self.assertRaises(packaging.PackagingError):
+                packaging.verify_zip(archive_with(extra=extra), binding, inventory)
+        for name in files:
+            for fault in ("missing", "duplicate", "changed", "symlink"):
+                with self.subTest(name=name, fault=fault):
+                    archive = archive_with(**{fault: name})
+                    with self.assertRaises(packaging.PackagingError):
+                        packaging.verify_zip(archive, binding, inventory)
+        # Even matching inventory and archive bytes cannot replace the package binding.
+        substituted = dict(inventory)
+        substituted[package] = sha256(b"substitution").hexdigest()
+        with self.assertRaisesRegex(packaging.PackagingError, "bound package"):
+            packaging.verify_zip(archive_with(changed=package), binding, substituted)
 
 
 class PackagingTests(unittest.TestCase):
@@ -32,6 +123,7 @@ class PackagingTests(unittest.TestCase):
         self.app = self.root / "TernDrive.app"
         info = {"CFBundleIdentifier": "personal.macntfs.app", "CFBundleExecutable": "TernDrive",
                 "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "8",
+                "LSMinimumSystemVersion": "27.0",
                 "MacNTFSHelperRequirement": 'identifier "personal.macntfs.helper" and certificate leaf = H"'
                                            + packaging.CERTIFICATE + '"'}
         self.write(self.app / "Contents/Info.plist", plistlib.dumps(info))
@@ -325,14 +417,21 @@ class PackagingTests(unittest.TestCase):
 
     def test_zip_package_substitution_is_rejected(self):
         archive = self.root / "installer.zip"
-        name = packaging.APP_NAME + "/Contents/Resources/TernDrive.pkg"
-        with zipfile.ZipFile(archive, "w") as output:
-            output.writestr(name, self.package.read_bytes())
-        packaging.verify_zip(archive, self.binding)
-        with zipfile.ZipFile(archive, "w") as output:
-            output.writestr(name, b"different package")
+        executable = self.write("InstallTernDrive", b"unsigned executable fixture")
+        app = packaging.assemble_app(self.root, executable, self.package, self.icon, self.binding)
+        inventory = packaging.tree_inventory(app)
+
+        def archive_installer():
+            with zipfile.ZipFile(archive, "w") as output:
+                for name in inventory:
+                    output.write(app / name, packaging.APP_NAME + "/" + name)
+
+        archive_installer()
+        packaging.verify_zip(archive, self.binding, inventory)
+        (app / "Contents/Resources/TernDrive.pkg").write_bytes(b"different package")
+        archive_installer()
         with self.assertRaisesRegex(packaging.PackagingError, "different package bytes"):
-            packaging.verify_zip(archive, self.binding)
+            packaging.verify_zip(archive, self.binding, inventory)
 
     def test_release_is_never_inferred_from_check_only(self):
         with mock.patch.object(packaging.os, "getuid", return_value=501), \

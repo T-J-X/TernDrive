@@ -20,6 +20,9 @@ public struct InstallerPayloadBinding: Sendable, Equatable {
 }
 
 public enum InstallerContract {
+    // The standalone installer is staged without MacNTFSCore. Keep this in sync with
+    // HelperProtocolIdentity.version for the new app, independently of the previous app.
+    static let helperProtocolVersion = 2
     public static let signingCertificate = "7294EFC385DC50FEABBD01A0253D99339B167F76"
     public static let applicationPath = "/Library/Application Support/TernDrive/TernDrive.app"
     public static let executablePath = applicationPath + "/Contents/MacOS/TernDrive"
@@ -58,7 +61,7 @@ public enum InstallerFailure: Error, Sendable, Equatable {
         switch self {
         case .noPayload: "This source-check build has no installation package. Use the complete signed installer app."
         case .invalidPayload: "The embedded installation package does not match this installer. Nothing was installed."
-        case .untrustedInstallation: "The installed TernDrive does not match its protected location and personal signing identity. Nothing was replaced."
+        case .untrustedInstallation: "The protected location or signing identity of the installed app could not be verified. Review the installer log before proceeding."
         case .otherApplicationCopy: "Close the other copy of TernDrive, then try again. Only the protected installed app can be closed by this installer."
         case .applicationDidNotQuit: "TernDrive is still closing. Finish its file transfers, close it normally, then try again."
         case .needsEject: "Open TernDrive and eject its mounted drives, then try again. The helper is still responsible for an operation or filesystem."
@@ -82,20 +85,59 @@ public struct HelperSetupReport: Decodable, Sendable {
     public let setupState: String?
     public let protocolVersion: Int?
     public let failure: String?
+    private let errorDomain: String?
+    private let errorCode: Int?
+    private let mutationAvailable: Bool?
+    private let catalogRevision: UInt64?
+    private let diskCount: Int?
+    private let protectionComplete: Bool?
+
+    private var hasCatalogFields: Bool {
+        catalogRevision != nil || diskCount != nil || protectionComplete != nil
+    }
+
+    private var hasNoFailure: Bool {
+        failure == nil && errorDomain == nil && errorCode == nil
+    }
+
+    private var completedRegistration: Bool {
+        mode == "--helper-register-smoke" && status == "registration-request-completed" &&
+            hasNoFailure && protocolVersion == nil && mutationAvailable == nil && !hasCatalogFields
+    }
 
     /// A completed request can still be waiting for approval in System Settings.
     /// An enabled registration alone does not establish an authenticated handshake.
     var confirmsEnabledRegistration: Bool {
-        mode == "--helper-register-smoke" && status == "registration-request-completed" &&
-            setupState == "enabled" && failure == nil
+        completedRegistration && setupState == "enabled"
+    }
+
+    var confirmsPendingApproval: Bool {
+        completedRegistration && setupState == "approvalRequired"
+    }
+
+    /// The helper may be reachable even when mutation is unavailable or protection is incomplete.
+    var confirmsCurrentHandshake: Bool {
+        mode == "--helper-smoke" && status == "authenticated-root-handshake-and-catalog-passed" &&
+            setupState == "enabled" && hasNoFailure && protocolVersion == InstallerContract.helperProtocolVersion &&
+            mutationAvailable != nil && catalogRevision != nil && (diskCount ?? -1) >= 0 && protectionComplete != nil
     }
 
     /// A positive ServiceManagement observation is required even when no registration exists.
     public func permitsReplacement() throws -> Bool {
         guard mode == "--helper-unregister-smoke" else { throw InstallerFailure.staleReport }
-        if status == "quiescent-unregistration-request-completed", setupState == "notRegistered" { return true }
-        if status == "failed", setupState == "notRegistered", failure == "serviceUnavailable" { return false }
         if failure == "operationBusy" || failure == "outcomeUnknown" { throw InstallerFailure.needsEject }
+        guard setupState == "notRegistered", !hasCatalogFields else { throw InstallerFailure.helperUnavailable }
+        // Legacy apps may omit their negotiated version. A connection that completed
+        // before failure is never evidence that the service was absent.
+        if let protocolVersion {
+            guard (1...InstallerContract.helperProtocolVersion).contains(protocolVersion),
+                  protocolVersion < 2 || mutationAvailable != nil else {
+                throw InstallerFailure.helperUnavailable
+            }
+        } else if mutationAvailable != nil { throw InstallerFailure.helperUnavailable }
+        if status == "quiescent-unregistration-request-completed", hasNoFailure { return true }
+        if status == "failed", failure == "serviceUnavailable", protocolVersion == nil,
+           mutationAvailable == nil { return false }
         throw InstallerFailure.helperUnavailable
     }
 }

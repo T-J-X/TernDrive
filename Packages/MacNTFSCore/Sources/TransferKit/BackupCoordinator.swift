@@ -44,7 +44,7 @@ public actor BackupCoordinator {
             }
         } onCancel: { cancellation.cancel() }
         // Cancellation after completion cannot change an already synced result.
-        receipt.checkCompletion(in: registry)
+        receipt.checkCompletion(in: registry, expected: plan.destination.registration)
         return receipt
     }
 
