@@ -1,5 +1,8 @@
 # TernDrive v1.1.0 — Ready-to-Paste Master Starter Prompt (Gemini 3.8 Flash High)
 
+> [!NOTE]
+> **Historical and non-authoritative.** This document records an earlier local development snapshot. Its model, filesystem permissions, installed build and release claims do not apply to the current signed source. Start with [AGENTS.md](AGENTS.md), the [current work board](docs/execution-tracker.md#current-work-board) and [native Mac acceptance](docs/cloud-fixture-validation.md#repeat-on-an-authorized-mac). TernDrive remains free; do not treat old approvals or embedded prompts as current authorization.
+
 > [!TIP]
 > Open `/Users/terry/Documents/TernDrive` in your new **Gemini 3.8 Flash High** chat, paste the complete markdown block below, and press Enter to resume immediately with full context and zero setup overhead.
 

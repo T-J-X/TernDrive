@@ -1,6 +1,6 @@
 # TernDrive • fixture checks and remaining Mac qualification
 
-The recovered October 20 working files target **1.0.0 build 11**, Apple Silicon, macOS 27.0 and Swift 6. The source settings in `Configuration/Base.xcconfig`, Cask version and appcast version agree. Earlier installation records, the October 16 handover (build 8) and the October 19 contributor guides (1.1.0 build 12) describe different snapshots. Keep that history separate from the current source, build evidence and installed state. This pass produced a review branch only.
+The recovered October 20 working files target **1.0.0 build 11**, Apple Silicon, macOS 27.0 and Swift 6. The source settings in `Configuration/Base.xcconfig`, Cask version and appcast version agree. Earlier installation records, the October 16 handover (build 8) and the October 19 contributor guides (1.1.0 build 12) describe different snapshots. Keep that history separate from the current source, build evidence and installed state. The review was integrated on 28 December 2026 as signed main `220504395f2e0e819e4ae1ca4ff63ce65983b084`; this is source evidence, not installed or physical-device acceptance. The [current work board](execution-tracker.md#current-work-board) remains authoritative.
 
 ## Run isolated Linux checks
 

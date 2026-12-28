@@ -5,7 +5,7 @@ TernDrive is a free, native Mac drive utility. Keep NTFS access free. Show the d
 ## Start here
 
 1. Use private `T-J-X/TernDrive` on `main` as the source of truth. Check branch and review refs before starting and before handing off. Preserve signed history, existing fixes and uncommitted work. Work from an isolated checkout with one integration owner.
-2. Read the [current task board](docs/execution-tracker.md), [skills index](skills.md) and [filesystem support matrix](docs/filesystem-support.md). Read [the October handover](handover.md) for history. The old polish prompts, role presets and installed results describe earlier sessions.
+2. Read the [current task board](docs/execution-tracker.md), [skills index](skills.md) and [filesystem support matrix](docs/filesystem-support.md). Read [native Mac acceptance](docs/cloud-fixture-validation.md#repeat-on-an-authorized-mac) for the current physical-host queue. The [October handover](handover.md), [original master prompt](MASTER_PROMPT.md) and [starter prompt](STARTER_PROMPT.md) are historical only.
 3. Check [build settings](Configuration/Base.xcconfig) and the package manifests. This source targets macOS 27 on Apple Silicon, Swift 6 language mode and complete strict concurrency. The package manifests require Swift tools 6.2 or later. Keep version and build numbers in the project settings.
 4. Follow the [ownership map](docs/implementation-roadmap.md#parallel-ownership). Assign distinct files and tests. Agree on changes to shared domain types, XPC contracts, AppSession, strings and the Xcode project before editing. Have an independent reviewer check changes to identity, privilege and data integrity.
 

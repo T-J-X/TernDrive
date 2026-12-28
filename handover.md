@@ -1,5 +1,8 @@
 # TernDrive implementation handover
 
+> [!NOTE]
+> **Historical and non-authoritative.** This document records an earlier local development snapshot. Its model, filesystem permissions, installed build and release claims do not apply to the current signed source. Start with [AGENTS.md](AGENTS.md), the [current work board](docs/execution-tracker.md#current-work-board) and [native Mac acceptance](docs/cloud-fixture-validation.md#repeat-on-an-authorized-mac). TernDrive remains free; do not treat old approvals or embedded prompts as current authorization.
+
 Updated 16 October 2026 for TernDrive v1.0.0 (Build 8) completion; retained implementation evidence is separately dated. Repository: `/Users/terry/Documents/ChatGPT/Mac NTFS`. App: **TernDrive**. This is the current operational handover; historical snapshots in `MASTER_PROMPT.md` do not override live source or later evidence.
 
 ## Current completion checkpoint — 16 October 2026 (v1.0.0 Build 8 Signed Release & Update Stream)

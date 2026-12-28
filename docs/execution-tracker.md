@@ -2,7 +2,7 @@
 
 ## Current work board
 
-Use private `T-J-X/TernDrive` on `main`. The signed parent reviewed on 28 December 2026 was `b698b8949e97c8888d9da363629756b2fb4cffb4` (tree `d8a3c972a375cb3929550c5f3d7c8de7485b6421`). Check the current branch and open reviews before applying any patch. The [project settings](../Configuration/Base.xcconfig) identify 1.0.0 build 11. The Mac NTFS project name survives in the Xcode scheme. Earlier installations and handovers do not qualify this tree.
+Use private `T-J-X/TernDrive` on `main`. The signed main checkpoint integrated on 28 December 2026 is `220504395f2e0e819e4ae1ca4ff63ce65983b084` (tree `1a822ce23be631f95c19bb824f5c65ad9b0ace90`), including the verified owner-signed review `2124235404c4603ba3373e7685c771f096f98a24` and 500 portable read-only checks. The private `source-preview-20261228` release remains a source-only draft with zero installer assets. Check current signed refs before work and follow [native Mac acceptance](cloud-fixture-validation.md#repeat-on-an-authorized-mac). The [project settings](../Configuration/Base.xcconfig) identify 1.0.0 build 11. The Mac NTFS project name survives in the Xcode scheme. Earlier installations and handovers do not qualify this tree.
 
 | Owner and state | Next bounded check | Evidence for completion |
 | --- | --- | --- |
