@@ -40,9 +40,10 @@ enum CatalogPresentation {
                 volumes: descendants.compactMap { node in
                     guard let volume = node.volume else { return nil }
                     return VolumePresentation(id: selectionID(node.identity), name: volume.label ?? node.displayName,
-                        filesystem: filesystemName(volume.filesystem), filesystemKind: volume.filesystem, isReadOnly: volume.mount?.accessMode != .readWrite,
-                        mountPath: volume.mount?.mountPath)
-                }
+                        filesystem: filesystemName(volume.filesystem), filesystemKind: volume.filesystem,
+                        access: .init(VolumeAccessObservation.resolve(node, in: snapshot)))
+                },
+                observationsCurrent: snapshot.observationsCurrent
             )
         }
     }
@@ -50,7 +51,8 @@ enum CatalogPresentation {
     static func destinations(from snapshot: CatalogSnapshot) -> [TransferDestinationChoice] {
         guard snapshot.observationsCurrent else { return [] }
         return snapshot.disks.compactMap { disk in
-            guard let volume = disk.volume, let mount = volume.mount else { return nil }
+            guard let volume = disk.volume,
+                  let mount = VolumeAccessObservation.resolve(disk, in: snapshot).mount else { return nil }
             guard [.fat12, .fat16, .fat32, .exfat, .apfs, .apfsCaseSensitive, .hfsPlusJournaled, .hfsPlusCaseSensitive]
                 .contains(volume.filesystem) else { return nil }
             let admission = CopyDestinationPolicy.evaluate(mount: mount, in: snapshot)

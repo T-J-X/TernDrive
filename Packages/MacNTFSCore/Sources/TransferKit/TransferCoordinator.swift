@@ -175,10 +175,8 @@ public actor TransferCoordinator {
         } onCancel: {
             cancellation.cancel()
         }
-        guard receipt.matches(jobID: plan.id, destination: plan.destination.mount,
-                              selectionCurrent: plan.destination.registration.isCurrent(in: registry))
-        else { throw TransferFailure.identityChanged }
-        return receipt
+        return try receipt.received(jobID: plan.id, destination: plan.destination.mount,
+                                    selectionCurrent: plan.destination.registration.isCurrent(in: registry))
     }
 
     /// Stops new items and abandons the current temporary file at a safe boundary.
@@ -191,6 +189,9 @@ public actor TransferCoordinator {
 struct TransferCheckpoint: Sendable {
     enum Kind: Sendable {
         case beforeRead, afterWrite, beforePublication, beforePublicationSystemCall
+        // Simulate a competing writer in the unavoidable gap between observation
+        // and the exclusive syscall. Only tests install a checkpoint handler.
+        case afterPublicationChecks
         case afterLink, afterRename, beforeTemporaryCleanup, afterPublication
     }
     let kind: Kind

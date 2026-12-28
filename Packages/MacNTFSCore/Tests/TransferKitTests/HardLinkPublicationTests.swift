@@ -350,14 +350,15 @@ struct HardLinkPublicationTests {
         #expect(try fixture.destinationNames() == ["report.txt", "retained-published-file"])
     }
 
-    @Test func `Staging replacement after final checks cannot claim a verified publication`() async throws {
+    @Test(arguments: [TransferCheckpoint.Kind.beforePublicationSystemCall, .afterPublicationChecks])
+    func stagingReplacementCannotClaimAVerifiedPublication(_ boundary: TransferCheckpoint.Kind) async throws {
         let fixture = try HardLinkFixture()
         let input = try fixture.file()
         let directory = fixture.destination
         let retained = directory.appendingPathComponent("retained-original-staging")
         let foreign = Data("foreign bytes published by the raced pathname".utf8)
         let coordinator = fixture.coordinator { event in
-            if event.kind == .beforePublicationSystemCall {
+            if event.kind == boundary {
                 let temporary = try hardLinkTemporaryFile(in: directory)
                 try FileManager.default.moveItem(at: temporary, to: retained)
                 try foreign.write(to: temporary)
@@ -373,11 +374,16 @@ struct HardLinkPublicationTests {
         #expect(receipt.copiedFiles == 0)
         #expect(receipt.failedItems == 1)
         #expect(receipt.cleanupDeferred.count == 1)
-        #expect(receipt.recentItems.last?.failure == .publicationUncertain(path: "report.txt"))
         #expect(receipt.recentItems.last?.sha256 == nil)
-        #expect(try Data(contentsOf: target) == foreign)
         #expect(try Data(contentsOf: temporary) == foreign)
-        #expect(try FileIdentity(hardLinkFileInfo(target)) == FileIdentity(hardLinkFileInfo(temporary)))
+        if boundary == .beforePublicationSystemCall {
+            #expect(receipt.recentItems.last?.failure == .identityChanged)
+            #expect(try !fixture.destinationNames().contains("report.txt"))
+        } else {
+            #expect(receipt.recentItems.last?.failure == .publicationUncertain(path: "report.txt"))
+            #expect(try Data(contentsOf: target) == foreign)
+            #expect(try FileIdentity(hardLinkFileInfo(target)) == FileIdentity(hardLinkFileInfo(temporary)))
+        }
         #expect(try Data(contentsOf: retained) == Data("original bytes".utf8))
         #expect(try Data(contentsOf: input) == Data("original bytes".utf8))
     }

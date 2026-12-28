@@ -75,11 +75,11 @@ struct WorkspaceView: View {
                     .accessibilityIdentifier("toolbar.eject")
                 }
                 Button {
-                    session.existingMounts.refresh()
-                    session.bitlocker.refresh()
+                    session.refreshDevices()
                 } label: {
                     Label("Refresh", systemImage: "arrow.clockwise")
                 }
+                .disabled(!session.canRefreshDevices)
                 .help("Refresh devices and mount status")
                 .accessibilityIdentifier("toolbar.refresh")
             }
@@ -234,7 +234,7 @@ private struct SidebarDeviceRows: View {
                 .buttonStyle(.plain)
                 .tag(SidebarSelection.volume(device.id, volume.id))
                 .accessibilityLabel(Text(volume.name))
-                .accessibilityValue(Text(volume.filesystem))
+                .accessibilityValue(Text("\(volume.filesystem), \(volume.accessDescription)"))
                 .accessibilityIdentifier("volume.\(volume.id)")
             }
         } label: {
@@ -344,7 +344,11 @@ private struct WorkspaceDetail: View {
                                      formatAvailability: session.operations.formatAvailability,
                                      checkExistingVolumes: { session.selection = .existingMounts },
                                      canMountExisting: canMountExisting,
-                                     mountExisting: { if let existingTarget { session.existingMounts.mount(existingTarget) } },
+                                     mountExisting: {
+                                         if let existingTarget, let volume = session.selectedVolume {
+                                             session.mountExisting(existingTarget, for: volume.id)
+                                         }
+                                     },
                                      chooseSources: session.chooseSourcesForSelectedVolume,
                                      canOpenFinder: session.canOpenSelectedVolumeInFinder,
                                      openFinder: { if let volume = session.selectedVolume { session.openVolumeInFinder(volume.id) } },

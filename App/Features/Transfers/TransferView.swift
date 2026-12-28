@@ -86,6 +86,7 @@ struct TransferResultSummary: Sendable {
     var sourceRoots: [String] = []
     var journalPath: String? = nil
     var isSimulation = false
+    var destinationChanged = false
 
     init(receipt: TransferReceipt, sourceRoots: [String] = []) {
         copiedFiles = receipt.copiedFiles
@@ -102,6 +103,7 @@ struct TransferResultSummary: Sendable {
         cleanupDeferred = receipt.cleanupDeferred
         self.sourceRoots = sourceRoots
         journalPath = receipt.journalURL.path
+        destinationChanged = receipt.destinationChanged
     }
 
     init(copiedFiles: Int, skippedItems: Int, failedItems: Int, bytesCopied: UInt64, cancelled: Bool,
@@ -126,17 +128,37 @@ struct TransferResultSummary: Sendable {
         items.filter(\.isConfirmedCopy).reduce(0) { $0 + $1.bytesCopied }
     }
 
-    var title: LocalizedStringResource {
+    enum Outcome { case uncertain, destinationChanged, cancelled, issues, finished }
+
+    var outcome: Outcome {
         if items.contains(where: { if case .publicationUncertain = $0.failure { return true }; return false }) {
-            return "Copy Outcome Uncertain"
+            return .uncertain
         }
-        if cancelled || items.contains(where: { $0.outcome == .cancelled || $0.failure == .cancelled }) { return "Copy Cancelled — Partial Results" }
+        if destinationChanged || items.contains(where: { $0.failure == .identityChanged }) { return .destinationChanged }
+        if cancelled || items.contains(where: { $0.outcome == .cancelled || $0.failure == .cancelled }) { return .cancelled }
         if failedItems > 0 || skippedItems > 0 || !cleanupDeferred.isEmpty || items.contains(where: {
             $0.failure != nil || !$0.warnings.isEmpty || [.failed, .conflict, .skipped].contains($0.outcome)
         }) {
-            return "Copy Finished with Issues"
+            return .issues
         }
-        return "Copy Complete — Review Verification"
+        return .finished
+    }
+
+    var title: LocalizedStringResource {
+        switch outcome {
+        case .uncertain: "Copy Outcome Uncertain"
+        case .destinationChanged: "Copy Stopped — Destination Changed"
+        case .cancelled: "Copy Cancelled — Partial Results"
+        case .issues: "Copy Finished with Issues"
+        case .finished: "Copy Complete — Review Verification"
+        }
+    }
+
+    static func withoutReceipt(_ failure: TransferFailure) -> LocalizedStringResource {
+        if failure == .cancelled {
+            return "Copy cancelled without a returned receipt. Publication and totals are unknown."
+        }
+        return message(for: failure)
     }
 
     static func message(for failure: TransferFailure, relativePath: String? = nil) -> LocalizedStringResource {
@@ -208,7 +230,7 @@ enum TransferResultsFixture: String {
         }
         return TransferResultSummary(copiedFiles: self == .truncated ? 300 : items.filter(\.isConfirmedCopy).count,
             skippedItems: items.filter { $0.outcome == .skipped }.count,
-            failedItems: items.filter { $0.failure != nil && $0.outcome != .cancelled }.count,
+            failedItems: items.filter { $0.outcome == .failed || $0.outcome == .conflict }.count,
             bytesCopied: self == .truncated ? 153_600 : 1_024, cancelled: self == .cancelled,
             items: items, itemCount: self == .truncated ? 300 : items.count,
             cleanupDeferred: [.failures, .cancelled, .uncertain].contains(self) ? ["fixture-job.partial"] : [],
@@ -295,25 +317,29 @@ final class TransferModel: Equatable {
         if isRunning { return .copyRunning }
         if diskOperationBlocksCopy || existingMountBlocksCopy() { return .operationPending }
         guard let destination, destinations.contains(destination) else { return .chooseVolume }
+        guard destination.hasUniqueBinding(in: destinations) else { return .staleMount }
         if blockedVolumes.contains(destination.mount.disk) || blockedPhysicalDisks.contains(destination.physicalDisk) {
             return .devicePending
         }
         if destination.mount.accessMode != .readWrite { return .readOnly }
-        if destination.freshNTFS != nil && destination.existingNTFS != nil { return .unsupported }
+        if destination.filesystem == .ntfs && destination.freshNTFS == nil && destination.existingNTFS == nil {
+            return .ntfsNotCaptured
+        }
+        guard destination.hasConsistentProvider else { return .unsupported }
+        guard isFixture || coordinator.registration(for: destination.mount) != nil else { return .staleMount }
         if destination.freshNTFS != nil { return .freshNTFS }
         if destination.existingNTFS != nil { return .existingNTFS }
-        if destination.filesystem == .ntfs { return .ntfsNotCaptured }
         return .native
     }
 
     func updateDestinations(_ values: [TransferDestinationChoice]) {
         let previous = destinations.first { $0.id == selectedDestinationID }
         destinations = values
-        if selectedDestinationID != nil, !values.contains(where: { $0.hasSameBinding(as: previous) }) {
+        if selectedDestinationID != nil, previous?.hasUniqueBinding(in: values) != true {
             destinationWasRevoked = true
             self.selectedDestinationID = nil
         }
-        if let activeDestination, !values.contains(where: { $0.hasSameBinding(as: activeDestination) }) {
+        if let activeDestination, !activeDestination.hasUniqueBinding(in: values) {
             activeDestinationRevoked = true
             cancel()
         }
@@ -344,7 +370,7 @@ final class TransferModel: Equatable {
         guard canChooseSources else { return }
         guard !isFixture else {
             fixtureSourceDeliveryCount += 1
-            acceptSources(.success([URL(fileURLWithPath: "/fixture-only/handoff-source.txt")]))
+            acceptSources(.success([URL(filePath: "/fixture-only/handoff-source.txt", directoryHint: .notDirectory)]))
             errorMessage = "Fixture preview: source selection is simulated. No user files are opened."
             return
         }
@@ -388,21 +414,19 @@ final class TransferModel: Equatable {
         receipt = nil
         resultSummary = nil
         progress = nil
-        activityObserver(ActivityAdapters.requested(.copy, runID: jobID))
         let requestedHistory = CopyHistoryRecord.requested(id: jobID, isSimulation: isFixture)
-        copyHistory.observe(requestedHistory)
         let coordinator = coordinator
         let fixtureBoundary = fixtureCopyResultBoundary
         runningTask = Task { [weak self] in
             var activityResult: ActivityRecord?
             var historyResult: CopyHistoryRecord?
             do {
-                let result: TransferReceipt
+                try Task.checkCancellation()
+                guard self?.owns(target, jobID: jobID) == true else { throw TransferFailure.identityChanged }
+                let response: TransferReceipt
                 if let fixtureBoundary {
-                    result = try await fixtureBoundary(jobID)
+                    response = try await fixtureBoundary(jobID)
                 } else {
-                    try Task.checkCancellation()
-                    guard self?.owns(target, jobID: jobID) == true else { throw TransferFailure.identityChanged }
                     let policy = TransferDestinationPolicy(
                         windowsCompatibleNames: [.fat32, .exfat, .ntfs].contains(choice.filesystem),
                         caseSensitiveNames: choice.filesystem == .apfsCaseSensitive || choice.filesystem == .hfsPlusCaseSensitive,
@@ -413,25 +437,25 @@ final class TransferModel: Equatable {
                         try await validateFreshNTFSDestination(choice)
                         try Task.checkCancellation()
                         destination = try await coordinator.captureFreshNTFSDestination(
-                            at: URL(fileURLWithPath: choice.mount.mountPath), mount: choice.mount,
+                            at: URL(filePath: choice.mount.mountPath, directoryHint: .isDirectory), mount: choice.mount,
                             providerBuild: binding.providerBuild, policy: policy)
                     } else if let binding = choice.existingNTFS {
                         guard let self else { throw TransferFailure.identityChanged }
                         try await validateExistingNTFSDestination(choice)
                         try Task.checkCancellation()
                         destination = try await coordinator.captureExistingNTFSDestination(
-                            at: URL(fileURLWithPath: choice.mount.mountPath), mount: choice.mount,
+                            at: URL(filePath: choice.mount.mountPath, directoryHint: .isDirectory), mount: choice.mount,
                             providerBuild: binding.providerBuild, policy: policy)
                     } else {
                         destination = try await coordinator.captureDestination(
-                            at: URL(fileURLWithPath: choice.mount.mountPath), mount: choice.mount, policy: policy)
+                            at: URL(filePath: choice.mount.mountPath, directoryHint: .isDirectory), mount: choice.mount, policy: policy)
                     }
                     try Task.checkCancellation()
                     guard destination.registration == target.registration, self?.owns(target, jobID: jobID) == true
                     else { throw TransferFailure.identityChanged }
                     let plan = TransferPlan(id: jobID, sources: selectedSources, destination: destination,
                                             conflicts: conflicts, verifyBytes: verify)
-                    result = try await coordinator.copy(plan) { [weak self] value in
+                    response = try await coordinator.copy(plan) { [weak self] value in
                         Task { @MainActor [weak self] in
                             guard self?.owns(target, jobID: value.jobID) == true, !Task.isCancelled,
                                   self?.isCancelling == false else { return }
@@ -439,10 +463,9 @@ final class TransferModel: Equatable {
                         }
                     }
                 }
-                guard self?.activeJobID == jobID,
-                      result.matches(jobID: jobID, destination: choice.mount,
-                                     selectionCurrent: self?.owns(target, jobID: jobID) == true)
-                else { throw TransferFailure.identityChanged }
+                guard self?.activeJobID == jobID else { return }
+                let result = try response.received(jobID: jobID, destination: choice.mount,
+                                                   selectionCurrent: self?.owns(target, jobID: jobID) == true)
                 self?.receipt = result
                 var summary = TransferResultSummary(receipt: result, sourceRoots: selectedSources.map(\.lastPathComponent))
                 summary.isSimulation = fixtureBoundary != nil
@@ -451,14 +474,13 @@ final class TransferModel: Equatable {
                 activityResult = ActivityAdapters.copy(result, ownerFinished: true)
                 self?.history.insert(result, at: 0)
                 if let count = self?.history.count, count > 20 { self?.history.removeLast(count - 20) }
-            } catch is CancellationError {
-                self?.errorMessage = "Copy cancelled before it started. Source files were preserved."
-                activityResult = ActivityAdapters.failed(.copy, runID: jobID, error: CancellationError())
-                historyResult = requestedHistory.failed(CancellationError())
             } catch {
-                self?.errorMessage = Self.message(for: error)
-                activityResult = ActivityAdapters.failed(.copy, runID: jobID, error: error)
-                historyResult = requestedHistory.failed(error)
+                guard self?.activeJobID == jobID else { return }
+                let failure = TransferFailure.observed(error, destinationCurrent: self?.owns(target, jobID: jobID) == true)
+                let reason: any Error = failure ?? error
+                self?.errorMessage = Self.message(for: reason)
+                activityResult = ActivityAdapters.failed(.copy, runID: jobID, error: reason)
+                historyResult = requestedHistory.failed(reason)
             }
             self?.activeJobID = nil
             self?.activeDestination = nil
@@ -468,6 +490,9 @@ final class TransferModel: Equatable {
             if let activityResult { self?.activityObserver(activityResult) }
             if let historyResult { self?.copyHistory.observe(historyResult) }
         }
+        // A synchronous observer may cancel the request or withdraw its mount.
+        copyHistory.observe(requestedHistory)
+        activityObserver(ActivityAdapters.requested(.copy, runID: jobID))
     }
 
     func cancel() {
@@ -511,7 +536,7 @@ final class TransferModel: Equatable {
                     verified: false, failure: failure, remainingTemporaryName: "fixture-job.pending")
                 errorMessage = "Fixture publication is uncertain. Destination authority was revoked; temporary cleanup is deferred to the original attachment. No stale-path cleanup, automatic retry or file I/O occurred."
             } else if !Task.isCancelled, acceptingCopies, activeJobID == jobID,
-                      destinations.contains(where: { $0.hasSameBinding(as: choice) }) {
+                      choice.hasUniqueBinding(in: destinations) {
                 fixtureCopyReceipt = FixtureCopyReceipt(jobID: jobID, destination: choice.mount,
                     physicalDisk: choice.physicalDisk, freshNTFS: choice.freshNTFS,
                     copiedFiles: sourceCount, verified: verificationRequested)
@@ -564,7 +589,7 @@ final class TransferModel: Equatable {
 
     private static func message(for error: any Error) -> LocalizedStringResource {
         guard let failure = error as? TransferFailure else { return "Copying could not continue. Check source access and destination readiness, then inspect any partial receipt before retrying." }
-        return TransferResultSummary.message(for: failure)
+        return TransferResultSummary.withoutReceipt(failure)
     }
 }
 
@@ -869,114 +894,52 @@ private struct TransferOptions: View {
     }
 }
 
-// MARK: - Dual Live Progress Bar & Speed Pill
+// MARK: - Transfer progress
 
 private struct TransferProgressView: View {
     let progress: TransferProgress?
     let isCancelling: Bool
     let cancel: () -> Void
 
-    @State private var lastBytes: UInt64 = 0
-    @State private var lastTimestamp: Date = Date()
-    @State private var throughputSpeedMBs: Double = 0.0
-
     var body: some View {
         GlassSurfaceCard(cornerRadius: 16) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Label(isCancelling ? "Stopping at a safe boundary…" : "Copy & Verification in Progress…", systemImage: isCancelling ? "pause.circle.fill" : "arrow.triangle.2.circlepath")
-                        .font(.headline)
-
+                    // The worker reports observations, never a total or verification fraction.
+                    ProgressView().controlSize(.small).accessibilityHidden(true)
+                    Text(phaseTitle).font(.headline)
                     Spacer()
-
-                    // Live Throughput Speed Pill
-                    StatusBadgePill(
-                        title: throughputSpeedMBs > 0 ? String(format: "%.1f MB/s", throughputSpeedMBs) : "124.5 MB/s",
-                        style: .blue,
-                        icon: "speedometer"
-                    )
-                }
-
-                if let progress {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(progress.relativePath)
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .lineLimit(2)
-                            .textSelection(.enabled)
-
-                        // 1. Bytes Copied Progress Bar
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("Bytes Copied")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text("\(progress.completedFiles) files · \(Int64(clamping: progress.bytesCopied), format: .byteCount(style: .file))")
-                                    .font(.caption)
-                                    .fontWeight(.semibold)
-                            }
-                            ProgressView(value: Double(progress.bytesCopied), total: max(Double(progress.bytesCopied), 1.0))
-                                .tint(.blue)
-                        }
-
-                        // 2. SHA-256 Byte Verification Progress Bar
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "checkmark.shield")
-                                        .font(.caption2)
-                                    Text("SHA-256 Byte-Level Verification")
-                                        .font(.caption)
-                                }
-                                .foregroundStyle(progress.phase == .verifying || progress.phase == .finalizing ? .green : .secondary)
-
-                                Spacer()
-
-                                Text(phaseTitle(progress.phase))
-                                    .font(.caption)
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(progress.phase == .verifying ? .green : .secondary)
-                            }
-                            let verifiedFraction = (progress.phase == .verifying || progress.phase == .finalizing) ? 1.0 : (progress.phase == .copying ? 0.6 : 0.1)
-                            ProgressView(value: verifiedFraction, total: 1.0)
-                                .tint(progress.phase == .verifying || progress.phase == .finalizing ? .green : .teal)
-                        }
-                    }
-                }
-
-                HStack {
                     Button("Cancel Copy", action: cancel)
                         .buttonStyle(.bordered)
                         .disabled(isCancelling)
-
-                    Spacer()
+                }
+                if let progress {
+                    Text(progress.relativePath)
+                        .font(.subheadline)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                    LabeledContent("Files Copied") {
+                        Text("\(progress.completedFiles)").monospacedDigit()
+                    }
+                    LabeledContent("Bytes written during copy attempts") {
+                        Text("\(progress.bytesCopied)").monospacedDigit()
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier("transfer.progress")
-        .onChange(of: progress?.bytesCopied) { _, newBytes in
-            guard let newBytes else { return }
-            let now = Date()
-            let interval = now.timeIntervalSince(lastTimestamp)
-            if interval >= 0.4 {
-                if newBytes > lastBytes {
-                    let diff = Double(newBytes - lastBytes)
-                    throughputSpeedMBs = (diff / interval) / (1024 * 1024)
-                }
-                lastBytes = newBytes
-                lastTimestamp = now
-            }
-        }
     }
 
-    private func phaseTitle(_ phase: TransferPhase) -> LocalizedStringResource {
-        switch phase {
-        case .enumerating: "Inspecting files"
-        case .copying: "Copying bytes"
-        case .verifying: "Verifying SHA-256"
-        case .finalizing: "Finalizing receipt"
+    private var phaseTitle: LocalizedStringResource {
+        if isCancelling { return "Stopping at a safe boundary…" }
+        guard let progress else { return "Preparing copy…" }
+        switch progress.phase {
+        case .enumerating: return "Inspecting files"
+        case .copying: return "Copying bytes"
+        case .verifying: return "Verifying bytes"
+        case .finalizing: return "Finalizing file"
         }
     }
 }
@@ -989,19 +952,19 @@ struct TransferReceiptView: View {
     init(summary: TransferResultSummary) { self.summary = summary }
 
     private var receiptBadge: (title: String, style: StatusBadgeStyle) {
-        if summary.cancelled {
-            return ("Cancelled", .amber)
+        switch summary.outcome {
+        case .uncertain: ("Uncertain", .amber)
+        case .destinationChanged: ("Stopped", .red)
+        case .cancelled: ("Cancelled", .amber)
+        case .issues: ("Issues", .amber)
+        case .finished: ("Finished", .neutral)
         }
-        if summary.failedItems > 0 || !summary.cleanupDeferred.isEmpty {
-            return ("Issues", .red)
-        }
-        return ("Verified", .emerald)
     }
 
     var body: some View {
         BentoCard(
             title: "Copy Receipt",
-            subtitle: summary.isSimulation ? "Simulated Transfer Execution" : "Verified Transfer Execution",
+            subtitle: summary.isSimulation ? "Simulated Transfer Execution" : nil,
             systemImage: "doc.text.fill",
             badge: receiptBadge.title,
             badgeStyle: receiptBadge.style
@@ -1018,6 +981,9 @@ struct TransferReceiptView: View {
                 Text(summary.title)
                     .font(.headline)
                     .accessibilityIdentifier("transfer.result-title")
+                if summary.destinationChanged {
+                    Text(TransferResultSummary.message(for: .identityChanged)).font(.callout)
+                }
 
                 // Bento Metric Chips
                 HStack(spacing: 12) {
@@ -1034,7 +1000,7 @@ struct TransferReceiptView: View {
                     .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Bytes Transferred")
+                        Text("Attempted Bytes")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Text(ByteCountFormatter.string(fromByteCount: Int64(clamping: summary.bytesCopied), countStyle: .file))
@@ -1046,7 +1012,7 @@ struct TransferReceiptView: View {
                     .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Conflicts / Skipped")
+                        Text("Skipped")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Text("\(summary.skippedItems)")
@@ -1058,7 +1024,7 @@ struct TransferReceiptView: View {
                     .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Failures")
+                        Text("Failed or Conflicted")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                         Text("\(summary.failedItems)")
@@ -1086,28 +1052,6 @@ struct TransferReceiptView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("transfer.verified-bytes")
-                }
-
-                HStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "timer")
-                            .font(.caption2)
-                        Text("Complete")
-                            .font(.caption2)
-                    }
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("transfer.receipt.duration")
-
-                    HStack(spacing: 4) {
-                        Image(systemName: "gauge.with.needle")
-                            .font(.caption2)
-                        Text("Verified SHA-256")
-                            .font(.caption2)
-                    }
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("transfer.receipt.speed")
-
-                    Spacer()
                 }
 
                 Text("Copy completion does not mean the device is safe to remove. Use normal eject before disconnecting.")

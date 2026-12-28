@@ -22,6 +22,6 @@
     </dict></array>
     <key>MacNTFSHelperRequirement</key><string>$(MACNTFS_HELPER_REQUIREMENT)</string>
     <key>SUFeedURL</key><string>https://raw.githubusercontent.com/terry/TernDrive/main/appcast.xml</string>
-    <key>SUEnableAutomaticChecks</key><true/>
-    <key>SUAllowsAutomaticUpdates</key><true/>
+    <key>SUEnableAutomaticChecks</key><false/>
+    <key>SUAllowsAutomaticUpdates</key><false/>
 </dict></plist>

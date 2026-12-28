@@ -34,7 +34,7 @@ enum BackupHistoryFailure: String, Error, Codable, Sendable {
         case BackupFailure.unsupportedSource: return .unsupportedSource
         case BackupFailure.invalidManifest, BackupFailure.manifestTooLarge: return .invalidBackupEvidence
         case BackupFailure.tooManyItems: return .entryLimit
-        case BackupFailure.changedSourceRoot, BackupFailure.changedBackupRoot, BackupFailure.reconnectionRequired,
+        case TransferFailure.sourceChanged, BackupFailure.changedSourceRoot, BackupFailure.changedBackupRoot, BackupFailure.reconnectionRequired,
              BackupFailure.reconnectIdentityUnavailable, BackupFailure.reconnectIdentityMismatch, BackupFailure.invalidBackupMarker:
             return .backupBindingRefused
         default: return .unknownDetailsOmitted
@@ -62,6 +62,8 @@ struct BackupHistorySummary: Codable, Equatable, Sendable {
     let omittedIssueNames: Int
     let warningMeaning: ActivityCode
     let cancelled: Bool
+    /// A missing field in a schema-one record carries no withdrawal observation.
+    let destinationChanged: Bool?
 
     static func observed(_ receipt: BackupReceipt) -> Self {
         var omittedNames = 0
@@ -77,7 +79,8 @@ struct BackupHistorySummary: Codable, Equatable, Sendable {
             warningObservationCount: receipt.warningCount, providedIssueCount: receipt.issues.count,
             providedDistinctWarningCount: receipt.warnings.count, issues: issues,
             omittedIssueDetails: receipt.issueCount >= issues.count ? receipt.issueCount - issues.count : 0,
-            omittedIssueNames: omittedNames, warningMeaning: .unknownDetailsOmitted, cancelled: receipt.cancelled)
+            omittedIssueNames: omittedNames, warningMeaning: .unknownDetailsOmitted, cancelled: receipt.cancelled,
+            destinationChanged: receipt.destinationChanged ? true : nil)
     }
 
     static func simulated(partial: Bool) -> Self {
@@ -86,10 +89,13 @@ struct BackupHistorySummary: Codable, Equatable, Sendable {
             providedIssueCount: partial ? 1 : 0, providedDistinctWarningCount: partial ? 1 : 0,
             issues: partial ? [BackupHistoryDetail(name: "FAKE child", meaning: .unknownDetailsOmitted)] : [],
             omittedIssueDetails: partial ? 2 : 0, omittedIssueNames: 0, warningMeaning: .unknownDetailsOmitted,
-            cancelled: partial)
+            cancelled: partial, destinationChanged: nil)
     }
 
-    var outcome: ActivityOutcome { cancelled ? .cancelled : issueCount == 0 ? .backupFinished : .partial }
+    var outcome: ActivityOutcome {
+        if destinationChanged == true { return .partial }
+        return cancelled ? .cancelled : issueCount == 0 ? .backupFinished : .partial
+    }
 }
 
 struct BackupHistoryRecord: Codable, Equatable, Identifiable, Sendable {
@@ -102,6 +108,8 @@ struct BackupHistoryRecord: Codable, Equatable, Identifiable, Sendable {
     let summary: BackupHistorySummary?
     let failure: BackupHistoryFailure?
     let isSimulation: Bool
+    // Older readers still recognize the original binding refusal.
+    var sourceChanged: Bool? = nil
 
     static func request(runID: UUID, jobID: UUID, date: Date = .now, isSimulation: Bool) -> Self {
         Self(schemaVersion: 1, id: runID, jobID: jobID,
@@ -119,7 +127,8 @@ struct BackupHistoryRecord: Codable, Equatable, Identifiable, Sendable {
     func failed(_ error: any Error, date: Date = .now) -> Self {
         Self(schemaVersion: schemaVersion, id: id, jobID: jobID, requested: requested,
             resultObserved: ActivityTimestamp(date: date, provenance: .resultObserved), phase: .failureObserved,
-            summary: nil, failure: .observed(error), isSimulation: isSimulation)
+            summary: nil, failure: .observed(error), isSimulation: isSimulation,
+            sourceChanged: (error as? TransferFailure == .sourceChanged || error as? BackupFailure == .changedSourceRoot) ? true : nil)
     }
 
     var outcome: ActivityOutcome {
@@ -133,11 +142,13 @@ struct BackupHistoryRecord: Codable, Equatable, Identifiable, Sendable {
     var isValid: Bool {
         guard schemaVersion == 1, requested.provenance == .appRequested,
               requested.date.timeIntervalSince1970.isFinite else { return false }
+        if sourceChanged == true && (phase != .failureObserved || failure != .backupBindingRefused) { return false }
         if phase == .requested { return resultObserved == nil && summary == nil && failure == nil }
         guard let resultObserved, resultObserved.provenance == .resultObserved,
               resultObserved.date.timeIntervalSince1970.isFinite else { return false }
         if phase == .failureObserved { return summary == nil && failure != nil }
         guard failure == nil, let summary,
+              summary.destinationChanged != true || summary.cancelled || summary.issueCount > 0,
               summary.copiedFiles >= 0, summary.verifiedUnchangedFiles >= 0, summary.examinedEntries >= 0,
               summary.excludedPrivateDirectories >= 0, summary.issueCount >= 0, summary.warningObservationCount >= 0,
               summary.providedIssueCount >= summary.issues.count, summary.providedIssueCount <= 200,

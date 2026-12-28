@@ -34,7 +34,10 @@ PROVIDERS = "/Library/Application Support/TernDrive/Providers"
 APP_EXECUTABLE = "Contents/MacOS/TernDrive"
 HELPER_EXECUTABLE = "Contents/Library/HelperTools/MacNTFSHelper"
 APP_NAME = "Install TernDrive.app"
+INSTALLER_EXECUTABLE = "Contents/MacOS/InstallTernDrive"
+INSTALLER_MODE = 0o755
 BUNDLE_ID = "personal.macntfs.installer"
+MINIMUM_SYSTEM_VERSION = "27.0"
 MAXIMUM_PACKAGE_BYTES = 512 * 1024 * 1024
 BINDING_SOURCE = Path("Sources/InstallerCore/EmbeddedPayload.swift")
 NTFS_FILES = {"bin/ntfs-3g", "sbin/mkntfs", "bin/ntfsinfo",
@@ -106,9 +109,9 @@ def boot_media_manifest_digest(existing_manifest):
 
 
 def validate_version(version, build):
-    require(isinstance(version, str) and re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version),
+    require(isinstance(version, str) and re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,10}){0,2}", version),
             "Unexpected application version.")
-    require(isinstance(build, str) and re.fullmatch(r"[0-9]+", build),
+    require(isinstance(build, str) and re.fullmatch(r"[0-9]{1,10}", build),
             "Unexpected application build number.")
 
 
@@ -154,9 +157,16 @@ def read_json(path):
     return value
 
 
+def checked_bundle_info(app):
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    require(isinstance(info, dict) and info.get("LSMinimumSystemVersion") == MINIMUM_SYSTEM_VERSION,
+            f"Expected LSMinimumSystemVersion {MINIMUM_SYSTEM_VERSION} in {app.name}.")
+    return info
+
+
 def candidate_binding(app, package_hash):
     tree_inventory(app)
-    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    info = checked_bundle_info(app)
     require(info.get("CFBundleIdentifier") == "personal.macntfs.app"
             and info.get("CFBundleExecutable") == "TernDrive", "Unexpected application identity.")
     helper_requirement = f'identifier "personal.macntfs.helper" and certificate leaf = H"{CERTIFICATE}"'
@@ -318,6 +328,8 @@ def run(arguments):
 
 
 def verify_signature(path, identifier, deep=False):
+    if identifier == BUNDLE_ID:
+        checked_bundle_info(path)
     requirement = f'identifier "{identifier}" and certificate leaf = H"{CERTIFICATE}"'
     run(["/usr/bin/codesign", "--verify", "--strict", *(["--deep"] if deep else []),
          "-R=" + requirement, str(path)])
@@ -341,34 +353,68 @@ def compile_source(source, scratch):
 def assemble_app(output, binary, package, icon, binding):
     app = output / APP_NAME
     resources = app / "Contents/Resources"
-    executable = app / "Contents/MacOS/InstallTernDrive"
+    executable = app / INSTALLER_EXECUTABLE
     resources.mkdir(parents=True)
     executable.parent.mkdir()
     shutil.copyfile(binary, executable)
-    executable.chmod(0o755)
+    executable.chmod(INSTALLER_MODE)
     shutil.copyfile(package, resources / "TernDrive.pkg")
     shutil.copyfile(icon, resources / "AppIcon.icns")
     info = {"CFBundleName": "Install TernDrive", "CFBundleDisplayName": "Install TernDrive",
             "CFBundleIdentifier": BUNDLE_ID, "CFBundleExecutable": "InstallTernDrive",
             "CFBundlePackageType": "APPL", "CFBundleShortVersionString": binding.version,
             "CFBundleVersion": binding.build, "CFBundleIconFile": "AppIcon.icns",
-            "LSMinimumSystemVersion": "27.0", "LSUIElement": False,
+            "LSMinimumSystemVersion": MINIMUM_SYSTEM_VERSION, "LSUIElement": False,
             "NSHighResolutionCapable": True}
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
     validate_package(resources / "TernDrive.pkg", binding.packageSHA256)
     return app
 
 
-def verify_zip(path, binding):
+def verify_zip(path, binding, installer_files):
+    """Bind the archived launch metadata, executable and package to the signed wrapper."""
+    package = "Contents/Resources/TernDrive.pkg"
+    require(installer_files.get(package) == binding.packageSHA256,
+            "Installer inventory differs from the bound package.")
+    require({"Contents/Info.plist", INSTALLER_EXECUTABLE, package} <= set(installer_files),
+            "Installer inventory is missing launch or package files.")
     with zipfile.ZipFile(path) as archive:
         require(archive.testzip() is None, "Installer zip failed its CRC check.")
-        name = APP_NAME + "/Contents/Resources/TernDrive.pkg"
-        require(archive.namelist().count(name) == 1, "Installer zip must contain exactly one bound package.")
-        digest = hashlib.sha256()
-        with archive.open(name) as package:
-            for block in iter(lambda: package.read(1024 * 1024), b""):
-                digest.update(block)
-        require(digest.hexdigest() == binding.packageSHA256, "Installer zip contains different package bytes.")
+        # ditto --sequesterRsrc may add a separate __MACOSX metadata tree.
+        # Account for every file inside the actual app exactly once.
+        prefix = APP_NAME + "/"
+        files = {PurePosixPath(APP_NAME) / relative for relative in installer_files}
+        parents = {parent for path in files for parent in path.parents if parent.parts}
+        directories = {str(path) + "/" for path in parents}
+        directories |= {"__MACOSX/" + path for path in directories} | {"__MACOSX/"}
+        metadata = {str(PurePosixPath("__MACOSX") / path.with_name("._" + path.name))
+                    for path in files | parents}
+        require(len(archive.namelist()) == len(set(archive.namelist())), "Duplicate installer zip entry.")
+        remaining = set(installer_files)
+        for entry in archive.infolist():
+            kind = stat.S_IFMT(entry.external_attr >> 16)
+            if entry.is_dir():
+                require(kind in (0, stat.S_IFDIR) and entry.file_size == 0 and entry.filename in directories,
+                        "Unexpected directory in installer zip.")
+                continue
+            require(kind in (0, stat.S_IFREG), f"Expected an ordinary installer zip file: {entry.filename}")
+            if entry.filename in metadata:
+                continue
+            relative = entry.filename[len(prefix):]
+            require(entry.filename.startswith(prefix) and relative in remaining,
+                    "Installer zip contents differ from the reviewed wrapper inventory.")
+            remaining.remove(relative)
+            if relative == INSTALLER_EXECUTABLE:
+                require(stat.S_IMODE(entry.external_attr >> 16) == INSTALLER_MODE,
+                        "Installer zip did not preserve the launcher's executable permissions.")
+            digest = hashlib.sha256()
+            with archive.open(entry) as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(block)
+            label = "package" if relative == package else relative
+            require(digest.hexdigest() == installer_files.get(relative),
+                    f"Installer zip contains different {label} bytes.")
+        require(not remaining, "Installer zip is missing files from the reviewed wrapper inventory.")
 
 
 def parser():
@@ -450,11 +496,14 @@ def main(argv=None):
         keychain = options.keychain or Path.home() / "Library/Keychains/MacNTFS-Personal.keychain-db"
         run(["/usr/bin/codesign", "--force", "--sign", CERTIFICATE, "--keychain", str(keychain),
              "--options", "runtime", "--timestamp=none", str(installer)])
+    installer_files = tree_inventory(installer)
+    if options.sign:
         verify_signature(installer, BUNDLE_ID, deep=True)
         validate_package(installer / "Contents/Resources/TernDrive.pkg", binding.packageSHA256)
         archive = output / f"Install-TernDrive-{binding.version}-build-{binding.build}.zip"
         run(["/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", str(installer), str(archive)])
-        verify_zip(archive, binding)
+        verify_zip(archive, binding, installer_files)
+        require(tree_inventory(installer) == installer_files, "Installer changed during archiving.")
 
     evidence = {"schema": 1, "createdAt": datetime.now(timezone.utc).isoformat(),
                 "status": "signed-personal-candidate" if options.sign else "unsigned-source-review-only",
@@ -465,7 +514,7 @@ def main(argv=None):
                     ("ntfs_manifest_sha256", "existing_mount_manifest_sha256", "boot_media_manifest_sha256")},
                 "applicationSource": str(app), "candidateApplicationFiles": candidate_files,
                 "iconSHA256": icon_hash, "stagedSource": str(stage / "source"), "sourceFiles": source_files,
-                "installer": str(installer), "installerFiles": tree_inventory(installer),
+                "installer": str(installer), "installerFiles": installer_files,
                 "zip": str(archive) if archive else None, "zipSHA256": sha256(archive) if archive else None}
     evidence_path = output / "installer-evidence.json"
     with evidence_path.open("x") as stream:

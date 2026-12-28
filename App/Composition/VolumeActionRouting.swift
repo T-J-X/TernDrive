@@ -120,12 +120,7 @@ struct TransferSelection: Sendable {
                         registration: (MountIdentity) -> TransferMountRegistration?) -> Self? {
         guard let id, let choice = choices.first(where: { $0.id == id }),
               choice.mount.accessMode == .readWrite,
-              choices.count(where: {
-                  $0.id == id || $0.mount.mountPath == choice.mount.mountPath ||
-                      $0.mount.filesystemID == choice.mount.filesystemID
-              }) == 1,
-              choice.freshNTFS == nil || choice.existingNTFS == nil,
-              (choice.filesystem == .ntfs) == (choice.freshNTFS != nil || choice.existingNTFS != nil) else { return nil }
+              choice.hasUniqueBinding(in: choices), choice.hasConsistentProvider else { return nil }
         if simulated { return Self(choice: choice, registration: nil) }
         guard let current = registration(choice.mount), current.mount == choice.mount else { return nil }
         return Self(choice: choice, registration: current)
@@ -158,6 +153,23 @@ extension TransferDestinationChoice {
         guard let prior else { return false }
         return mount == prior.mount && physicalDisk == prior.physicalDisk && filesystem == prior.filesystem &&
             freshNTFS == prior.freshNTFS && existingNTFS == prior.existingNTFS
+    }
+
+    var hasConsistentProvider: Bool {
+        if filesystem == .ntfs { return (freshNTFS != nil) != (existingNTFS != nil) }
+        return freshNTFS == nil && existingNTFS == nil
+    }
+
+    /// A competing claim revokes the selected attachment, even if one row
+    /// still matches and the competing row disappears on the next refresh.
+    func hasUniqueBinding(in choices: [Self]) -> Bool {
+        var found = false
+        for candidate in choices where candidate.id == id || candidate.mount.mountPath == mount.mountPath ||
+            candidate.mount.filesystemID == mount.filesystemID {
+            guard !found, candidate.hasSameBinding(as: self) else { return false }
+            found = true
+        }
+        return found
     }
 
     /// Verification can be withdrawn for one request while a refresh is
@@ -226,6 +238,105 @@ extension TransferDestinationChoice {
     }
 }
 
+/// A retained row is useful for selection, but cannot prove either presence
+/// or absence of a mount. This value grants no permission to write or eject.
+enum VolumeAccessObservation: Equatable, Sendable {
+    case unresolved, unmounted, mounted(MountIdentity)
+
+    var mount: MountIdentity? {
+        if case .mounted(let value) = self { return value }
+        return nil
+    }
+
+    static func resolve(_ node: DiskSnapshot, in snapshot: CatalogSnapshot) -> Self {
+        guard snapshot.observationsCurrent, snapshot.disks.count <= 4096, let current = snapshot.disk(id: node.id),
+              current.identity == node.identity, current.kind == node.kind,
+              current.parentIDs == node.parentIDs, current.partitionUUID == node.partitionUUID, node.topologyComplete,
+              node.protectionReasons.isDisjoint(with: [.unknownProtection, .unsupportedTopology]),
+              let volume = current.volume, let selected = node.volume,
+              volume.filesystem == selected.filesystem, volume.uuid == selected.uuid,
+              volume.mount == selected.mount, hasCurrentLineage(current, in: snapshot) else { return .unresolved }
+        guard let mount = volume.mount else { return .unmounted }
+        // Compare the selected path byte-for-byte via MountIdentity. A second
+        // row with an equivalent visible path is ambiguous even if bytes differ.
+        guard mount.disk == current.identity, mount.hasValidObservationSyntax(allowingRoot: true),
+              snapshot.disks.count(where: { row in
+                  guard let other = row.volume?.mount else { return false }
+                  return mount.mountID == other.mountID || mount.filesystemID == other.filesystemID ||
+                      mount.mountPath == other.mountPath
+              }) == 1 else { return .unresolved }
+        return .mounted(mount)
+    }
+
+    /// Uncertainty elsewhere (for example an offline backup) need not hide
+    /// what macOS observed on this drive. Follow only its unambiguous parents.
+    private static func hasCurrentLineage(_ node: DiskSnapshot, in snapshot: CatalogSnapshot) -> Bool {
+        var current = node
+        var seen = Set<UUID>()
+        while seen.count < 64, seen.insert(current.id).inserted {
+            let identity = current.identity
+            guard current.topologyComplete, current.kind != .unknown, identity.hasValidObservationSyntax,
+                  identity.helperEpoch == node.identity.helperEpoch,
+                  snapshot.disks.count(where: {
+                      $0.identity.bsdName == identity.bsdName || $0.identity.registryEntryID == identity.registryEntryID
+                  }) == 1,
+                  current.protectionReasons.isDisjoint(with: [.unknownProtection, .unsupportedTopology]) else { return false }
+            if current.parentIDs.isEmpty { return current.kind == .physical || current.kind == .virtual }
+            guard current.kind != .physical, current.parentIDs.count == 1,
+                  let parent = snapshot.disk(id: current.parentIDs[0]) else { return false }
+            current = parent
+        }
+        return false
+    }
+}
+
+/// Retain only the reviewed native scope across an asynchronous copy drain.
+/// Free-space and naming changes alone cannot substitute for mount identity.
+struct NativeActionReview: Sendable {
+    enum Action: Sendable { case mount(MountAccessMode), unmount, eject }
+    private let target: DiskIdentity
+    private let action: Action
+    private let affected: [DiskSnapshot]
+
+    private static func decision(_ target: DiskIdentity, _ action: Action,
+                                 in snapshot: CatalogSnapshot) -> EligibilityDecision {
+        switch action {
+        case .mount(let mode): EligibilityPolicy.evaluateMount(target: target, access: mode, in: snapshot)
+        case .unmount: EligibilityPolicy.evaluateUnmount(target: target, in: snapshot)
+        case .eject: EligibilityPolicy.evaluateEject(target: target, in: snapshot)
+        }
+    }
+
+    init?(_ target: DiskIdentity, action: Action, in snapshot: CatalogSnapshot) {
+        guard snapshot.observationsCurrent else { return nil }
+        let result = Self.decision(target, action, in: snapshot)
+        guard result.isEligible, result.affectedIdentities.contains(target) else { return nil }
+        self.target = target
+        self.action = action
+        affected = result.affectedIdentities.compactMap { snapshot.disk(id: $0.attachmentID) }
+        guard affected.count == result.affectedIdentities.count, matchesRows(in: snapshot) else { return nil }
+        if case .mount = action, snapshot.disk(id: target.attachmentID)?.volume?.mount != nil { return nil }
+    }
+
+    func isCurrent(in snapshot: CatalogSnapshot?) -> Bool {
+        guard let snapshot, snapshot.observationsCurrent else { return false }
+        let result = Self.decision(target, action, in: snapshot)
+        return result.isEligible && result.affectedIdentities == affected.map(\.identity) && matchesRows(in: snapshot)
+    }
+
+    private func matchesRows(in snapshot: CatalogSnapshot) -> Bool {
+        affected.allSatisfy { original in
+            guard let current = snapshot.disk(id: original.id), current.identity == original.identity,
+                  current.identity.hasValidObservationSyntax, current.parentIDs == original.parentIDs,
+                  current.kind == original.kind, current.geometry == original.geometry,
+                  current.partitionScheme == original.partitionScheme, current.partitionExtent == original.partitionExtent,
+                  current.partitionUUID == original.partitionUUID else { return false }
+            guard original.volume != nil else { return current.volume == nil }
+            return VolumeAccessObservation.resolve(original, in: snapshot) != .unresolved
+        }
+    }
+}
+
 enum FinderTargetObservation {
     enum Route: Equatable {
         case direct, existing(UUID), bitlocker(UUID)
@@ -238,10 +349,7 @@ enum FinderTargetObservation {
     }
 
     static func isCurrent(node: DiskSnapshot, mount: MountIdentity, in snapshot: CatalogSnapshot) -> Bool {
-        guard snapshot.observationsCurrent, mount.disk == node.identity, node.volume?.mount == mount,
-              let current = snapshot.disk(id: node.id), current.identity == node.identity,
-              current.volume?.filesystem == node.volume?.filesystem, current.volume?.mount == mount else { return false }
-        return snapshot.disks.count(where: { $0.volume?.mount?.mountPath == mount.mountPath }) == 1
+        VolumeAccessObservation.resolve(node, in: snapshot) == .mounted(mount)
     }
 
     /// A related but ambiguous or unverified receipt must not fall through

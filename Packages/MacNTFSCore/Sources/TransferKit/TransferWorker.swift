@@ -90,7 +90,9 @@ final class TransferWorker {
                             destinationName: name, relativeParent: "", depth: 0)
             } catch {
                 let abort = error as? TransferAbort
-                let failure = abort?.failure ?? (error as? TransferFailure) ?? .io(operation: "source admission", code: EIO)
+                let reason: any Error = abort?.failure ?? error
+                let failure = TransferFailure.observed(reason, destinationCurrent: plan.destination.registration.isCurrent(in: registry))
+                    ?? .io(operation: "source admission", code: EIO)
                 if failure == .receiptUnavailable { throw failure }
                 try record(path: abort?.relativePath ?? sourceLabel,
                            outcome: failure == .cancelled ? .cancelled : .failed, failure: failure)
@@ -194,7 +196,8 @@ final class TransferWorker {
             }
         } catch {
             if let abort = error as? TransferAbort { throw abort }
-            let failure = error as? TransferFailure ?? .io(operation: "copy item", code: EIO)
+            let failure = TransferFailure.observed(error, destinationCurrent: plan.destination.registration.isCurrent(in: registry))
+                ?? .io(operation: "copy item", code: EIO)
             if failure == .cancelled || failure == .identityChanged || failure == .receiptUnavailable {
                 throw TransferAbort(failure: failure, relativePath: path)
             }
@@ -287,7 +290,6 @@ final class TransferWorker {
             }
             try writeAll(destination, bytes: buffer, count: count)
             copied += UInt64(count)
-            bytesCopied += UInt64(count)
             try checkpoint(.init(kind: .afterWrite, relativePath: originalPath, bytesCopied: copied))
             emit(.copying, path: originalPath, force: false)
         }
@@ -322,23 +324,27 @@ final class TransferWorker {
             digest = sourceDigest.map { String(format: "%02x", $0) }.joined()
             if let backupSource, digest != backupSource.sha256 { throw TransferFailure.sourceChanged }
         }
-        guard TransferFS.sameContentObservation(before, try TransferFS.info(source)),
-              let sourceEntry = try TransferFS.entry(sourceParent, sourceName),
-              TransferFS.sameContentObservation(before, sourceEntry) else { throw TransferFailure.sourceChanged }
+        func sourceIsCurrent() throws -> Bool {
+            guard TransferFS.sameContentObservation(before, try TransferFS.info(source)),
+                  let named = try TransferFS.entry(sourceParent, sourceName) else { return false }
+            return TransferFS.sameContentObservation(before, named)
+        }
+        guard try sourceIsCurrent() else { throw TransferFailure.sourceChanged }
         emit(.finalizing, path: originalPath, force: true)
         try validate(parent: destinationParent, relativeParent: relativeParent)
         // The hook models an intervening writer AFTER final checks; RENAME_EXCL still preserves it.
         try checkpoint(.init(kind: .beforePublication, relativePath: originalPath, bytesCopied: copied))
         try validate(parent: destinationParent, relativeParent: relativeParent)
-        guard TransferFS.sameContentObservation(before, try TransferFS.info(source)),
-              let finalSourceEntry = try TransferFS.entry(sourceParent, sourceName),
-              TransferFS.sameContentObservation(before, finalSourceEntry) else { throw TransferFailure.sourceChanged }
-        guard let temporaryEntry = try TransferFS.entry(destinationParent, temporaryName),
-              FileIdentity(temporaryEntry) == temporaryIdentity,
-              TransferFS.sameContentObservation(verifiedObservation, temporaryEntry),
-              TransferFS.sameContentObservation(verifiedObservation, try TransferFS.info(destination)) else {
-            throw TransferFailure.identityChanged
+        guard try sourceIsCurrent() else { throw TransferFailure.sourceChanged }
+        func validateStaging() throws {
+            guard let temporaryEntry = try TransferFS.entry(destinationParent, temporaryName),
+                  FileIdentity(temporaryEntry) == temporaryIdentity,
+                  TransferFS.sameContentObservation(verifiedObservation, temporaryEntry),
+                  TransferFS.sameContentObservation(verifiedObservation, try TransferFS.info(destination)) else {
+                throw TransferFailure.identityChanged
+            }
         }
+        try validateStaging()
         var name = destinationName
         for attempt in 0..<1_000 {
             if plan.destination.publication == .exclusiveHardLink {
@@ -350,18 +356,20 @@ final class TransferWorker {
             }
             // Recheck each keep-both attempt: a collision may have allowed another writer to run.
             try validate(parent: destinationParent, relativeParent: relativeParent)
-            guard let entry = try TransferFS.entry(destinationParent, temporaryName),
-                  TransferFS.sameContentObservation(verifiedObservation, entry),
-                  TransferFS.sameContentObservation(before, try TransferFS.info(source)),
-                  let sourceEntry = try TransferFS.entry(sourceParent, sourceName),
-                  TransferFS.sameContentObservation(before, sourceEntry) else {
-                throw TransferFailure.identityChanged
-            }
+            try validateStaging()
             let status: Int32
-            try checkpoint(.init(kind: .beforePublicationSystemCall, relativePath: joined(relativeParent, name), bytesCopied: copied))
-            try validateBackupSource(parent: sourceParent, name: sourceName)
-            try cancellation.check()
-            try checkRegistration()
+            let candidatePath = joined(relativeParent, name)
+            try checkpoint(.init(kind: .beforePublicationSystemCall, relativePath: candidatePath, bytesCopied: copied))
+            try plan.destination.registration.checkPublication(in: registry, sourceIsCurrent: {
+                try validateBackupSource(parent: sourceParent, name: sourceName)
+                return try sourceIsCurrent()
+            }, validateDestination: {
+                try validate(parent: destinationParent, relativeParent: relativeParent, checkCancellation: false)
+                try validateStaging()
+            }, checkCancellation: {
+                try checkpoint(.init(kind: .afterPublicationChecks, relativePath: candidatePath, bytesCopied: copied))
+                try cancellation.check()
+            })
             switch plan.destination.publication {
             case .exclusiveRename:
                 status = renameatx_np(destinationParent, temporaryName, destinationParent, name, UInt32(RENAME_EXCL))
@@ -483,17 +491,14 @@ final class TransferWorker {
 
     private func writeAll(_ descriptor: Int32, bytes: [UInt8], count: Int) throws {
         try bytes.withUnsafeBytes { raw in
-            var offset = 0
-            while offset < count {
-                try cancellation.check()
-                try checkRegistration()
-                let written = write(descriptor, raw.baseAddress!.advanced(by: offset), count - offset)
-                if written < 0 {
-                    if errno == EINTR { continue }
-                    throw TransferFS.failure("write")
+            try TransferWriteLoop.run(count: count, attempted: &bytesCopied) { offset, remaining in
+                while true {
+                    try cancellation.check()
+                    try checkRegistration()
+                    let written = write(descriptor, raw.baseAddress!.advanced(by: offset), remaining)
+                    if written >= 0 { return written }
+                    if errno != EINTR { throw TransferFS.failure("write") }
                 }
-                guard written > 0 else { throw TransferFailure.io(operation: "zero write", code: EIO) }
-                offset += written
             }
         }
     }

@@ -8,6 +8,12 @@ public struct DiskIdentity: Sendable, Codable, Hashable {
     public let bsdName: String
     public let registryEntryID: UInt64?
 
+    /// Syntax alone cannot establish that this device remains attached.
+    public var hasValidObservationSyntax: Bool {
+        guard let registryEntryID, registryEntryID > 0, generation > 0, bsdName.utf8.count <= 64 else { return false }
+        return bsdName.range(of: #"^disk[0-9]+(s[0-9]+)*\z"#, options: .regularExpression) != nil
+    }
+
     public init(helperEpoch: UUID, attachmentID: UUID, generation: UInt64, bsdName: String, registryEntryID: UInt64? = nil) {
         self.helperEpoch = helperEpoch
         self.attachmentID = attachmentID

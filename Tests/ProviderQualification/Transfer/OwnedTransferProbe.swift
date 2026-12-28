@@ -197,7 +197,7 @@ private struct OwnedTransferProbe {
                         try intervening.write(to: source, options: .withoutOverwriting)
                     }
                     if (name == "replace-temp" && event.kind == .beforePublication)
-                        || (name == "replace-temp-at-link" && event.kind == .beforePublicationSystemCall)
+                        || (name == "replace-temp-at-link" && event.kind == .afterPublicationChecks)
                         || (name == "replace-temp-cleanup" && event.kind == .beforeTemporaryCleanup) {
                         let temporary = try FileManager.default.contentsOfDirectory(at: destinationDirectory, includingPropertiesForKeys: nil).first { $0.lastPathComponent.hasSuffix(".partial") }!
                         try FileManager.default.moveItem(at: temporary, to: destinationDirectory.appendingPathComponent("retained-original"))

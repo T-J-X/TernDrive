@@ -70,7 +70,7 @@ def stage(folder):
         shutil.copyfile(ROOT / "App" / name, folder / "Sources/TernDrive" / Path(name).name)
     tests = folder / "Tests/AppModelChecks"
     tests.mkdir(parents=True)
-    for name in ["UpdateStreamChecks.swift", "DeviceInspectionChecks.swift", "VolumeActionRoutingChecks.swift", "PartitionReviewChecks.swift",
+    for name in ["UpdateStreamChecks.swift", "DeviceInspectionChecks.swift", "VolumeActionRoutingChecks.swift", "VolumeAccessChecks.swift", "PartitionReviewChecks.swift",
                  "RecoveryGalleryChecks.swift", "RecoveryOutputRoutingChecks.swift", "BootSourceChecks.swift", "FixtureLaunchChecks.swift",
                  "DriveHealthModelChecks.swift", "BackupJobStateChecks.swift", "StorageAnalysisModelChecks.swift",
                  "PartitionReviewModelChecks.swift", "RecoveryHistoryObservationChecks.swift"]:
@@ -82,7 +82,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--device-inspection-only", action="store_true",
-                        help="Run synthetic inspection and routing checks, including partition and storage review")
+                        help="Run synthetic inspection, routing, recovery and local update metadata checks")
     parser.add_argument("--xunit-output", type=Path, help="Swift Testing inserts -swift-testing before the extension")
     args = parser.parse_args()
     if sys.platform != "linux":
@@ -104,9 +104,10 @@ def main():
         if args.xunit_output:
             command += ["--xunit-output", str(args.xunit_output.absolute())]
         if args.device_inspection_only:
-            command += ["--filter", r"^AppModelChecks\.(DeviceInspectionChecks|VolumeActionRoutingChecks|"
+            command += ["--filter", r"^AppModelChecks\.(DeviceInspectionChecks|VolumeActionRoutingChecks|VolumeAccessChecks|"
                         r"RecoveryOutputRoutingChecks|BackupJobStateChecks|DriveHealthModelChecks|"
-                        r"StorageAnalysisModelChecks|PartitionReviewModelChecks|RecoveryHistoryObservationChecks)/"]
+                        r"StorageAnalysisModelChecks|PartitionReviewModelChecks|RecoveryHistoryObservationChecks|"
+                        r"UpdateStreamChecks)/"]
         return subprocess.run(command, cwd=root, env={**os.environ, "TMPDIR": str(folder / "tmp")}).returncode
 
 

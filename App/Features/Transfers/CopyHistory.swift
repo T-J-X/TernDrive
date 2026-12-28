@@ -38,6 +38,8 @@ struct CopyHistorySummary: Codable, Equatable, Sendable {
     let failedItems: Int
     let attemptedBytes: UInt64
     let cancelled: Bool
+    /// Older records carry only the worker's cancellation flag.
+    let destinationChanged: Bool?
     let totalItemRecords: Int
     let items: [CopyHistoryItem]
     let cleanupNames: [String]
@@ -49,6 +51,7 @@ struct CopyHistorySummary: Codable, Equatable, Sendable {
         var omitted = 0
         copiedFiles = summary.copiedFiles; skippedItems = summary.skippedItems; failedItems = summary.failedItems
         attemptedBytes = summary.bytesCopied; cancelled = summary.cancelled
+        destinationChanged = summary.destinationChanged ? true : nil
         totalItemRecords = summary.itemCount; isSimulation = summary.isSimulation
         items = summary.items.suffix(256).map { item in
             let name = Self.displayName(item.relativePath, omitted: &omitted)
@@ -106,6 +109,7 @@ struct CopyHistorySummary: Codable, Equatable, Sendable {
                     remainingTemporaryPaths: item.temporaryNames)
             }, itemCount: totalItemRecords, cleanupDeferred: cleanupNames, sourceRoots: items.filter(\.selectedRoot).map(\.name))
         result.isSimulation = isSimulation
+        result.destinationChanged = destinationChanged == true
         return result
     }
 }
@@ -161,17 +165,15 @@ struct CopyHistoryRecord: Codable, Equatable, Identifiable, Sendable {
               summary.copiedFiles >= 0, summary.skippedItems >= 0, summary.failedItems >= 0,
               summary.totalItemRecords >= summary.items.count, summary.omittedCleanupNames >= 0,
               summary.omittedNamesOrContexts >= 0, summary.isSimulation == isSimulation else { return false }
-        let copiedAndSkipped = summary.copiedFiles.addingReportingOverflow(summary.skippedItems)
-        guard !copiedAndSkipped.overflow else { return false }
-        let totalOutcomes = copiedAndSkipped.partialValue.addingReportingOverflow(summary.failedItems)
-        guard !totalOutcomes.overflow, totalOutcomes.partialValue <= summary.totalItemRecords else { return false }
+        guard TransferReceipt.acceptsTotals(copied: summary.copiedFiles, skipped: summary.skippedItems,
+                                              failed: summary.failedItems, total: summary.totalItemRecords,
+                                              retained: summary.items.map { ($0.outcome, $0.failure) }) else { return false }
         var strings = summary.cleanupNames + [id.uuidString, phase.rawValue, requested.provenance.rawValue]
         if let resultObserved { strings.append(resultObserved.provenance.rawValue) }
         var warnings = 0
         var temporaryNames = summary.cleanupNames.count
         var copied: UInt64 = 0
         var verified: UInt64 = 0
-        var confirmedFiles = 0
         for item in summary.items {
             guard item.warnings.count <= 8, item.temporaryNames.count <= 8,
                   item.omittedTemporaryNames >= 0, item.omittedWarnings >= 0,
@@ -184,7 +186,6 @@ struct CopyHistoryRecord: Codable, Equatable, Identifiable, Sendable {
             warnings += item.warnings.count
             temporaryNames += item.temporaryNames.count
             if item.outcome == .copied && item.failure == nil {
-                confirmedFiles += 1
                 let addition = copied.addingReportingOverflow(item.attemptedOrConfirmedItemBytes)
                 guard !addition.overflow else { return false }
                 copied = addition.partialValue
@@ -207,7 +208,7 @@ struct CopyHistoryRecord: Codable, Equatable, Identifiable, Sendable {
                 count + (byte < 32 || byte >= 128 ? 6 : [34, 47, 92].contains(byte) ? 2 : 1)
             }
         }
-        return encodedBytes <= 65_536 && copied <= summary.attemptedBytes && confirmedFiles <= summary.copiedFiles &&
+        return encodedBytes <= 65_536 && copied <= summary.attemptedBytes &&
             16_384 + bytes * 6 + summary.items.count * 512 + warnings * 128 + temporaryNames * 16 <= 1_048_576
     }
 

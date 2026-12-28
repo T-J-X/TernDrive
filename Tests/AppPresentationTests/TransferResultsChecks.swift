@@ -58,19 +58,19 @@ struct TransferResultsChecks {
         require(text(TransferResultItem(id: 0, relativePath: "folder", outcome: .directoryCreated).message).contains("separate results"), "folder is not atomic")
         require(text(TransferResultItem(id: 0, relativePath: "skip", outcome: .skipped).message).contains("not replaced"), "skip is not success")
 
-        let identity = DiskIdentity(helperEpoch: UUID(), attachmentID: UUID(), generation: 1, bsdName: "fixture-only", registryEntryID: 1)
-        let mount = MountIdentity(mountID: UUID(), generation: 1, disk: identity, filesystemID: "fixture:original", mountPath: "/fixture-only/mount", accessMode: .readOnly)
-        let node = DiskSnapshot(identity: identity, displayName: "Fixture", kind: .partition,
-            volume: VolumeSnapshot(filesystem: .exfat, label: "Fixture", mount: mount))
+        let identity = DiskIdentity(helperEpoch: UUID(), attachmentID: UUID(), generation: 1, bsdName: "disk80", registryEntryID: 1)
+        let mount = MountIdentity(mountID: UUID(), generation: 1, disk: identity, filesystemID: "80:1", mountPath: "/fixture-only/mount", accessMode: .readOnly)
+        let node = DiskSnapshot(identity: identity, displayName: "Fixture", kind: .physical,
+            volume: VolumeSnapshot(filesystem: .exfat, label: "Fixture", mount: mount), topologyComplete: true)
         let current = CatalogSnapshot(revision: 1, disks: [node], observationsCurrent: true)
         require(FinderTargetObservation.isCurrent(node: node, mount: mount, in: current), "Finder current read-only observation")
         let stale = CatalogSnapshot(revision: 2, disks: [node], observationsCurrent: false)
         require(!FinderTargetObservation.isCurrent(node: node, mount: mount, in: stale), "Finder stale")
-        let replaced = MountIdentity(mountID: mount.mountID, generation: 2, disk: identity, filesystemID: "fixture:replacement", mountPath: mount.mountPath, accessMode: .readOnly)
-        let replacedNode = DiskSnapshot(identity: identity, displayName: "Fixture", kind: .partition,
-            volume: VolumeSnapshot(filesystem: .exfat, label: "Fixture", mount: replaced))
-        require(!FinderTargetObservation.isCurrent(node: node, mount: mount, in: CatalogSnapshot(revision: 2, disks: [replacedNode])), "Finder same path replacement")
-        require(!FinderTargetObservation.isCurrent(node: node, mount: mount, in: CatalogSnapshot(revision: 2, disks: [])), "Finder removal")
+        let replaced = MountIdentity(mountID: mount.mountID, generation: 2, disk: identity, filesystemID: "80:2", mountPath: mount.mountPath, accessMode: .readOnly)
+        let replacedNode = DiskSnapshot(identity: identity, displayName: "Fixture", kind: .physical,
+            volume: VolumeSnapshot(filesystem: .exfat, label: "Fixture", mount: replaced), topologyComplete: true)
+        require(!FinderTargetObservation.isCurrent(node: node, mount: mount, in: CatalogSnapshot(revision: 2, disks: [replacedNode], observationsCurrent: true)), "Finder same path replacement")
+        require(!FinderTargetObservation.isCurrent(node: node, mount: mount, in: CatalogSnapshot(revision: 2, disks: [], observationsCurrent: true)), "Finder removal")
         print("PASS: positive copied/verified/truncated; 5 actual name-policy refusals; exact FAT32 boundary; all 17 typed failures; metadata/temp/cancel/uncertain SHA; 3 conflict choices; 4 Finder observation cases. In-memory presentation checks only; no copy/Finder/helper I/O.")
     }
 }

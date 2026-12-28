@@ -139,6 +139,23 @@ public enum HelperOperationPhase: String, Codable, Sendable {
     }
 }
 
+/// Preserve the journal phase independently of the app's current eject confirmation.
+/// This derived value is never persisted or sent to the helper.
+public enum HelperOperationReceiptState: Equatable, Sendable {
+    case refused, noReply, recorded(HelperOperationPhase), safeToRemove
+
+    public init(phase: HelperOperationPhase?, rejectedBeforeAdmission: Bool,
+                planID: UUID, safeToRemovePlanID: UUID?) {
+        if rejectedBeforeAdmission {
+            self = .refused
+        } else if let phase {
+            self = phase == .ejectedOwned && safeToRemovePlanID == planID ? .safeToRemove : .recorded(phase)
+        } else {
+            self = .noReply
+        }
+    }
+}
+
 /// Read-only recovery of one principal's exact commit attempt. Unknown never permits replay.
 /// Rejections are retained for the current helper epoch; admitted operations survive restart.
 public enum HelperCommitLookup: Codable, Sendable {

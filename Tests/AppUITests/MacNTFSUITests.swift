@@ -817,6 +817,13 @@ final class MacNTFSUITests: XCTestCase {
                 let app = launch(fixture)
                 assertCopyReadiness(app, enabled: false, containing: phrase)
                 let reason = textValue(app.staticTexts["device.copy-readiness"])
+                if fixture == "readinessStale" {
+                    XCTAssertTrue(app.staticTexts["Status unknown"].firstMatch.waitForExistence(timeout: 5))
+                    XCTAssertTrue(app.staticTexts["device.mount-unknown"].waitForExistence(timeout: 5))
+                    XCTAssertFalse(app.staticTexts["/Volumes/Fixture Readiness"].exists)
+                    XCTAssertFalse(app.staticTexts["Writable mount observed"].exists)
+                    XCTAssertFalse(app.staticTexts["Not mounted"].exists)
+                }
                 if fixture == "readinessNTFSReadOnly" {
                     XCTAssertTrue(reason.contains("copy readable files from it in Finder"))
                     XCTAssertTrue(reason.contains("Existing Volumes"))

@@ -11,14 +11,19 @@ private func publicKey(_ path: String) throws -> String {
     return try PropertyListDecoder().decode(UpdateInfo.self, from: bytes).SUPublicEDKey
 }
 
+private func decoded(_ value: String, bytes: Int) -> Data? {
+    guard value.utf8.count == 4 * ((bytes + 2) / 3),
+          let data = Data(base64Encoded: value), data.count == bytes,
+          data.contains(where: { $0 != 0 }), data.base64EncodedString() == value else { return nil }
+    return data
+}
+
 private func verify() throws -> Bool {
     let args = CommandLine.arguments
-    guard args.count == 5,
-          let signature = Data(base64Encoded: args[4]), signature.count == 64,
-          signature.base64EncodedString() == args[4] else { return false }
+    guard args.count == 5, let signature = decoded(args[4], bytes: 64) else { return false }
     let source = try publicKey(args[1])
-    guard try publicKey(args[2]) == source,
-          let key = Data(base64Encoded: source), key.count == 32 else { return false }
+    guard let key = decoded(source, bytes: 32),
+          try publicKey(args[2]).utf8.elementsEqual(source.utf8) else { return false }
 
     let image = try Data(contentsOf: URL(fileURLWithPath: args[3]), options: .mappedIfSafe)
     let verifier = try Curve25519.Signing.PublicKey(rawRepresentation: key)

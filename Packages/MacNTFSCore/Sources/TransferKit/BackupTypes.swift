@@ -147,21 +147,35 @@ public struct BackupReceipt: Sendable {
     let directoryIdentity: FileIdentity
     // Live Finder authority belongs only to this process, never to a saved manifest or job.
     public private(set) var registration: TransferMountRegistration? = nil
-    public var complete: Bool { !cancelled && issueCount == 0 }
+    // Capture the worker's issue count once. A late withdrawal is a separate
+    // observation even when cancellation or an earlier issue already stopped the job.
+    private(set) var issueCountBeforeWithdrawal: Int? = nil
+    public var destinationChanged: Bool { issueCountBeforeWithdrawal != nil }
+    public var workerIssueCount: Int { issueCountBeforeWithdrawal ?? issueCount }
+    public var complete: Bool { !destinationChanged && !cancelled && issueCount == 0 }
 
     /// Preserve verified counts, existing issues and actual cancellation evidence.
     /// A registration loss never authorizes Finder or a new success claim.
     public mutating func invalidateDestination() {
         registration = nil
-        guard complete else { return }
+        guard !destinationChanged else { return }
+        issueCountBeforeWithdrawal = issueCount
+        guard !cancelled && issueCount == 0 else { return }
         issueCount = 1
         if issues.count < 200 {
             issues.append(BackupIssue(path: "Backup", message: "The destination changed or disconnected."))
         }
     }
 
-    mutating func checkCompletion(in registry: TransferMountRegistry) {
-        if registration?.isCurrent(in: registry) != true { invalidateDestination() }
+    mutating func checkCompletion(in registry: TransferMountRegistry, expected: TransferMountRegistration) {
+        // Losing the journal also clears Finder authority. Only the original
+        // registration can tell us whether the attachment actually changed.
+        if !expected.isCurrent(in: registry) || (registration != nil && registration != expected) {
+            invalidateDestination()
+        } else if registration == nil && complete {
+            issueCount = 1
+            issues.append(BackupIssue(path: "Backup", message: "The backup result could not be verified."))
+        }
     }
 }
 

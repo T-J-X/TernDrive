@@ -301,14 +301,13 @@ private struct MenuBarVolumeRow: View {
                 FilesystemDriveIcon(filesystem: volume.filesystemKind)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(volume.name).lineLimit(2)
-                    Text(volume.mountPath == nil ? "\(volume.filesystem) · Not mounted" :
-                            volume.isReadOnly ? "\(volume.filesystem) · Read-only" : "\(volume.filesystem) · Writable mount observed")
+                    Text("\(volume.filesystem) · \(volume.accessDescription)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
                 if let target = session.existingMountTarget(for: volume.id), session.existingMounts.canMount(target) {
                     Button(target.disk.volume?.filesystem == .ntfs ? "Mount Writable" : "Mount Read-Only") {
-                        session.existingMounts.mount(target)
+                        session.mountExisting(target, for: volume.id)
                     }
                     .controlSize(.small)
                     .accessibilityIdentifier("menubar.mount-existing.\(volume.id)")
@@ -365,7 +364,7 @@ private struct MenuBarOperationRow: View {
                     .accessibilityIdentifier("menubar.helper-finder")
                 Button("Eject…", systemImage: "eject") {
                     showOperations()
-                    model.ejectConfirmation = receipt.id
+                    model.reviewEject(receipt)
                 }
                 .disabled(!model.canEject(receipt))
                 .accessibilityIdentifier("menubar.helper-eject")

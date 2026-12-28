@@ -132,14 +132,23 @@ struct ProviderSettingsView: View {
             Section("Updates") {
                 LabeledContent("Update checks", value: "Release announcements only")
                 if let updater {
-                    LabeledContent("Installation Mode", value: updater.isHomebrewManaged ? "Managed by Homebrew Cask" : "Direct Installation")
+                    if !updater.hasConfiguredUpdates {
+                        Text("Update checks are unavailable in this build. A configured release feed and public key are required.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else if updater.isHomebrewManaged {
+                        LabeledContent("Installation Mode", value: "Managed by Homebrew Cask")
+                    }
                     HStack {
                         Button(updater.isCheckingForUpdates ? "Checking…" : "Check for Updates…") {
-                            updater.checkForUpdates(userInitiated: true)
+                            updater.checkForUpdates(userInitiated: true, presentAlert: false)
                         }
-                        .disabled(updater.isCheckingForUpdates)
+                        .disabled(!updater.hasConfiguredUpdates || updater.isCheckingForUpdates)
                         if updater.isCheckingForUpdates {
                             ProgressView().controlSize(.small)
+                        } else if updater.homebrewCommand != nil {
+                            Button("Copy Command") { updater.copyHomebrewCommand() }
+                        } else if updater.releasePage != nil {
+                            Button("View Releases") { updater.openReleaseOrDownload() }
                         }
                     }
                     if let status = updater.statusMessage {

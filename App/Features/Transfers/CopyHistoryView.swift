@@ -95,6 +95,9 @@ struct CopyHistoryView: View {
             if record.isSimulation { Text("Simulated Receipt — No File I/O or Actual Byte Verification") }
             if let saved = record.summary {
                 let summary = saved.displaySummary
+                if summary.destinationChanged {
+                    Text(TransferResultSummary.message(for: .identityChanged)).font(.callout)
+                }
                 Text("\(summary.copiedFiles) files copied · \(summary.skippedItems) skipped · \(summary.failedItems) failed or conflicted")
                 Text("Bytes written during copy attempts: \(summary.bytesCopied). This may include unpublished partial or failed attempts; it is not a completed-byte total.")
                     .accessibilityIdentifier("copy-history.attempted-bytes")
@@ -126,7 +129,7 @@ struct CopyHistoryView: View {
                     Text("Unsafe names or free-form contexts omitted: \(saved.omittedNamesOrContexts). Typed failures and uncertainty remain recorded.").font(.caption)
                 }
             } else if record.phase == .failureObserved {
-                if let failure = record.observedFailure { Text(TransferResultSummary.message(for: failure)) }
+                if let failure = record.observedFailure { Text(TransferResultSummary.withoutReceipt(failure)) }
                 Text("No terminal receipt was returned. Work may already have been published; copied, verified and attempted totals are unknown. This is not rollback or permission to retry automatically.")
                     .foregroundStyle(.orange).accessibilityIdentifier("copy-history.no-receipt")
                 if record.failureContextOmitted { Text("Free-form failure details were omitted; no unsafe path or error text was saved.").font(.caption) }

@@ -131,6 +131,19 @@ def validate_volume_icon_provider(manifest):
             raise SystemExit('Local8 must preserve the exact signed formatter, inspector and libfuse artifacts.')
 
 
+def validate_candidate_info(info, helper_requirement):
+    """Check the signed candidate before creating any package staging output."""
+    if not isinstance(info, dict) or info.get('LSMinimumSystemVersion') != '27.0':
+        raise SystemExit('The application must declare LSMinimumSystemVersion 27.0.')
+    if info.get('MacNTFSHelperRequirement') != helper_requirement:
+        raise SystemExit('The application must embed the exact helper requirement.')
+    version, build = info.get('CFBundleShortVersionString'), info.get('CFBundleVersion')
+    if (not isinstance(version, str) or not re.fullmatch(r'[0-9]{1,10}(?:\.[0-9]{1,10}){0,2}', version)
+            or not isinstance(build, str) or not re.fullmatch(r'[0-9]{1,10}', build)):
+        raise SystemExit('Unexpected package version.')
+    return version, build
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--with-ntfs', action='store_true', help='Include the exact locally reviewed NTFS provider payload')
@@ -162,8 +175,7 @@ def main():
     helper = app / 'Contents/Library/HelperTools/MacNTFSHelper'
     run(['/usr/bin/codesign', '--verify', '--strict', '-R=' + helper_requirement, str(helper)])
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
-    if info.get('MacNTFSHelperRequirement') != helper_requirement:
-        raise SystemExit('The application must embed the exact helper requirement.')
+    version, build = validate_candidate_info(info, helper_requirement)
     output = options.output_dir.resolve()
     output.mkdir(parents=True, exist_ok=True, mode=0o700)
     existing_alias_sha256 = ''
@@ -179,10 +191,6 @@ guard try u.resourceValues(forKeys: [.isAliasFileKey]).isAliasFile == true,
 '''
         run(['/usr/bin/xcrun', 'swift', '-e', check_alias])
         existing_alias_sha256 = hashlib.sha256(existing_alias.read_bytes()).hexdigest()
-    version = str(info['CFBundleShortVersionString'])
-    build = str(info['CFBundleVersion'])
-    if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)*', version) or not re.fullmatch(r'[0-9]+', build):
-        raise SystemExit('Unexpected package version.')
     package = output / f'TernDrive-{version}-build-{build}.pkg'
     if package.exists():
         raise SystemExit('Preserve the existing installer. Increment the build before preparing another candidate.')

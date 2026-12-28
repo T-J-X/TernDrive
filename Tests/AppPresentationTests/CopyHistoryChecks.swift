@@ -174,7 +174,7 @@ struct CopyHistoryChecks {
                         cleanup: [String] = []) -> TransferReceipt {
         TransferReceipt(jobID: id, destination: mount, copiedFiles: copied, skippedItems: skipped, failedItems: failed,
             bytesCopied: attempted, cancelled: cancelled, recentItems: items, itemCount: total ?? items.count,
-            journalURL: URL(fileURLWithPath: "/fixture-only/\(fake)"), cleanupDeferred: cleanup)
+            journalURL: URL(filePath: "/fixture-only/\(fake)", directoryHint: .notDirectory), cleanupDeferred: cleanup)
     }
     static func record(_ receipt: TransferReceipt) -> CopyHistoryRecord {
         CopyHistoryRecord.requested(id: receipt.jobID, date: date).returned(TransferResultSummary(receipt: receipt, sourceRoots: ["folder"]), observedAt: date.addingTimeInterval(2))
@@ -695,7 +695,110 @@ struct CopyHistoryChecks {
         }
     }
 
+    /// Injected owner replies and in-memory history only. No file workers or live catalogs.
+    @MainActor static func interruptionChecks() async throws {
+        let choice = TransferDestinationChoice(mount: mount, physicalDisk: disk, label: "Fixture", filesystem: .exfat)
+        func makeModel(_ probe: CopyReplyProbe) -> TransferModel {
+            let coordinator = TransferCoordinator(
+                receiptDirectory: URL(filePath: "/fixture-only/unused", directoryHint: .isDirectory),
+                mountRegistry: TransferMountRegistry())
+            let model = TransferModel(coordinator: coordinator, isFixture: true,
+                                      fixtureCopyResultBoundary: { try await probe.run($0) })
+            model.updateDestinations([choice])
+            model.selectedDestinationID = choice.id
+            model.acceptSources(.success([URL(filePath: "/fixture-only/source", directoryHint: .notDirectory)]))
+            return model
+        }
+        let early = CopyReplyProbe()
+        let pending = makeModel(early)
+        pending.activityObserver = { [weak pending] _ in pending?.cancel() }
+        pending.startCopy()
+        await pending.waitForCompletion()
+        try require(early.requests == 0 && pending.copyHistory.records.first?.observedFailure == .cancelled,
+                    "cancellation from the synchronous request observer reaches the installed task")
+        let cancelledMessage = text(TransferResultSummary.withoutReceipt(.cancelled))
+        try require(pending.errorMessage.map(text) == cancelledMessage && cancelledMessage.contains("unknown") &&
+                    !cancelledMessage.contains("safe boundary"), "a lost receipt does not establish a safe stopping point")
+        await pending.stop()
+
+        for interruption in ["cancel", "removed", "ambiguous"] {
+            let lost = interruption != "cancel"
+            let probe = CopyReplyProbe()
+            let model = makeModel(probe)
+            var activity: [ActivityRecord] = []
+            model.activityObserver = { activity.append($0) }
+            model.startCopy()
+            let id = await probe.wait()
+            if lost {
+                model.updateDestinations(interruption == "ambiguous" ? [choice, choice] : [])
+                model.updateDestinations([choice])
+                try require(model.selectedDestinationID == nil, "a later refresh must not restore the old selection")
+            } else { model.cancel() }
+            await probe.waitForCancellation()
+            probe.finish(.failure(CancellationError()))
+            await model.waitForCompletion()
+            let reason: TransferFailure = lost ? .identityChanged : .cancelled
+            let code: ActivityCode = lost ? .identityChanged : .cancelled
+            try require(model.copyHistory.records.first?.id == id &&
+                        model.copyHistory.records.first?.observedFailure == reason &&
+                        activity.count == 2 && activity.last?.failures.first?.code == code,
+                        "withdrawal and user cancellation stay distinct through Activity and History")
+            await model.stop()
+        }
+
+        for uncertain in [false, true] {
+            let probe = CopyReplyProbe()
+            let model = makeModel(probe)
+            var activity: [ActivityRecord] = []
+            model.activityObserver = { activity.append($0) }
+            model.startCopy()
+            let id = await probe.wait()
+            model.updateDestinations([])
+            await probe.waitForCancellation()
+            var items = [item()]
+            if uncertain {
+                items.append(item(.failed, name: "second", bytes: 0,
+                                  failure: .publicationUncertain(path: "second"), sha: false))
+            }
+            probe.finish(.success(receipt(items, id: id, failed: uncertain ? 1 : 0,
+                                          attempted: 8200, cancelled: !uncertain)))
+            await model.waitForCompletion()
+            guard let saved = model.copyHistory.records.first else { throw CopyCheckFailure.assertion("missing result") }
+            let decoded = try JSONDecoder().decode(CopyHistoryRecord.self, from: JSONEncoder().encode(saved))
+            let expectedTitle = uncertain ? "Uncertain" : "Destination Changed"
+            try require(decoded.isValid && decoded.summary?.displaySummary.destinationChanged == true &&
+                        text(decoded.summary!.displaySummary.title).contains(expectedTitle) &&
+                        decoded.summary?.displaySummary.verifiedBytesInShownItems == 4096 &&
+                        model.receipt?.bytesCopied == 8200 && model.receipt?.copiedFiles == 1,
+                        "late withdrawal preserves partial counts, uncertainty and the saved result")
+            try require(activity.last?.outcome == (uncertain ? .unknown : .partial) &&
+                        activity.last?.failures.contains(where: { $0.code == .identityChanged }) == true,
+                        "activity records late withdrawal separately from worker results")
+            await model.stop()
+        }
+
+        let directory = item(.directoryCreated, bytes: 0, sha: false)
+        for impossible in [receipt([directory], copied: 1), receipt([directory], copied: 0, failed: 1),
+                           receipt([directory], copied: 0, skipped: 1)] {
+            let bytes = try JSONEncoder().encode(record(impossible))
+            let decoded = try JSONDecoder().decode(CopyHistoryRecord.self, from: bytes)
+            try require(!decoded.isValid, "directory metadata cannot provide evidence of a file outcome")
+        }
+        let original = record(receipt([item()], cancelled: true))
+        let bytes = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(CopyHistoryRecord.self, from: bytes)
+        try require(!String(decoding: bytes, as: UTF8.self).contains("destinationChanged") &&
+                    decoded.isValid && decoded.summary?.displaySummary.destinationChanged == false &&
+                    text(decoded.summary!.displaySummary.title).contains("Cancelled"),
+                    "earlier schema-one records retain their recorded cancellation")
+    }
+
     @MainActor static func main() async throws {
+        try await interruptionChecks()
+        if CommandLine.arguments.dropFirst().contains("--interruptions-only") {
+            print("PASS copy interruptions and receipt display using only injected replies and in-memory history.")
+            return
+        }
         try await adapters()
         try bounds()
         try await aggregateCountBounds()
