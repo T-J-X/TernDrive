@@ -5,40 +5,62 @@
 
 <div align="center">
   <h1>TernDrive</h1>
-  <p><strong>Free NTFS access, drive management and recovery for macOS</strong></p>
-  <p>Apple Silicon · macOS 27 · Native SwiftUI</p>
+  <p><strong>Choose the right drive.</strong></p>
+  <p>Inspect NTFS volumes, verify copies and review recovery options.<br />
+  Apple silicon · macOS 27 · SwiftUI</p>
   <p>
+    <a href="#two-drives-one-name">Drives</a> ·
     <a href="#using-an-ntfs-drive">NTFS</a> ·
-    <a href="#inside-terndrive">App</a> ·
+    <a href="#inside-terndrive">Tools</a> ·
     <a href="#setup">Setup</a> ·
-    <a href="#verification">Checks</a> ·
-    <a href="#roadmap">Roadmap</a>
+    <a href="#verification">Checks</a>
   </p>
 </div>
 
-> [!NOTE]
-> **Private development build · 1.0.0 (11)**<br />
-> No installer is published for this build. Mac hardware, the signed helper and filesystem providers still need qualification.
+> **Development source · 1.0.0 (11)**<br />
+> No installer is published. The signed helper and filesystem providers still need testing on Mac hardware.
+
+## Two drives, one name
+
+Both USB drives in this [simulated list](App/Composition/AppSession.swift#L1266-L1270) are called
+**Portable SSD**. The file you need is on **Archive**.
+
+| Device | Volume | Mount |
+| :--- | :--- | :--- |
+| Fixture A<br>1 TB | **Archive**<br>NTFS | Read-only |
+| Fixture B<br>500 GB | **Travel**<br>exFAT | Not mounted |
+
+Choose **Fixture A**. Finder can copy the file to your Mac while Archive stays read-only.
+The [selection test](Tests/AppUITests/MacNTFSUITests.swift#L1890-L1901) checks that choosing Fixture B
+shows Travel and keeps Archive’s path out of view.
 
 ## Using an NTFS drive
 
-**Getting files off the drive?** If macOS mounted it read-only, open it in Finder and copy readable files to your Mac. You can leave the drive as it is.
+In **External Devices**, compare the device locator and capacity, then select
+the volume. If you only need files from a readable drive, leave its mount as it is.
 
-**Want to inspect it first?** Select a volume under **External Devices**. On eligible partitions, opt in to see sector, cluster and NTFS record sizes. Reading the boot header cannot establish filesystem health or enable writing.
+**Inspect the format.** On an eligible partition, you can read the NTFS
+boot sector. In the [sample partition](Packages/MacNTFSCore/Tests/DiskDiscoveryTests/NTFSBootSectorProbeTests.swift#L47-L61),
+eight 512-byte sectors make one 4 KiB cluster. Each file record is 1 KiB.
+These sizes describe the layout. The check leaves write access unchanged
+and cannot establish drive health.
 
-**Need to copy files onto it?** Open **Existing Volumes**. The authenticated helper checks the drive, NTFS-3G and macFUSE. Switching from a read-only mount requires a normal unmount. In-app copying requires separate qualification of the exact provider build and a current destination check. TernDrive’s NTFS features are free. macFUSE has its own terms.
+**Write to an existing drive.** Open **Existing Volumes**. The authenticated helper checks the drive, NTFS-3G and macFUSE. Switching from a read-only mount requires a normal unmount. In-app copying requires separate qualification of the exact provider build and a current destination check. TernDrive’s NTFS features are free. macFUSE has its own terms.
 
 > [!WARNING]
 > **Confirming a whole-drive format in Disk Operations erases the drive.** To keep its contents, use Existing Volumes.
 
 ## Inside TernDrive
 
-**Discover** the drive and its mounted volumes. **Inspect** the selected volume and see which actions are eligible. **Confirm** the exact target and operation, then **verify** the result. If the drive changes, TernDrive checks the selection again.
+Start with the physical device, then inspect the selected volume.
+Check which actions are available, confirm the exact target and verify the result.
+If the drive changes, TernDrive checks the selection again.
 
 <picture>
   <source media="(max-width: 820px)" srcset="docs/assets/workflow-narrow.svg" />
   <img src="docs/assets/workflow-wide.svg" width="100%" alt="TernDrive workflow. Identify the device and mount, inspect protection, review the operation and verify the result." />
 </picture>
+<p align="center"><sub>Illustrated workflow · <a href="docs/privileged-operations.md">When the helper is needed</a></sub></p>
 
 | Workspace | Features in development |
 | --- | --- |
@@ -67,10 +89,26 @@ The ad hoc path is for discovery only. Creating a personal signed package requir
 
 ## Verification
 
-| Reviewed here | Still needs a Mac |
-| --- | --- |
-| **657** read-only checks passed on Linux, with no failures or skips (492 core, 27 installer, 106 app-model, 29 update-contract and 3 bundle-metadata). | Build and run the app and helper, then check the UI at both supported fixture sizes. |
-| Finder help and both dry-run plans passed. Apple-target Swift syntax and the Xcode project graph were checked. | Verify signed setup, helper authentication, APFS topology and NTFS access on the intended macOS build. |
+**Portable checks.** The [Linux review](docs/cloud-fixture-validation.md) recorded
+**657 passes** with no failures or skips. It covered 492 core, 27 installer,
+106 app-model, 29 update-contract and 3 bundle-metadata checks. Finder help
+and both dry-run plans passed. The review also checked Apple-target Swift
+syntax and the Xcode project graph.
+
+**Still needs a Mac.** Build the current app and helper. Check both window
+sizes, signed setup, helper authentication, APFS topology and NTFS access
+on the intended macOS build. See the [roadmap](#roadmap).
+
+<details>
+<summary><strong>What did the earlier Mac interface tests show?</strong></summary>
+
+On [27 September 2026](docs/evidence/ui.md#discovery-responsiveness-follow-up--27-september),
+an earlier macOS 27.2 build passed 38 interface tests using simulated devices.
+They covered discovery in the window and menu bar, selection between identically
+named drives and keyboard navigation. These tests left physical drives untouched.
+The signed helper still needs testing on hardware.
+
+</details>
 
 <details>
 <summary><strong>Run the read-only checks on Linux</strong></summary>
